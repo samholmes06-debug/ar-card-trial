@@ -78,6 +78,8 @@ input[type=file]{display:none}
 .cbot button{border:0;border-radius:999px;min-height:48px;padding:0 18px;font-weight:700;font-size:15px;background:var(--plum);color:var(--paper)}
 #cap #shut{width:78px;height:78px;padding:0;border:5px solid var(--paper);background:var(--coral)}
 #cap.rec #shut{border-radius:22px;transform:scale(.8)}
+.clens{position:absolute;left:0;right:0;bottom:calc(118px + env(safe-area-inset-bottom));text-align:center}
+.clens button{border:0;border-radius:999px;min-height:44px;padding:0 18px;font-weight:700;font-size:15px;background:var(--plum);color:var(--paper)}
 .ctime{position:absolute;top:calc(64px + env(safe-area-inset-top));left:0;right:0;text-align:center;font-weight:800;color:var(--coral)}
 #ov{display:none;position:fixed;inset:0;pointer-events:none;font-family:'DM Sans',sans-serif}
 #ov .top2{position:absolute;top:calc(16px + env(safe-area-inset-top));left:16px;right:16px;text-align:center}
@@ -114,7 +116,7 @@ input[type=file]{display:none}
     <h1>Can't be there? Pop round anyway.</h1>
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial · Version 6</span>
+    <span class="ver">Trial · Version 7</span>
   </div>
 </section>
 
@@ -172,6 +174,7 @@ input[type=file]{display:none}
   <div class="ctime" id="ctime"></div>
   <div class="cnum" id="cnum"></div>
   <div class="cbot"><button id="cClose">Cancel</button><button id="shut" aria-label="Record"></button><button id="cFlip">Flip</button></div>
+  <div class="clens"><button id="cLens" style="display:none">Lens</button></div>
 </div>
 <div id="ov">
   <div class="top2"><span class="tip" id="tip">Point your phone at the floor</span></div>
@@ -183,6 +186,6 @@ input[type=file]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=6"></script>
+<script type="module" src="./app.js?v=7"></script>
 </body>
 </html>

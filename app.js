@@ -205,22 +205,50 @@ let segTs = 0, camStream = null, facing = 'user', rec = null, chunks = [], recT0
 
 $('film').addEventListener('click', openCam);
 $('cClose').onclick = closeCam;
-$('cFlip').onclick = () => { if (rec) return; facing = facing === 'user' ? 'environment' : 'user'; openCam(); };
+$('cLens').onclick = () => { if (rec || !backCams.length) return; lensIdx = (lensIdx + 1) % backCams.length; openCam(); };
+$('cFlip').onclick = () => { if (rec) return; facing = facing === 'user' ? 'environment' : 'user'; lensIdx = 0; openCam(); };
 $('shut').onclick = () => rec ? stopRec() : countdown();
 addEventListener('resize', () => cap.style.display === 'block' && drawGuide());
 
+// Chrome on Android reads width/height in the camera sensor's own (landscape) terms,
+// so the same request can come back portrait or landscape depending on the phone.
+// We try both and keep the one that's tallest on screen: a landscape picture would be
+// cropped, which is what made it look zoomed in.
+let backCams = [], lensIdx = 0;
+async function getCam(extra) {
+  const tries = [{ width: { ideal: 1920 }, height: { ideal: 1080 } }, { width: { ideal: 1080 }, height: { ideal: 1920 } }, {}];
+  const portraitScreen = innerHeight > innerWidth;
+  let best = null, bestScore = -1;
+  for (const t of tries) {
+    let st;
+    try { st = await navigator.mediaDevices.getUserMedia({ video: { ...extra, ...t }, audio: true }); } catch (e) { if (!best && t === tries[tries.length - 1]) throw e; continue; }
+    const s = st.getVideoTracks()[0].getSettings();
+    const w = s.width || 0, h = s.height || 0, portrait = h > w, square = h === w;
+    // how much of the camera's picture survives the crop to the screen's shape
+    const score = (square ? 1.5 : portrait === portraitScreen ? 2 : 1) * Math.max(w, h);
+    if (score > bestScore) { if (best) best.getTracks().forEach(x => x.stop()); best = st; bestScore = score; } else st.getTracks().forEach(x => x.stop());
+    if (!square && portrait === portraitScreen) break;
+  }
+  return best;
+}
 async function openCam() {
   stopStream();
   cap.style.display = 'block'; cap.className = facing === 'user' ? 'mirror' : '';
   ctip.textContent = 'Starting camera…'; cnum.textContent = ''; ctime.textContent = '';
-  try {
-    camStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: facing, width: { ideal: 1080 }, height: { ideal: 1920 }, aspectRatio: { ideal: 9 / 16 } }, audio: true });
-  } catch (e) { closeCam(); msg('We need your camera and microphone to film you. Allow them in Chrome and try again.'); return; }
+  const extra = facing === 'environment' && backCams[lensIdx] ? { deviceId: { exact: backCams[lensIdx].deviceId } } : { facingMode: facing };
+  try { camStream = await getCam(extra); }
+  catch (e) { closeCam(); msg('We need your camera and microphone to film you. Allow them in Chrome and try again.'); return; }
   cv.srcObject = camStream; await cv.play().catch(() => {});
   await new Promise(r => cv.videoWidth ? r() : cv.onloadedmetadata = r);
   drawGuide();
   ctip.textContent = 'Step back until your toes are in the outline';
+  // some phones have a wide-angle lens on the back: offer to switch to it
+  try {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && /back|rear|environment/i.test(d.label));
+    if (devs.length) backCams = devs;
+  } catch {}
+  $('cLens').style.display = facing === 'environment' && backCams.length > 1 ? '' : 'none';
+  $('cLens').textContent = `Lens ${lensIdx + 1} of ${backCams.length}`;
   getSegmenter().then(seg => { clearInterval(checkTimer); checkTimer = setInterval(() => check(seg), 200); }).catch(() => {});
 }
 function stopStream() { clearInterval(checkTimer); if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; }
