@@ -20,7 +20,7 @@ button{font:inherit;color:inherit}
 .scr.on{display:flex}
 .top{display:flex;align-items:center;gap:14px;height:44px}
 .back{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:999px;background:var(--blush);border:0;cursor:pointer}
-.steps{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.steps{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .steps i{height:6px;border-radius:9px;background:var(--line)}
 .steps i.on{background:var(--gold)}
 .cnt{font-size:13px;font-weight:700;color:var(--mute)}
@@ -87,6 +87,25 @@ input[type=file]{display:none}
 #ov .bot{position:absolute;left:12px;right:12px;bottom:calc(24px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 #ov button{pointer-events:auto;border:0;border-radius:999px;padding:12px 18px;min-height:48px;font-weight:700;font-size:15px;background:var(--plum);color:var(--paper)}
 #ov button#bExit{background:var(--gold);color:var(--plum)}
+#gcard{display:none;position:absolute;inset:0;align-items:center;justify-content:center;padding:20px;background:rgba(45,24,56,.45);pointer-events:auto}
+#gcard.on{display:flex}
+.gc{background:var(--paper);color:var(--plum);border-radius:28px;padding:26px 22px;width:min(100%,360px);display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;border-top:14px solid var(--gold);animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.6) translateY(40px);opacity:0}}
+.gfor{font-weight:700;color:var(--mute);font-size:15px;margin-top:6px}
+.gamt{font:800 64px/1 'Bricolage Grotesque',sans-serif;letter-spacing:-.03em}
+.gwhat{font-weight:700;font-size:18px}
+.gnote{font-size:16px;color:var(--mute);font-style:italic}
+.gnote:empty{display:none}
+.gcode{display:flex;gap:10px;align-items:center;background:var(--blush);border-radius:14px;padding:10px 16px;margin:10px 0 4px}
+.gcode span{font-size:13px;color:var(--mute);font-weight:700}
+.gcode b{letter-spacing:.08em}
+#ov .gc button{width:100%;min-height:52px;margin-top:6px}
+#ov .gc .gclaim{background:var(--gold);color:var(--plum)}
+#ov .gc .gclose{background:transparent;color:var(--plum);border:2px solid var(--line)}
+.gtile{min-height:96px}
+.gtile small{display:block;font-weight:500;color:var(--mute);font-size:13px}
+.tile[aria-pressed=true] small{color:var(--plum)}
+#gopts[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -116,12 +135,12 @@ input[type=file]{display:none}
     <h1>Can't be there? Pop round anyway.</h1>
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial · Version 7</span>
+    <span class="ver">Trial · Version 8</span>
   </div>
 </section>
 
 <section class="scr" id="s-occ">
-  <div class="top"><button class="back" data-go="s-welcome" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i></i><i></i><i></i></div><span class="cnt">1 of 4</span></div>
+  <div class="top"><button class="back" data-go="s-welcome" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i></i><i></i><i></i><i></i></div><span class="cnt">1 of 5</span></div>
   <h1>What's the occasion?</h1>
   <label class="lbl" for="who">Who's it for?</label>
   <div class="field"><input id="who" placeholder="Mum" autocomplete="off"></div>
@@ -130,17 +149,32 @@ input[type=file]{display:none}
 </section>
 
 <section class="scr" id="s-scene">
-  <div class="top"><button class="back" data-go="s-occ" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i></i><i></i></div><span class="cnt">2 of 4</span></div>
+  <div class="top"><button class="back" data-go="s-occ" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div><span class="cnt">2 of 5</span></div>
   <h1>Set the scene</h1>
   <p class="sub">What's around you when you pop into the room.</p>
   <div class="grid" id="scn"></div>
   <p class="lbl">Little extras</p>
   <div class="chips" id="prp"></div>
-  <button class="cta" data-go="s-you">Next: film yourself</button>
+  <button class="cta" data-go="s-gift">Next: add a gift</button>
+</section>
+
+<section class="scr" id="s-gift">
+  <div class="top"><button class="back" data-go="s-scene" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div><span class="cnt">3 of 5</span></div>
+  <h1>Tuck a gift inside?</h1>
+  <p class="sub">Like slipping a voucher into a card. It waits in a wrapped envelope by your feet, and they tap it to open.</p>
+  <div class="grid" id="gft"></div>
+  <div id="gopts">
+    <p class="lbl">How much?</p>
+    <div class="chips" id="gamt"></div>
+    <label class="lbl" for="gnote" style="display:block;margin-top:14px">A little note with it</label>
+    <div class="field" style="margin-top:8px"><input id="gnote" placeholder="Treat yourself, love you x" maxlength="60" autocomplete="off"></div>
+  </div>
+  <p class="sub" style="font-size:13px">Demo only: no money changes hands in this trial.</p>
+  <button class="cta" data-go="s-you" id="gnext">Next: film yourself</button>
 </section>
 
 <section class="scr" id="s-you">
-  <div class="top"><button class="back" data-go="s-scene" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><span class="cnt">3 of 4</span></div>
+  <div class="top"><button class="back" data-go="s-gift" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><span class="cnt">4 of 5</span></div>
   <h1>Now, you</h1>
   <p class="sub">Prop your phone up, step back until your toes are in the outline, and talk like they're right in front of you. They nearly will be.</p>
   <div class="row">
@@ -159,7 +193,7 @@ input[type=file]{display:none}
 </section>
 
 <section class="scr" id="s-go">
-  <div class="top"><button class="back" data-go="s-you" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><span class="cnt">4 of 4</span></div>
+  <div class="top"><button class="back" data-go="s-you" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><span class="cnt">5 of 5</span></div>
   <h1>Ready to pop round</h1>
   <p class="sub">See it exactly as they will. Point your phone at the floor, tap, and there you are.</p>
   <div class="sum" id="sum"></div>
@@ -178,6 +212,18 @@ input[type=file]{display:none}
 </div>
 <div id="ov">
   <div class="top2"><span class="tip" id="tip">Point your phone at the floor</span></div>
+  <div id="gcard" role="dialog" aria-label="Your gift">
+    <div class="gc">
+      <svg width="34" height="34" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 46V22a16 16 0 0 1 32 0v24z" fill="#FFB82E"/><circle cx="24" cy="21" r="5" fill="#2D1838"/><path d="M15.5 46v-9a8.5 8.5 0 0 1 17 0v9z" fill="#2D1838"/><circle cx="41" cy="7" r="3.2" fill="#FF5A4E"/></svg>
+      <p class="gfor" id="gFor">A gift for you</p>
+      <p class="gamt" id="gAmt">£20</p>
+      <p class="gwhat" id="gWhat">Coffee gift card</p>
+      <p class="gnote" id="gNote"></p>
+      <div class="gcode"><span>Code</span><b id="gCode">DEMO-0000</b></div>
+      <button class="gclaim" id="gClaim">Claim my gift</button>
+      <button class="gclose" id="gClose">Back to the room</button>
+    </div>
+  </div>
   <div class="bot">
     <button id="bMove">Move</button>
     <button id="bSound">Sound off</button>
@@ -186,6 +232,6 @@ input[type=file]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=7"></script>
+<script type="module" src="./app.js?v=8"></script>
 </body>
 </html>

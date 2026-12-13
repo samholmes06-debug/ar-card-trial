@@ -20,7 +20,19 @@ const SCN = {
 };
 const PRP = { balloons: 'Balloons', confetti: 'Confetti', cake: 'Cake', hat: 'Party hat' };
 
-const st = { occ: 'birthday', scn: 'arch', props: new Set(['balloons', 'confetti', 'cake', 'hat']), height: 1.7 };
+const st = { occ: 'birthday', scn: 'arch', props: new Set(['balloons', 'confetti', 'cake', 'hat']), height: 1.7, gift: 'coffee', amt: 20 };
+
+// ---------- gift (demo) ----------
+const GIFTS = {
+  none:   { name: 'No gift',     sub: 'Just me, that\'s enough', icon: 'M12 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8 22v-8l-2-1 2-5h8l2 5-2 1v8' },
+  coffee: { name: 'Coffee',      sub: 'Cafés near them',          icon: 'M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3' },
+  shop:   { name: 'Shopping',    sub: 'Lots of high-street shops', icon: 'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2' },
+  dinner: { name: 'Dinner out',  sub: 'Restaurants',              icon: 'M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M16 3c-2 2-2 7 0 9v9' },
+  cinema: { name: 'Cinema',      sub: 'A film night',             icon: 'M4 7h16v12H4zM4 11h16M8 7l2 4M13 7l2 4' },
+  books:  { name: 'Books',       sub: 'Bookshops',                icon: 'M4 5a2 2 0 0 1 2-2h5v17H6a2 2 0 0 0-2 2zM20 5a2 2 0 0 0-2-2h-5v17h5a2 2 0 0 1 2 2z' },
+};
+const AMTS = { 10: '£10', 20: '£20', 25: '£25', 50: '£50', 100: '£100' };
+
 
 function chips(el, map, isOn, onTap) {
   const draw = () => {
@@ -35,6 +47,16 @@ chips($('occ'), OCC, k => st.occ === k, k => { st.occ = k; propLabels(); });
 chips($('scn'), SCN, k => st.scn === k, k => { st.scn = k; });
 const prpEl = $('prp');
 chips(prpEl, PRP, k => st.props.has(k), k => { st.props.has(k) ? st.props.delete(k) : st.props.add(k); });
+{
+  const gEl = $('gft');
+  const drawG = () => {
+    gEl.innerHTML = Object.entries(GIFTS).map(([k, v]) => `<button class="tile gtile" data-k="${k}" aria-pressed="${st.gift === k}"><svg viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${v.icon}"/></svg><span>${v.name}<small>${v.sub}</small></span></button>`).join('');
+    $('gopts').hidden = st.gift === 'none';
+  };
+  gEl.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { st.gift = b.dataset.k; drawG(); } });
+  drawG();
+  chips($('gamt'), AMTS, k => st.amt === +k, k => { st.amt = +k; });
+}
 function propLabels() { // Christmas swaps the look of some props
   const x = st.occ === 'christmas';
   PRP.confetti = x ? 'Snow' : 'Confetti'; PRP.cake = x ? 'Presents' : 'Cake'; PRP.hat = x ? 'Santa hat' : 'Party hat';
@@ -72,7 +94,7 @@ nextBtn.onclick = () => go('s-go');
 function summary() {
   const who = $('who').value.trim() || 'Someone special', ph = [...st.props].map(k => PRP[k].toLowerCase().replace('santa', 'Santa'));
   const rows = [['For', who], ['Occasion', OCC[st.occ].name], ['Scene', SCN[st.scn].name],
-    ['Extras', ph.length ? ph.join(', ').replace(/^./, c => c.toUpperCase()) : 'None'], ['Your height', `${Math.round(st.height * 100)} cm`]];
+    ['Extras', ph.length ? ph.join(', ').replace(/^./, c => c.toUpperCase()) : 'None'], ['Gift', st.gift === 'none' ? 'None' : `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()} gift card`], ['Your height', `${Math.round(st.height * 100)} cm`]];
   $('sum').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><b></b></div>`).join('');
   $('sum').querySelectorAll('b').forEach((el, i) => el.textContent = rows[i][1]);
 }
@@ -341,7 +363,7 @@ startBtn.addEventListener('click', async () => {
 });
 
 let renderer, scene, camera, reticle, hitSrc, world, personPivot, person, hatObj, maskTex, propsRoot, anim = [];
-let placed = false, session = null, confettiReset = () => {}, searchT = 0;
+let placed = false, session = null, envelope = null, giftOpen = false, hinted = false, lastVT = 0, ctrl = null, giftCode = '', confettiReset = () => {}, searchT = 0;
 
 function initThree() {
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -358,6 +380,7 @@ function initThree() {
   scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.2));
   const d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(1, 3, 2); scene.add(d);
 
+  ctrl = renderer.xr.getController(0); scene.add(ctrl);
   reticle = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.15, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xFFB82E }));
   reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
 }
@@ -410,6 +433,8 @@ function buildWorld() {
   if (P.has('cake')) xmas ? presents(occ.cols) : cake(occ.cols);
   hatObj = null;
   if (P.has('hat')) { hatObj = hat(occ.cols, xmas); person.add(hatObj); }
+  envelope = st.gift === 'none' ? null : makeEnvelope();
+  giftOpen = false; hinted = false;
 }
 
 const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.05, ...o });
@@ -545,6 +570,54 @@ function hat(cols, santa) {
   return h;
 }
 
+function makeEnvelope() {
+  const g = new THREE.Group(); g.position.set(-0.42, 0, 0.42); g.rotation.y = 0.5; propsRoot.add(g);
+  const W = 0.34, D = 0.23;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(W, 0.012, D), std(0x2D1838, { roughness: 0.6 })); body.position.y = 0.006; g.add(body);
+  // flap: a triangle hinged at the back edge
+  const tri = new THREE.Shape(); tri.moveTo(-W / 2, 0); tri.lineTo(W / 2, 0); tri.lineTo(0, D * 0.62); tri.closePath();
+  const flap = new THREE.Mesh(new THREE.ShapeGeometry(tri), std(0xFFB82E, { roughness: 0.5, side: THREE.DoubleSide }));
+  const hinge = new THREE.Group(); hinge.position.set(0, 0.0125, -D / 2); g.add(hinge);
+  flap.rotation.x = Math.PI / 2; hinge.add(flap);
+  const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.006, 24), std(0xFF5A4E, { roughness: 0.4 }));
+  seal.position.set(0, 0.016, -D / 2 + D * 0.5); g.add(seal);
+  const card = new THREE.Mesh(new THREE.BoxGeometry(W * 0.86, 0.004, D * 0.8), std(0xFFFCF8, { roughness: 0.8 })); card.position.y = 0.008; g.add(card);
+  const glowC = document.createElement('canvas'); glowC.width = glowC.height = 128;
+  const gx = glowC.getContext('2d'), gr = gx.createRadialGradient(64, 64, 20, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,184,46,.9)'); gr.addColorStop(1, 'rgba(255,184,46,0)'); gx.fillStyle = gr; gx.fillRect(0, 0, 128, 128);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(glowC), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  glow.position.y = 0.002; g.add(glow);
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 0.5), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.2; g.add(hit);
+  let openT = -1;
+  g.userData = { hit, open: t => { openT = t; } };
+  anim.push(t => {
+    if (openT < 0) { glow.material.opacity = 0.45 + 0.4 * Math.sin(t * 3); g.position.y = 0.01 + Math.abs(Math.sin(t * 2.2)) * 0.03 * (hinted ? 1 : 0.3); }
+    else {
+      const k = Math.min(1, (t - openT) / 0.6);
+      hinge.rotation.x = -k * 2.4; card.position.y = 0.008 + k * 0.12; seal.visible = k < 0.3; glow.material.opacity = 0.2;
+    }
+  });
+  giftCode = 'DEMO-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+  return g;
+}
+const ray = new THREE.Raycaster();
+function tapEnvelope(t) {
+  if (!envelope || giftOpen) return false;
+  ray.setFromXRController(ctrl);
+  if (!ray.intersectObject(envelope.userData.hit, false).length) return false;
+  giftOpen = true; envelope.userData.open(performance.now() / 1000); tip.parentElement.style.display = 'none';
+  const who = $('who').value.trim();
+  $('gFor').textContent = who ? `A gift for ${who}` : 'A gift for you';
+  $('gAmt').textContent = AMTS[st.amt]; $('gWhat').textContent = `${GIFTS[st.gift].name} gift card`;
+  $('gNote').textContent = $('gnote').value.trim();
+  $('gCode').textContent = giftCode;
+  $('gClaim').textContent = 'Claim my gift'; $('gClaim').disabled = false;
+  setTimeout(() => $('gcard').classList.add('on'), 650);
+  return true;
+}
+$('gClaim').onclick = () => { $('gClaim').textContent = 'Claimed (demo, no real money)'; $('gClaim').disabled = true; };
+$('gClose').onclick = () => $('gcard').classList.remove('on');
+
 // ---------- session ----------
 const ov = $('ov'), tip = $('tip');
 ov.addEventListener('beforexrselect', e => e.preventDefault());
@@ -569,7 +642,8 @@ async function startAR() {
 }
 
 function place() {
-  if (placed || !reticle.visible) return;
+  if (placed) { tapEnvelope(); return; }
+  if (!reticle.visible) return;
   world.position.setFromMatrixPosition(reticle.matrix);
   const cam = renderer.xr.getCamera();
   const cp = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
@@ -580,7 +654,7 @@ function place() {
   video.currentTime = 0; video.play().catch(() => { video.muted = true; video.play(); syncSound(); });
 }
 
-$('bMove').onclick = () => { placed = false; world.visible = false; tip.parentElement.style.display = ''; tip.textContent = 'Tap the floor to pop round'; video.pause(); };
+$('bMove').onclick = () => { $('gcard').classList.remove('on'); placed = false; world.visible = false; tip.parentElement.style.display = ''; tip.textContent = 'Tap the floor to pop round'; video.pause(); };
 $('bAgain').onclick = () => { video.currentTime = 0; video.play().catch(() => {}); };
 $('bSound').onclick = () => { video.muted = !video.muted; syncSound(); };
 $('bExit').onclick = () => session && session.end();
@@ -619,6 +693,11 @@ function render(t, frame) {
     world.getWorldPosition(wp);
     personPivot.rotation.y = Math.atan2(camPos.x - wp.x, camPos.z - wp.z);
     for (const a of anim) a(t);
+    // after the message has played once, point them at the envelope
+    if (envelope && !giftOpen && !hinted && (video.currentTime < lastVT - 0.5 || video.currentTime > (video.dur || 30) - 0.3)) {
+      hinted = true; tip.parentElement.style.display = ''; tip.textContent = 'There\'s something for you. Tap the envelope';
+    }
+    lastVT = video.currentTime;
   }
   renderer.render(scene, camera);
 }
