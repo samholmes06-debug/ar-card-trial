@@ -1601,10 +1601,10 @@ async function startAR() {
   buildWorld();
   placed = false;
   session = await navigator.xr.requestSession('immersive-ar', {
-    requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'light-estimation'], domOverlay: { root: ov },
+    requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'light-estimation', 'camera-access'], domOverlay: { root: ov },
   });
   ov.style.display = 'block'; tip.parentElement.style.display = ''; { const n = $('fname').value.trim(); tip.textContent = 'Point your phone at the floor'; }
-  floorLast = null; floorSteady = 0; autoPlace = true;
+  floorLast = null; floorSteady = 0; autoPlace = true; bRecShown = null; $('bRec').hidden = true; $('recOk').hidden = true;
   // say it out loud too, for people who won't read the screen
   if ('speechSynthesis' in window) { speechSynthesis.cancel(); speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance('Point your phone at the floor'), { lang: 'en-GB' })); }
   renderer.xr.setReferenceSpaceType('local');
@@ -1613,7 +1613,7 @@ async function startAR() {
   hitSrc = await session.requestHitTestSource({ space: viewer });
   session.addEventListener('select', place);
   session.addEventListener('end', () => {
-    ov.style.display = 'none'; video.pause(); hitSrc = null; session = null; renderer.setAnimationLoop(null);
+    stopARRec(); ov.style.display = 'none'; video.pause(); hitSrc = null; session = null; renderer.setAnimationLoop(null);
     $('gcard').classList.remove('on'); if (placed) showThanks();
   });
   renderer.setAnimationLoop(render);
@@ -1701,14 +1701,93 @@ function showThanks() {
 $('tAgain').onclick = () => go('s-go');
 // Keep the message: the original video, with sound. Uses the phone's share sheet
 // (Save to Photos / Files / Drive) where it can, otherwise a normal download.
-$('tSave').onclick = async () => {
-  const b = srcOriginal || srcFile; if (!b) return;
-  const type = b.type || 'video/mp4', name = 'message-' + new Date().toISOString().slice(0, 10) + (/webm/.test(type) ? '.webm' : '.mp4');
+$('tSave').onclick = () => saveBlob(srcOriginal || srcFile, 'message');
+$('tSaveAR').onclick = () => saveBlob(arClip, 'in-my-room');
+async function saveBlob(b, base) {
+  if (!b) return;
+  const type = b.type || 'video/mp4', name = base + '-' + new Date().toISOString().slice(0, 10) + (/webm/.test(type) ? '.webm' : '.mp4');
   const f = new File([b], name, { type });
   try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Your message' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-};
+}
+
+// ---------- record the moment in the room ----------
+// Like the record button on a Snapchat lens: films what you see, the room through the
+// camera with the twin and props in it, plus the message's sound. Chrome hands us the camera
+// picture through WebXR "camera-access"; we draw it and the scene into a hidden picture each
+// frame and record that. Only runs while you're recording.
+let arClip = null, arRec = null, audioCtx = null;
+const mediaSrc = new WeakMap();
+function arRecSupported(frame) {
+  const pose = frame && frame.getViewerPose(renderer.xr.getReferenceSpace());
+  return !!(pose && pose.views[0] && pose.views[0].camera && window.XRWebGLBinding && window.MediaRecorder);
+}
+function startARRec() {
+  const gl = renderer.getContext(), W = 720, H = Math.round(720 * innerHeight / innerWidth / 2) * 2;
+  const rt = new THREE.WebGLRenderTarget(W, H, { colorSpace: THREE.SRGBColorSpace, samples: 0 });
+  rt.texture.colorSpace = THREE.SRGBColorSpace;
+  const camTex = new THREE.Texture();
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: { t: { value: camTex } }, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0); }',
+  }));
+  bg.frustumCulled = false;
+  const bgScene = new THREE.Scene(); bgScene.add(bg);
+  const cam = new THREE.PerspectiveCamera(); cam.matrixAutoUpdate = false;
+  const cv2 = document.createElement('canvas'); cv2.width = W; cv2.height = H;
+  const cx = cv2.getContext('2d'), img = cx.createImageData(W, H), px = new Uint8Array(W * H * 4);
+  // the message's sound goes into the recording as well as out of the speaker
+  audioCtx = audioCtx || new AudioContext();
+  let src = mediaSrc.get(video); if (!src) { src = audioCtx.createMediaElementSource(video); src.connect(audioCtx.destination); mediaSrc.set(video, src); }
+  const dest = audioCtx.createMediaStreamDestination(); src.connect(dest);
+  const stream = new MediaStream([...cv2.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const type = ['video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+  const mr = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 5e6 } : {}), chunks = [];
+  mr.ondataavailable = e => e.data.size && chunks.push(e.data);
+  mr.onstop = () => {
+    try { src.disconnect(dest); } catch {}
+    arClip = new Blob(chunks, { type: mr.mimeType }); rt.dispose();
+    $('recOk').hidden = false; $('tSaveAR').hidden = false;
+  };
+  mr.start(500);
+  arRec = { gl, W, H, rt, camTex, bgScene, cam, cx, img, px, mr, t0: performance.now(), last: 0, binding: new XRWebGLBinding(session, gl) };
+  $('bRec').classList.add('on'); $('recOk').hidden = true; buzz(12);
+}
+function stopARRec() {
+  if (!arRec) return;
+  const r = arRec; arRec = null;
+  if (r.mr.state !== 'inactive') r.mr.stop();
+  $('bRec').classList.remove('on'); $('bRecT').textContent = 'Record'; buzz(12);
+}
+function arRecFrame(frame) {
+  const r = arRec, now = performance.now();
+  const secs = (now - r.t0) / 1000;
+  $('bRecT').textContent = `Stop 0:${String(Math.floor(secs)).padStart(2, '0')}`;
+  if (secs >= 30) return stopARRec();
+  if (now - r.last < 31) return; r.last = now;
+  const pose = frame.getViewerPose(renderer.xr.getReferenceSpace()), view = pose && pose.views[0];
+  if (!view || !view.camera) return;
+  const tex = r.binding.getCameraImage(view.camera); if (!tex) return;
+  renderer.properties.get(r.camTex).__webglTexture = tex;
+  const xc = renderer.xr.getCamera().cameras[0]; if (!xc) return;
+  r.cam.matrixWorld.copy(xc.matrixWorld); r.cam.matrixWorldInverse.copy(xc.matrixWorldInverse);
+  r.cam.projectionMatrix.copy(xc.projectionMatrix); r.cam.projectionMatrixInverse.copy(xc.projectionMatrixInverse);
+  const prev = renderer.getRenderTarget(), ac = renderer.autoClear, rv = reticle.visible;
+  renderer.xr.enabled = false; reticle.visible = false;
+  renderer.setRenderTarget(r.rt); renderer.autoClear = false; renderer.clear();
+  renderer.render(r.bgScene, r.cam); renderer.render(scene, r.cam);
+  renderer.readRenderTargetPixels(r.rt, 0, 0, r.W, r.H, r.px);
+  renderer.setRenderTarget(prev); renderer.autoClear = ac; renderer.xr.enabled = true; reticle.visible = rv;
+  // WebGL rows run bottom-up; flip them as we copy
+  const row = r.W * 4, d = r.img.data;
+  for (let y = 0; y < r.H; y++) d.set(r.px.subarray((r.H - 1 - y) * row, (r.H - y) * row), y * row);
+  r.cx.putImageData(r.img, 0, 0);
+}
+$('bRec').onclick = () => arRec ? stopARRec() : startARRec();
+$('recSave').onclick = () => { saveBlob(arClip, 'in-my-room'); $('recOk').hidden = true; };
+$('recX').onclick = () => { $('recOk').hidden = true; };
 function syncSound() { $('bSound').textContent = userMuted ? 'Sound on' : 'Sound off'; }
 
 let lastFrame = null;
@@ -1757,4 +1836,9 @@ function render(t, frame) {
     lastVT = video.currentTime;
   }
   renderer.render(scene, camera);
+  if (frame) {
+    if (bRecShown === null) { bRecShown = arRecSupported(frame); $('bRec').hidden = !bRecShown; }
+    if (arRec) arRecFrame(frame);
+  }
 }
+let bRecShown = null;

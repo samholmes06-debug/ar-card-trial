@@ -60,6 +60,19 @@ h1{font-size:32px;line-height:1.05}
 .dnum{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
 .dnum input{width:80px;font:700 18px 'DM Sans',sans-serif;border:2px solid var(--line);border-radius:12px;padding:6px 10px;color:var(--plum);background:var(--paper)}
 #s-deco .cta{margin-top:0}
+#bRec{display:inline-flex;align-items:center;gap:8px}
+#bRec[hidden]{display:none}
+#bRec .rdot{width:12px;height:12px;border-radius:50%;background:var(--coral);display:block;transition:border-radius .2s}
+#bRec.on{background:var(--coral)}#bRec.on .rdot{background:#fff;border-radius:3px}
+.recok{position:absolute;left:16px;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));background:var(--paper);color:var(--plum);border-radius:22px;padding:16px;pointer-events:auto;box-shadow:0 10px 30px rgba(0,0,0,.3);animation:chin .35s ease-out both}
+.recok[hidden]{display:none}
+.recok b{display:block;font:800 19px 'Bricolage Grotesque',sans-serif}.recok span{display:block;font-size:14px;color:var(--mute);margin:2px 0 12px}
+.recok div{display:flex;gap:8px}
+#ov .recok button{flex:1;min-height:48px}
+#ov .recok #recSave{background:var(--gold);color:var(--plum)}
+#ov .recok #recX{background:var(--blush);color:var(--plum)}
+#tSaveAR[hidden]{display:none}
+
 /* watch it back, like every camera app's review screen */
 #rev{position:fixed;inset:0;z-index:10;background:#000;display:block;animation:camin .25s ease-out}
 #rev[hidden]{display:none}
@@ -327,7 +340,7 @@ a.cta[hidden]{display:none}
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You filmed a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 33</span>
+    <span class="ver">Trial, Version 34</span>
   </div>
 </section>
 
@@ -430,8 +443,8 @@ a.cta[hidden]{display:none}
     <a class="cta ghost" id="tRing" style="margin:0;text-decoration:none">Ring them</a>
   </div>
   <p class="sub" id="tNone" style="text-align:center">They didn't leave a number this time.</p>
-  <button class="cta ghost" id="tSave" style="border-color:var(--line)">Save this message to your phone</button>
-  <p class="sub" style="text-align:center;font-size:13px;margin-top:-8px">To keep the moment in your room too, swipe down twice from the top and tap Screen record before you watch.</p>
+  <button class="cta" id="tSaveAR" hidden>Save the moment in your room</button>
+  <button class="cta ghost" id="tSave" style="border-color:var(--line)">Save the original message</button>
   <button class="cta ghost" id="tAgain" style="border-color:var(--line)">Watch it again</button>
   <button class="cta" style="margin-top:0;background:transparent" data-go="s-welcome">Send a new card</button>
 </section>
@@ -484,7 +497,9 @@ a.cta[hidden]{display:none}
       <button class="gclose" id="gClose">Back to the room</button>
     </div>
   </div>
+  <div class="recok" id="recOk" hidden><b>Your clip is ready</b><span>The moment in your room, with sound.</span><div><button id="recSave">Save to phone</button><button id="recX">Not now</button></div></div>
   <div class="bot">
+    <button id="bRec" hidden><i class="rdot"></i><span id="bRecT">Record</span></button>
     <button id="bMove">Move</button>
     <button id="bSound">Sound off</button>
     <button id="bLight">Light: normal</button>
@@ -493,6 +508,6 @@ a.cta[hidden]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=33"></script>
+<script type="module" src="./app.js?v=34"></script>
 </body>
 </html>
