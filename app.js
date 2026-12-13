@@ -5,26 +5,33 @@ const $ = id => document.getElementById(id);
 
 // ---------- choices ----------
 const OCC = {
-  birthday:    { name: 'Birthday',     acc: '#ff3d7f', cols: [0xff3d7f, 0xffd23f, 0x2ec4ff, 0x8b5cf6, 0x22c55e], snow: false },
-  anniversary: { name: 'Anniversary',  acc: '#d0153f', cols: [0xd0153f, 0xff8fab, 0xffffff, 0xf2c14e], snow: false },
-  christmas:   { name: 'Christmas',    acc: '#0f7a3d', cols: [0xc8102e, 0x0f7a3d, 0xf2c14e, 0xffffff], snow: true },
-  congrats:    { name: 'Congrats',     acc: '#e8a400', cols: [0xf2c14e, 0x111111, 0xffffff, 0xe8a400], snow: false },
-  thanks:      { name: 'Thank you',    acc: '#0a84ff', cols: [0x0a84ff, 0x7dd3fc, 0xffffff, 0xffd23f], snow: false },
+  birthday:    { name: 'Birthday',        icon: 'M4 20h16M5 20v-7h14v7M8 13v-3M12 13v-3M16 13v-3M8 6.5v.5M12 6.5v.5M16 6.5v.5', cols: [0xFFB82E, 0xFF5A4E, 0xFFE9E1, 0xFFFCF8], snow: false },
+  anniversary: { name: 'Anniversary',     icon: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z', cols: [0xFF5A4E, 0xFFE9E1, 0xFFFCF8, 0xC8324A], snow: false },
+  christmas:   { name: 'Christmas',       icon: 'M12 3l6 9h-4l5 7H5l5-7H6zM12 19v2', cols: [0xC8102E, 0x0F7A3D, 0xFFB82E, 0xFFFCF8], snow: true },
+  congrats:    { name: 'Congratulations', icon: 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-2.9-5.3 2.9 1.2-6-4.5-4.1 6-.7z', cols: [0xFFB82E, 0x3E2A4B, 0xFFFCF8, 0xFF5A4E], snow: false },
+  thanks:      { name: 'Thank you',       icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 14s1.5 2 4 2 4-2 4-2M9 9.5v.5M15 9.5v.5', cols: [0xFFE9E1, 0xFFB82E, 0xFFFCF8, 0x3E2A4B], snow: false },
+  justbecause: { name: 'Just because',    icon: 'M12 3a5 5 0 0 1 5 5c0 4-5 7-5 7s-5-3-5-7a5 5 0 0 1 5-5zM12 15c-1 3 1 4 0 6', cols: [0xFF5A4E, 0xFFB82E, 0xFFE9E1], snow: false },
 };
-const SCN = { arch: 'Balloon arch', spot: 'Spotlight', lights: 'Fairy-light ring', none: 'Nothing' };
+const SCN = {
+  arch:   { name: 'Balloon arch', icon: 'M4 20V12a8 8 0 0 1 16 0v8M4 16h0M20 16h0M6 8h0M18 8h0M12 4h0' },
+  spot:   { name: 'Spotlight',    icon: 'M9 3h6l4 17H5zM5 20h14' },
+  lights: { name: 'Fairy lights', icon: 'M3 8q9 8 18 0M7 11v2M12 12v2M17 11v2' },
+  none:   { name: 'Just me',      icon: 'M12 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8 22v-8l-2-1 2-5h8l2 5-2 1v8' },
+};
 const PRP = { balloons: 'Balloons', confetti: 'Confetti', cake: 'Cake', hat: 'Party hat' };
 
 const st = { occ: 'birthday', scn: 'arch', props: new Set(['balloons', 'confetti', 'cake', 'hat']), height: 1.7 };
 
 function chips(el, map, isOn, onTap) {
   const draw = () => {
-    el.innerHTML = Object.entries(map).map(([k, v]) =>
-      `<button class="chip" data-k="${k}" aria-pressed="${isOn(k)}">${typeof v === 'string' ? v : v.name}</button>`).join('');
+    el.innerHTML = Object.entries(map).map(([k, v]) => typeof v === 'string'
+      ? `<button class="chip" data-k="${k}" aria-pressed="${isOn(k)}">${v}</button>`
+      : `<button class="tile" data-k="${k}" aria-pressed="${isOn(k)}"><svg viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${v.icon}"/></svg>${v.name}</button>`).join('');
   };
-  el.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) { onTap(b.dataset.k); draw(); } });
+  el.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { onTap(b.dataset.k); draw(); } });
   draw();
 }
-chips($('occ'), OCC, k => st.occ === k, k => { st.occ = k; $('hd').style.background = OCC[k].acc; propLabels(); });
+chips($('occ'), OCC, k => st.occ === k, k => { st.occ = k; propLabels(); });
 chips($('scn'), SCN, k => st.scn === k, k => { st.scn = k; });
 const prpEl = $('prp');
 chips(prpEl, PRP, k => st.props.has(k), k => { st.props.has(k) ? st.props.delete(k) : st.props.add(k); });
@@ -54,7 +61,21 @@ chips($('hu'), { cm: 'cm', ft: 'feet & inches' }, k => unit === k, k => {
 const MS = 256;               // mask size
 let video = null, frames = [], stats = null, ready = false;
 const msg = t => $('msg').textContent = t || '';
-const startBtn = $('start');
+const startBtn = $('start'), nextBtn = $('next4');
+function go(id) {
+  document.querySelectorAll('.scr').forEach(x => x.classList.toggle('on', x.id === id));
+  scrollTo(0, 0);
+  if (id === 's-go') summary();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
+nextBtn.onclick = () => go('s-go');
+function summary() {
+  const who = $('who').value.trim() || 'Someone special', ph = [...st.props].map(k => PRP[k].toLowerCase().replace('santa', 'Santa'));
+  const rows = [['For', who], ['Occasion', OCC[st.occ].name], ['Scene', SCN[st.scn].name],
+    ['Extras', ph.length ? ph.join(', ').replace(/^./, c => c.toUpperCase()) : 'None'], ['Your height', `${Math.round(st.height * 100)} cm`]];
+  $('sum').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><b></b></div>`).join('');
+  $('sum').querySelectorAll('b').forEach((el, i) => el.textContent = rows[i][1]);
+}
 
 let segmenterP = null;
 // The model returns a mask the size of its input, so feed it a small MS x MS copy of the frame.
@@ -86,9 +107,9 @@ for (const id of ['pick']) $(id).addEventListener('change', e => { const f = e.t
 
 async function prepare(file, knownDur) {
   msg(''); ready = false; frames = []; stats = null;
-  startBtn.disabled = true; startBtn.textContent = 'Cutting out the person…';
-  $('prev').style.display = 'grid'; $('pst').textContent = 'Loading the cut-out tool…'; $('pb').style.width = '0';
-  $('pnote').textContent = 'Keep this screen open. It takes about as long as the video.';
+  nextBtn.disabled = true; nextBtn.textContent = 'Getting your twin ready…';
+  $('prev').style.display = 'grid'; $('pst').textContent = 'Getting ready…'; $('pb').style.width = '0';
+  $('pnote').textContent = 'Keep this screen open. It takes about as long as your video.';
   if (video) { video.pause(); URL.revokeObjectURL(video.src); }
   video = document.createElement('video');
   Object.assign(video, { src: URL.createObjectURL(file), muted: true, playsInline: true, loop: false, crossOrigin: 'anonymous' });
@@ -102,15 +123,15 @@ async function prepare(file, knownDur) {
     if (!stats) throw new Error('noperson');
     video.loop = true; video.muted = false; video.currentTime = 0; video.pause();
     ready = true;
-    $('pst').textContent = 'Ready'; $('pb').style.width = '100%';
-    $('pnote').textContent = stats.cropped ? 'Tip: their feet look cut off, so the height may be off. Filming head to toe works best.' : 'Looks good.';
-    startBtn.disabled = false; startBtn.textContent = 'Place them in my room';
+    $('pst').textContent = 'Your twin is ready'; $('pb').style.width = '100%';
+    $('pnote').textContent = stats.cropped ? 'Your feet look cut off, so your height may be a little off. Head to toe works best.' : 'Lovely. You can film again any time.';
+    nextBtn.disabled = false; nextBtn.textContent = 'Next: pop round';
   } catch (err) {
     console.error(err);
-    $('pst').textContent = 'That didn\'t work';
-    startBtn.textContent = 'Choose a video first';
-    msg({ long: 'Please use a video under 40 seconds.', noperson: 'I couldn\'t find a person in that video. Try one where they stand clearly in view.', video: 'That video format couldn\'t be opened. Try another one.' }[err.message]
-      || 'The cut-out tool failed to load. Check your internet connection and try again.');
+    $('pst').textContent = 'Hmm, that didn\'t work';
+    nextBtn.textContent = 'Film yourself first';
+    msg({ long: 'Keep it under 40 seconds, short and sweet works best.', noperson: 'Hmm, we couldn\'t spot you in that video. Try again standing in the outline.', video: 'That video format couldn\'t be opened. Try another one.' }[err.message]
+      || 'Hmm, something went wrong getting your twin ready. Check your internet and try again.');
   }
 }
 
@@ -195,11 +216,11 @@ async function openCam() {
   try {
     camStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: facing, width: { ideal: 1080 }, height: { ideal: 1920 }, aspectRatio: { ideal: 9 / 16 } }, audio: true });
-  } catch (e) { closeCam(); msg('I need the camera and microphone to film. Allow them in Chrome and try again.'); return; }
+  } catch (e) { closeCam(); msg('We need your camera and microphone to film you. Allow them in Chrome and try again.'); return; }
   cv.srcObject = camStream; await cv.play().catch(() => {});
   await new Promise(r => cv.videoWidth ? r() : cv.onloadedmetadata = r);
   drawGuide();
-  ctip.textContent = 'Stand back so your whole body fits the outline';
+  ctip.textContent = 'Step back until your toes are in the outline';
   getSegmenter().then(seg => { clearInterval(checkTimer); checkTimer = setInterval(() => check(seg), 200); }).catch(() => {});
 }
 function stopStream() { clearInterval(checkTimer); if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; }
@@ -230,14 +251,14 @@ function check(seg) {
     let top = -1, bot = -1, sx = 0, n = 0;
     for (let y = 0; y < MS; y++) { let c = 0; for (let x = 0; x < MS; x++) if (pp[y * MS + x] > 0.5) { c++; sx += x; n++; } if (c > 2) { if (top < 0) top = y; bot = y; } }
     let tipText, ok = false;
-    if (n < 200) tipText = 'Stand in the outline, head to toe';
+    if (n < 200) tipText = 'Step into the outline, head to toe';
     else {
       const t = top / MS, b = (bot + 1) / MS, cx = sx / n / MS, dx = (facing === 'user' ? 1 - cx : cx) - 0.5;
-      if (b > 0.985) tipText = 'Step back, I can\'t see your feet';
-      else if (t < 0.01) tipText = 'Step back, your head is cut off';
+      if (b > 0.985) tipText = 'Step back until your toes are in the outline';
+      else if (t < 0.01) tipText = 'Step back a little, we can\'t see your head';
       else if (b - t < (GUIDE.bot - GUIDE.top) - 0.1) tipText = 'Come a little closer';
       else if (Math.abs(dx) > 0.08) tipText = facing === 'user' ? (dx < 0 ? 'Step to your right' : 'Step to your left') : 'Centre them in the outline';
-      else { ok = true; tipText = 'Perfect, hold still'; }
+      else { ok = true; tipText = 'Lovely, hold still'; }
     }
     if (counting) return;
     cap.classList.toggle('ok', ok); ctip.textContent = tipText;
@@ -248,7 +269,7 @@ function check(seg) {
 
 async function countdown() {
   if (counting || rec || !camStream) return;
-  counting = true; ctip.textContent = 'Get ready to say your message';
+  counting = true; ctip.textContent = 'Get ready…';
   for (const n of [3, 2, 1]) { cnum.textContent = n; await new Promise(r => setTimeout(r, 900)); if (!counting) { cnum.textContent = ''; return; } }
   cnum.textContent = ''; counting = false; startRec();
 }
@@ -262,14 +283,14 @@ function startRec() {
   rx.drawImage(cv, r.sx, r.sy, r.sw, r.sh, 0, 0, rc.width, rc.height);
   const out = new MediaStream([...rc.captureStream(30).getVideoTracks(), ...camStream.getAudioTracks()]);
   try { rec = new MediaRecorder(out, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : {}); }
-  catch { msg('This phone can\'t record here. Use "Choose a video" instead.'); return closeCam(); }
+  catch { msg('This phone can\'t record here. Use "Use a video" instead.'); return closeCam(); }
   chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
   rec.onstop = () => {
     const dur = (performance.now() - recT0) / 1000, blob = new Blob(chunks, { type: rec.mimeType });
     rec = null; closeCam(); prepare(blob, dur);
   };
   cv.requestVideoFrameCallback(paint); rec.start(500); recT0 = performance.now(); cap.classList.add('rec'); cap.classList.remove('ok');
-  ctip.textContent = 'Recording… tap the button when you\'re done';
+  ctip.textContent = 'Talk like they\'re right in front of you';
   const tick = () => { if (!rec) return; const s = (performance.now() - recT0) / 1000; ctime.textContent = `${Math.floor(s)}s of 30s`; if (s >= 30) stopRec(); else requestAnimationFrame(tick); };
   tick();
 }
@@ -280,7 +301,7 @@ let xrOK = false;
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-ar').then(s => { xrOK = s; if (!s) noAR(); }).catch(noAR);
 else noAR();
 function noAR() {
-  msg('This browser can\'t do AR. Open this link in Chrome on an Android phone that supports Google Play Services for AR.');
+  $('msg2').textContent = 'Hmm, this phone can\'t pop round yet. Open the link in Chrome on an Android phone.'; startBtn.disabled = true;
 }
 
 startBtn.addEventListener('click', async () => {
@@ -288,11 +309,11 @@ startBtn.addEventListener('click', async () => {
   if (!xrOK) return noAR();
   // unlock sound while we still have the tap
   try { await video.play(); video.pause(); video.currentTime = 0; } catch { video.muted = true; }
-  startAR().catch(e => { console.error(e); msg('AR could not start: ' + e.message); });
+  startAR().catch(e => { console.error(e); $('msg2').textContent = 'Hmm, that didn\'t start. Try again? (' + e.message + ')'; });
 });
 
 let renderer, scene, camera, reticle, hitSrc, world, personPivot, person, hatObj, maskTex, propsRoot, anim = [];
-let placed = false, session = null;
+let placed = false, session = null, confettiReset = () => {}, searchT = 0;
 
 function initThree() {
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -309,7 +330,7 @@ function initThree() {
   scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.2));
   const d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(1, 3, 2); scene.add(d);
 
-  reticle = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.15, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  reticle = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.15, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xFFB82E }));
   reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
 }
 
@@ -439,10 +460,11 @@ function confetti(cols, snow) {
     if (!snow) im.setColorAt(i, c.setHex(cols[i % cols.length]));
   }
   let lt = 0;
+  confettiReset = () => ps.forEach(p => p.y = 1.4 + Math.random() * 1.6);
   anim.push(t => {
     const dt = Math.min(0.05, t - lt); lt = t;
     for (let i = 0; i < N; i++) {
-      const p = ps[i]; p.y -= p.v * dt; if (p.y < 0) p.y = 2.6;
+      const p = ps[i]; p.y -= p.v * dt; if (p.y < 0) p.y = snow ? 2.6 : -9;
       o.position.set(p.x + Math.sin(t * 1.5 + p.r) * 0.05, p.y, p.z);
       o.rotation.set(t * p.s + p.r, t * p.s * 0.7, p.r); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
     }
@@ -506,7 +528,7 @@ async function startAR() {
   session = await navigator.xr.requestSession('immersive-ar', {
     requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay'], domOverlay: { root: ov },
   });
-  ov.style.display = 'block'; tip.parentElement.style.display = ''; tip.textContent = 'Point at the floor and move your phone slowly';
+  ov.style.display = 'block'; tip.parentElement.style.display = ''; tip.textContent = 'Point your phone at the floor and move it gently side to side';
   renderer.xr.setReferenceSpaceType('local');
   await renderer.xr.setSession(session);
   const viewer = await session.requestReferenceSpace('viewer');
@@ -524,13 +546,13 @@ function place() {
   const cam = renderer.xr.getCamera();
   const cp = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
   propsRoot.rotation.y = Math.atan2(cp.x - world.position.x, cp.z - world.position.z);
-  world.visible = true; reticle.visible = false; placed = true;
-  tip.textContent = 'Walk around them!';
+  world.visible = true; reticle.visible = false; placed = true; confettiReset();
+  tip.textContent = 'Walk round. They\'re really here.';
   setTimeout(() => { if (placed) tip.parentElement.style.display = 'none'; }, 2500);
   video.currentTime = 0; video.play().catch(() => { video.muted = true; video.play(); syncSound(); });
 }
 
-$('bMove').onclick = () => { placed = false; world.visible = false; tip.parentElement.style.display = ''; tip.textContent = 'Tap the floor where they should stand'; video.pause(); };
+$('bMove').onclick = () => { placed = false; world.visible = false; tip.parentElement.style.display = ''; tip.textContent = 'Tap the floor to pop round'; video.pause(); };
 $('bAgain').onclick = () => { video.currentTime = 0; video.play().catch(() => {}); };
 $('bSound').onclick = () => { video.muted = !video.muted; syncSound(); };
 $('bExit').onclick = () => session && session.end();
@@ -545,8 +567,11 @@ function render(t, frame) {
     if (hits.length) {
       const pose = hits[0].getPose(renderer.xr.getReferenceSpace());
       reticle.visible = true; reticle.matrix.fromArray(pose.transform.matrix);
-      tip.textContent = 'Tap the floor where they should stand';
-    } else reticle.visible = false;
+      tip.textContent = 'Tap the floor to pop round'; searchT = 0;
+    } else {
+      reticle.visible = false;
+      if (!searchT) searchT = t; else if (t - searchT > 8) tip.textContent = 'Hmm, we can\'t see the floor. Try somewhere a bit brighter?';
+    }
   }
   if (placed) {
     // match the cut-out to the current video frame

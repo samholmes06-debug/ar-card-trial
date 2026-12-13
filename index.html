@@ -1,104 +1,170 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AR card trial</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2D1838">
+<title>Popround</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='28' fill='%232D1838'/%3E%3Cpath d='M32 104V58a28 28 0 0 1 56 0v46z' fill='%23FFB82E'/%3E%3Ccircle cx='60' cy='56' r='9' fill='%232D1838'/%3E%3Cpath d='M45 104V88a15 15 0 0 1 30 0v16z' fill='%232D1838'/%3E%3Ccircle cx='92' cy='26' r='6' fill='%23FF5A4E'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=DM+Sans:opsz,wght@9..40,400..700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#fff;--ink:#16121a;--soft:#6d6773;--line:#e6e1ea;--acc:#ff3d7f;--acc2:#ffd23f}
+:root{--plum:#2D1838;--plum2:#3E2A4B;--gold:#FFB82E;--coral:#FF5A4E;--blush:#FFE9E1;--paper:#FFFCF8;--line:#EADFE8;--mute:#6B5A72}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
-header{background:var(--acc);color:#fff;padding:28px 18px 26px;transition:background .3s}
-header h1{font-size:36px;line-height:1.05;margin:0 0 8px;font-weight:800}
-header p{margin:0;max-width:34em;opacity:.95}
-main{max-width:640px;margin:0 auto;padding:6px 16px 120px}
-section{padding:20px 0;border-bottom:1px solid var(--line)}
-h2{font-size:20px;margin:0 0 4px}
-.hint{color:var(--soft);font-size:14px;margin:0 0 12px}
+html,body{margin:0;min-height:100%}
+body{background:var(--paper);color:var(--plum);font:17px/1.5 'DM Sans',system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,.wm{font-family:'Bricolage Grotesque',system-ui,sans-serif;margin:0;letter-spacing:-.03em}
+p{margin:0}
+button{font:inherit;color:inherit}
+.scr{display:none;min-height:100dvh;flex-direction:column;gap:18px;padding:calc(18px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto}
+.scr.on{display:flex}
+.top{display:flex;align-items:center;gap:14px;height:44px}
+.back{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:999px;background:var(--blush);border:0;cursor:pointer}
+.steps{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.steps i{height:6px;border-radius:9px;background:var(--line)}
+.steps i.on{background:var(--gold)}
+.cnt{font-size:13px;font-weight:700;color:var(--mute)}
+h1{font-size:32px;line-height:1.05}
+.sub{color:var(--mute);font-size:16px}
+.lbl{font-size:15px;font-weight:700;margin-top:4px}
+.field{display:flex;align-items:center;height:52px;border:2px solid var(--line);border-radius:16px;padding:0 16px;background:#fff}
+.field input{border:0;outline:0;background:transparent;font:600 18px 'DM Sans',sans-serif;width:100%;color:var(--plum)}
+.field:focus-within{border-color:var(--gold)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile{min-height:96px;border-radius:22px;border:2px solid var(--line);background:var(--paper);text-align:left;padding:14px 16px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;cursor:pointer;font-weight:700;font-size:16px}
+.tile[aria-pressed=true]{background:var(--gold);border-color:var(--gold)}
+.tile svg{width:28px;height:28px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{appearance:none;border:2px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:10px 16px;min-height:44px;font:600 15px Figtree,sans-serif;cursor:pointer}
-.chip[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff}
-.btn{appearance:none;border:0;border-radius:14px;padding:14px 20px;min-height:52px;font:800 17px Figtree,sans-serif;background:var(--ink);color:#fff;cursor:pointer;width:100%}
-.btn.alt{background:#fff;color:var(--ink);border:2px solid var(--ink)}
-.btn:disabled{opacity:.4}
+.chip{border:2px solid var(--line);background:#fff;border-radius:999px;padding:10px 16px;min-height:44px;font-weight:600;font-size:16px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--plum);border-color:var(--plum);color:var(--paper)}
+.cta{margin-top:auto;display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:999px;background:var(--gold);color:var(--plum);font-weight:700;font-size:17px;border:0;cursor:pointer;width:100%;text-align:center;padding:0 20px}
+.cta:disabled{opacity:.45}
+.ghost{background:transparent;border:2px solid var(--plum)}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.card{background:var(--blush);border-radius:22px;padding:16px}
 input[type=file]{display:none}
-#prev{display:none;margin-top:14px;gap:14px;align-items:center;grid-template-columns:120px minmax(0,1fr)}
-#prev canvas{width:120px;border-radius:10px;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px}
-.bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden;margin-top:8px}
-.bar i{display:block;height:100%;width:0;background:var(--acc)}
-input[type=number]{font:16px Figtree,sans-serif;padding:10px;border-radius:10px;border:2px solid var(--line);min-height:48px;width:5.5em}
-.hrow{display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:600}
-select{font:16px Figtree,sans-serif;padding:10px;border-radius:10px;border:2px solid var(--line);min-height:44px}
-#go{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#fff 30%)}
-#go .btn{max-width:608px;margin:0 auto;display:block}
-#msg{color:#b3003a;font-weight:600;margin:10px 0 0}
+#prev{display:none;gap:14px;align-items:center;grid-template-columns:96px minmax(0,1fr)}
+#prev canvas{width:96px;border-radius:14px;background:repeating-conic-gradient(#f3e9e4 0 25%,#fff 0 50%) 0 0/14px 14px}
+.bar{height:8px;background:#fff;border-radius:9px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0;background:var(--coral)}
+.hrow{display:flex;align-items:center;gap:8px;font-weight:600}
+.hrow input{font:600 18px 'DM Sans',sans-serif;padding:10px 12px;border-radius:16px;border:2px solid var(--line);min-height:52px;width:5.2em;color:var(--plum);background:#fff}
+.err{color:#B3261E;font-weight:600}
+.err:empty{display:none}
+.ver{font-size:12px;opacity:.6}
+#s-welcome{background:var(--plum);color:var(--paper);max-width:none}
+#s-welcome .inner{max-width:476px;margin:0 auto;width:100%;display:flex;flex-direction:column;gap:20px;flex:1}
+.logo{display:flex;align-items:center;gap:10px}
+.logo .wm{font-weight:800;font-size:30px}
+.hero{flex:1;display:flex;align-items:center;justify-content:center;min-height:200px}
+.hero svg{width:min(70vw,300px);height:auto}
+#s-welcome h1{font-size:44px;line-height:.98}
+#s-welcome p{color:#E9DDEE;font-size:18px}
+.sum{display:flex;flex-direction:column}
+.sum div{display:flex;justify-content:space-between;gap:12px;border-bottom:2px solid var(--line);padding:12px 2px;font-size:16px}
+.sum span{color:var(--mute)}
+.sum b{text-align:right}
 #cap{display:none;position:fixed;inset:0;background:#000;z-index:9;color:#fff}
 #cap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #cap.mirror video{transform:scaleX(-1)}
 #cap svg{position:absolute;inset:0;width:100%;height:100%}
-#cap svg path{fill:none;stroke:#fff;stroke-width:3;stroke-dasharray:10 8;transition:stroke .2s}
-#cap.ok svg path{stroke:#3ddc84;stroke-dasharray:none;stroke-width:5}
-#cap svg path{stroke-linejoin:round}
-#cap .shade{fill:rgba(0,0,0,.35)}
-#cap .ctop{position:absolute;top:calc(14px + env(safe-area-inset-top));left:12px;right:12px;text-align:center}
-#cap .ctip{display:inline-block;background:rgba(0,0,0,.65);padding:10px 16px;border-radius:999px;font-weight:700;font-size:17px}
-#cap .cnum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:800;text-shadow:0 2px 20px #000;pointer-events:none}
-#cap .cbot{position:absolute;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:center;gap:28px}
-#cap .cbot button{border:0;border-radius:999px;min-height:48px;padding:0 18px;font:700 15px Figtree,sans-serif;background:rgba(255,255,255,.9);color:#16121a}
-#cap #shut{width:78px;height:78px;padding:0;border:5px solid #fff;background:#ff2d55}
-#cap.rec #shut{border-radius:22px;background:#ff2d55;transform:scale(.8)}
-#cap .ctime{position:absolute;top:calc(64px + env(safe-area-inset-top));left:0;right:0;text-align:center;font-weight:800;color:#ff2d55}
-#ov{display:none;position:fixed;inset:0;pointer-events:none;font-family:Figtree,sans-serif}
-#ov .top{position:absolute;top:16px;left:16px;right:16px;text-align:center}
-#ov .tip{display:inline-block;background:rgba(0,0,0,.6);color:#fff;padding:10px 16px;border-radius:999px;font-weight:600}
-#ov .bot{position:absolute;left:12px;right:12px;bottom:24px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
-#ov button{pointer-events:auto;border:0;border-radius:999px;padding:12px 18px;min-height:48px;font:700 15px Figtree,sans-serif;background:rgba(255,255,255,.92);color:#16121a}
+#cap svg path{fill:none;stroke:#FFFCF8;stroke-linejoin:round;transition:stroke .2s}
+#cap.ok svg path{stroke:#FFB82E;stroke-dasharray:none!important}
+.ctop{position:absolute;top:calc(14px + env(safe-area-inset-top));left:12px;right:12px;text-align:center}
+.ctip{display:inline-block;background:var(--plum);color:var(--paper);padding:10px 18px;border-radius:999px;font-weight:700;font-size:17px}
+#cap.ok .ctip{background:var(--gold);color:var(--plum)}
+.cnum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 130px 'Bricolage Grotesque',sans-serif;color:var(--gold);text-shadow:0 2px 24px rgba(45,24,56,.8);pointer-events:none}
+.cbot{position:absolute;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:center;gap:28px}
+.cbot button{border:0;border-radius:999px;min-height:48px;padding:0 18px;font-weight:700;font-size:15px;background:var(--plum);color:var(--paper)}
+#cap #shut{width:78px;height:78px;padding:0;border:5px solid var(--paper);background:var(--coral)}
+#cap.rec #shut{border-radius:22px;transform:scale(.8)}
+.ctime{position:absolute;top:calc(64px + env(safe-area-inset-top));left:0;right:0;text-align:center;font-weight:800;color:var(--coral)}
+#ov{display:none;position:fixed;inset:0;pointer-events:none;font-family:'DM Sans',sans-serif}
+#ov .top2{position:absolute;top:calc(16px + env(safe-area-inset-top));left:16px;right:16px;text-align:center}
+#ov .tip{display:inline-block;background:var(--plum);color:var(--paper);padding:11px 18px;border-radius:999px;font-weight:700}
+#ov .bot{position:absolute;left:12px;right:12px;bottom:calc(24px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#ov button{pointer-events:auto;border:0;border-radius:999px;padding:12px 18px;min-height:48px;font-weight:700;font-size:15px;background:var(--plum);color:var(--paper)}
+#ov button#bExit{background:var(--gold);color:var(--plum)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header id="hd">
-  <h1>Your AR card</h1>
-  <p>Pick a video of a person, dress up the moment, then place them life-size in your room.</p>
-  <small style="opacity:.75">Version 5</small>
-</header>
-<main>
-  <section>
-    <h2>1. The person</h2>
-    <p class="hint">Film yourself head to toe, standing still and saying your message. Prop the phone about 2.5&nbsp;m away. Any background works, it gets cut out on your phone and is never uploaded.</p>
-    <div class="row">
-      <button class="btn" id="film">Film now</button>
-      <label class="btn alt" for="pick" style="text-align:center">Choose a video</label>
+
+<section class="scr on" id="s-welcome">
+  <div class="inner">
+    <div class="logo">
+      <svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 46V22a16 16 0 0 1 32 0v24z" fill="#FFB82E"/><circle cx="24" cy="21" r="5" fill="#2D1838"/><path d="M15.5 46v-9a8.5 8.5 0 0 1 17 0v9z" fill="#2D1838"/><circle cx="41" cy="7" r="3.2" fill="#FF5A4E"/></svg>
+      <span class="wm">popround</span>
     </div>
-    <input id="pick" type="file" accept="video/*">
-    <div id="prev"><canvas id="pc" width="180" height="320"></canvas><div><b id="pst">Getting ready…</b><div class="bar"><i id="pb"></i></div><p class="hint" id="pnote" style="margin-top:8px"></p></div></div>
-  </section>
-  <section>
-    <h2>2. Occasion</h2>
-    <div class="chips" id="occ"></div>
-  </section>
-  <section>
-    <h2>3. Scene around them</h2>
-    <div class="chips" id="scn"></div>
-  </section>
-  <section>
-    <h2>4. Props</h2>
-    <p class="hint">Tap to add or remove.</p>
-    <div class="chips" id="prp"></div>
-  </section>
-  <section>
-    <h2>5. Their real height</h2>
-    <p class="hint">So they stand at true life size in your room. Measured from the top of their head to their feet.</p>
-    <div class="chips" id="hu"></div>
-    <div class="hrow" id="hcmw"><input id="hcm" type="number" inputmode="numeric" min="50" max="230"> <span>cm</span></div>
-    <div class="hrow" id="hftw" style="display:none"><input id="hft" type="number" inputmode="numeric" min="1" max="7"> <span>ft</span> <input id="hin" type="number" inputmode="numeric" min="0" max="11"> <span>in</span></div>
-  </section>
-  <p id="msg"></p>
-</main>
-<div id="go"><button class="btn" id="start" disabled>Choose a video first</button></div>
+    <div class="hero">
+      <svg viewBox="0 0 320 300" aria-hidden="true">
+        <rect x="0" y="262" width="320" height="38" rx="6" fill="#3E2A4B"/>
+        <path d="M90 270V120a70 70 0 0 1 140 0v150z" fill="#FFB82E"/>
+        <circle cx="160" cy="118" r="20" fill="#2D1838"/>
+        <path d="M124 270v-90a36 36 0 0 1 72 0v90z" fill="#2D1838"/>
+        <path d="M262 150c-14 0-24-12-24-28s10-30 24-30 24 14 24 30-10 28-24 28z" fill="#FF5A4E"/>
+        <path d="M262 150q-6 30 4 60t-2 60" stroke="#E9DDEE" stroke-width="2" fill="none"/>
+        <path d="M40 120c-11 0-19-9-19-22s8-23 19-23 19 10 19 23-8 22-19 22z" fill="#FFE9E1"/>
+        <path d="M40 120q8 40-4 80t6 70" stroke="#E9DDEE" stroke-width="2" fill="none"/>
+        <g fill="#FFB82E"><rect x="58" y="40" width="8" height="5" rx="1" transform="rotate(30 62 42)"/><rect x="246" y="60" width="8" height="5" rx="1" transform="rotate(-20 250 62)"/></g>
+        <g fill="#FF5A4E"><rect x="110" y="24" width="8" height="5" rx="1" transform="rotate(-35 114 26)"/><rect x="290" y="200" width="8" height="5" rx="1" transform="rotate(15 294 202)"/></g>
+        <g fill="#FFE9E1"><rect x="214" y="22" width="8" height="5" rx="1" transform="rotate(40 218 24)"/><rect x="18" y="196" width="8" height="5" rx="1"/></g>
+      </svg>
+    </div>
+    <h1>Can't be there? Pop round anyway.</h1>
+    <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
+    <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
+    <span class="ver">Trial · Version 6</span>
+  </div>
+</section>
+
+<section class="scr" id="s-occ">
+  <div class="top"><button class="back" data-go="s-welcome" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i></i><i></i><i></i></div><span class="cnt">1 of 4</span></div>
+  <h1>What's the occasion?</h1>
+  <label class="lbl" for="who">Who's it for?</label>
+  <div class="field"><input id="who" placeholder="Mum" autocomplete="off"></div>
+  <div class="grid" id="occ"></div>
+  <button class="cta" data-go="s-scene">Next: choose a scene</button>
+</section>
+
+<section class="scr" id="s-scene">
+  <div class="top"><button class="back" data-go="s-occ" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i></i><i></i></div><span class="cnt">2 of 4</span></div>
+  <h1>Set the scene</h1>
+  <p class="sub">What's around you when you pop into the room.</p>
+  <div class="grid" id="scn"></div>
+  <p class="lbl">Little extras</p>
+  <div class="chips" id="prp"></div>
+  <button class="cta" data-go="s-you">Next: film yourself</button>
+</section>
+
+<section class="scr" id="s-you">
+  <div class="top"><button class="back" data-go="s-scene" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><span class="cnt">3 of 4</span></div>
+  <h1>Now, you</h1>
+  <p class="sub">Prop your phone up, step back until your toes are in the outline, and talk like they're right in front of you. They nearly will be.</p>
+  <div class="row">
+    <button class="cta" id="film" style="margin:0">Film now</button>
+    <label class="cta ghost" for="pick" style="margin:0">Use a video</label>
+  </div>
+  <input id="pick" type="file" accept="video/*">
+  <div class="card" id="prev"><canvas id="pc" width="180" height="320"></canvas><div><b id="pst">Getting ready…</b><div class="bar"><i id="pb"></i></div><p class="sub" id="pnote" style="margin-top:8px;font-size:14px"></p></div></div>
+  <p class="lbl">How tall are you?</p>
+  <p class="sub" style="margin-top:-14px">So your twin stands at your real height in their room.</p>
+  <div class="chips" id="hu"></div>
+  <div class="hrow" id="hcmw"><input id="hcm" type="number" inputmode="numeric" min="50" max="230" aria-label="Height in cm"> <span>cm</span></div>
+  <div class="hrow" id="hftw" style="display:none"><input id="hft" type="number" inputmode="numeric" min="1" max="7" aria-label="Feet"> <span>ft</span> <input id="hin" type="number" inputmode="numeric" min="0" max="11" aria-label="Inches"> <span>in</span></div>
+  <p class="err" id="msg"></p>
+  <button class="cta" id="next4" disabled>Film yourself first</button>
+</section>
+
+<section class="scr" id="s-go">
+  <div class="top"><button class="back" data-go="s-you" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><span class="cnt">4 of 4</span></div>
+  <h1>Ready to pop round</h1>
+  <p class="sub">See it exactly as they will. Point your phone at the floor, tap, and there you are.</p>
+  <div class="sum" id="sum"></div>
+  <p class="err" id="msg2"></p>
+  <button class="cta" id="start">Pop round now</button>
+</section>
+
 <div id="cap">
   <video id="cv" playsinline muted></video>
   <svg viewBox="0 0 100 100" preserveAspectRatio="none" id="sil"></svg>
@@ -108,15 +174,15 @@ select{font:16px Figtree,sans-serif;padding:10px;border-radius:10px;border:2px s
   <div class="cbot"><button id="cClose">Cancel</button><button id="shut" aria-label="Record"></button><button id="cFlip">Flip</button></div>
 </div>
 <div id="ov">
-  <div class="top"><span class="tip" id="tip">Point at the floor and move your phone slowly</span></div>
+  <div class="top2"><span class="tip" id="tip">Point your phone at the floor</span></div>
   <div class="bot">
     <button id="bMove">Move</button>
     <button id="bSound">Sound off</button>
     <button id="bAgain">Play again</button>
-    <button id="bExit">Exit</button>
+    <button id="bExit">Done</button>
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=5"></script>
+<script type="module" src="./app.js?v=6"></script>
 </body>
 </html>
