@@ -915,6 +915,9 @@ function buildWorld() {
         float a = smoothstep(0.42, 0.68, s / w);
         #endif
         if (a < 0.02) discard;
+        // the video's colours are already sRGB: turn them into linear light first, or the
+        // output step brightens them a second time and the person looks washed out
+        c0 = sRGBTransferEOTF(vec4(c0, 1.0)).rgb;
         gl_FragColor = vec4(c0 * tint, a);
         #include <colorspace_fragment>
       }`,
