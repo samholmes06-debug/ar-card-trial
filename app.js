@@ -114,23 +114,23 @@ function summary() {
   const who = $('who').value.trim(), h = HEAD[st.occ] || 'Hello', me = $('fname').value.trim();
   $('gHead').textContent = who ? `${h}, ${who}` : h + '!';
   const d = Math.max(0, trim.tout - trim.tin), dur = `${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, '0')}`;
-  $('gFrom').textContent = `from ${me || 'you'} · ${dur}`;
+  $('gFrom').textContent = `from ${me || 'you'}`;
   if (coverURL) $('gcover').style.backgroundImage = `url(${coverURL})`;
   $('cScene').textContent = st.scn === 'number' && st.num ? 'Big ' + st.num : SCN[st.scn].name.replace('Balloon garland', 'Garland');
   const ph = [...st.items.map(i => PROPS[i.type].name), ...[...st.fx].map(() => OCC[st.occ].snow ? 'Snow' : 'Confetti')].map(n => n.toLowerCase().replace('santa', 'Santa'));
   const uniq = [...new Set(ph)];
   $('cProps').textContent = uniq.length ? uniq.slice(0, 2).join(', ').replace(/^./, c => c.toUpperCase()) + (uniq.length > 2 ? ` +${uniq.length - 2}` : '') : 'None';
   $('cGift').textContent = st.gift === 'none' ? 'None' : `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()}`;
-  const hn = hName(st.height); $('cHeight').textContent = (hn ? hn + ' · ' : '') + (st.height >= 1 ? st.height.toFixed(2).replace(/0$/, '') + ' m' : Math.round(st.height * 100) + ' cm');
+  const hn = hName(st.height); $('cHeight').textContent = (hn ? hn + ', ' : '') + (st.height >= 1 ? st.height.toFixed(2).replace(/0$/, '') + ' m' : Math.round(st.height * 100) + ' cm');
   thxRow();
 }
 function thxRow() {
   const who = $('who').value.trim() || 'them', ph = $('fphone').value.trim(), on = !!(ph || $('fcall').value.trim());
   $('thxT').textContent = `Let ${who} say thanks`; $('tsT').textContent = `Let ${who} say thanks`;
   $('tsS').textContent = `After your message, ${who} gets buttons to call or message you straight back.`;
-  $('thxS').textContent = on ? `On · ${ph || 'video call link'}` : 'Add your number';
+  $('thxS').textContent = on ? (ph || 'Video call link added') : 'Add your number';
   $('gthx').classList.toggle('on', on);
-  $('pvRing').textContent = `📞 Ring ${$('fname').value.trim() || 'you'}`;
+  $('pvRing').textContent = `Ring ${$('fname').value.trim() || 'you'}`;
 }
 { try { const c = JSON.parse(localStorage.getItem('arcard-me') || '{}'); $('fname').value = c.n || ''; $('fphone').value = c.p || ''; $('fcall').value = c.c || ''; } catch {} }
 $('gthx').onclick = () => { $('tsheet').hidden = false; };
@@ -302,7 +302,7 @@ function move(e) {
     placeHandles();
   }
   seekTo(t); placeHead(t); setPlayIcon();
-  bub.textContent = label ? `${label} · ${fmt(t)}` : fmt(t); bub.style.left = xOf(t); bub.classList.add('show');
+  bub.textContent = label ? `${label}  ${fmt(t)}` : fmt(t); bub.style.left = xOf(t); bub.classList.add('show');
 }
 addEventListener('resize', () => ed.classList.contains('on') && (drawTimeline(), placeHandles()));
 
@@ -863,7 +863,7 @@ function startRec() {
   // a quiet timer: turns green once it's a good length (10 to 20 seconds), amber near the end
   const tick = () => {
     if (!rec) return; const s = (performance.now() - recT0) / 1000;
-    ctime.innerHTML = ''; ctime.append(Object.assign(document.createElement('span'), { className: 'cl', textContent: filmLabel()[1] }), `\u00a0· 0:${String(Math.floor(s)).padStart(2, "0")}`);
+    ctime.innerHTML = ''; ctime.append(Object.assign(document.createElement('span'), { className: 'cl', textContent: filmLabel()[1] }), `0:${String(Math.floor(s)).padStart(2, "0")}`);
     ctime.className = 'ctime' + (s >= 10 && s < 20 ? ' good' : s >= 25 ? ' late' : '');
     $('cbarI').style.width = Math.min(100, s / 30 * 100) + '%'; $('cbar').className = 'cbar' + (s >= 25 ? ' late' : s >= 10 ? ' good' : '');
     if (s >= 30) stopRec(); else requestAnimationFrame(tick);

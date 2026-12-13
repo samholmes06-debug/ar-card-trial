@@ -84,6 +84,12 @@ h1{font-size:32px;line-height:1.05}
 .tsin h2{font:800 24px 'Bricolage Grotesque',sans-serif;margin:0;letter-spacing:-.02em}.tsin .sub{margin:0;font-size:15px}.tsin .lbl{margin:0}
 .grab{width:42px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 4px}
 .tsprev{display:flex;gap:8px}.tsprev span{flex:1;text-align:center;background:#fff;border:2px solid var(--line);border-radius:12px;font-weight:700;font-size:14px;padding:9px 0}
+.gchips em svg,.gthx em svg{width:20px;height:20px;fill:none;stroke:var(--plum);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.gthx em{width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.7);display:grid;place-items:center;flex:none}
+.gthx i svg{width:20px;height:20px;fill:none;stroke:var(--plum);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.watch button svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round}
+.watch button{display:grid;place-items:center}
+.ctime .cl{margin-right:8px}
 .watch{position:fixed;inset:0;z-index:45;background:#120a17;display:grid;place-items:center}.watch[hidden]{display:none}
 .watch video{max-width:100%;max-height:100%}
 .watch button{position:absolute;top:calc(16px + env(safe-area-inset-top));right:16px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:20px}
@@ -368,7 +374,7 @@ a.cta[hidden]{display:none}
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You filmed a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 35</span>
+    <span class="ver">Trial, Version 36</span>
   </div>
 </section>
 
@@ -445,12 +451,12 @@ a.cta[hidden]{display:none}
   <div class="top gtop"><button class="back" data-go="s-deco" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="gttl">Your card</span><span style="width:44px"></span></div>
   <button class="gcard" id="gcover" aria-label="Watch it back"><span class="gplay"><i></i>Watch it back</span><span class="gct"><b id="gHead">Happy birthday, Mum</b><span id="gFrom">from you</span></span></button>
   <div class="gchips">
-    <button data-edit="scene"><em>🎈</em><span>Scene<b id="cScene"></b></span></button>
-    <button data-edit="props"><em>🎂</em><span>Props<b id="cProps"></b></span></button>
-    <button data-edit="gift"><em>🎁</em><span>Gift<b id="cGift"></b></span></button>
-    <button data-edit="height"><em>📏</em><span>Height<b id="cHeight"></b></span></button>
+    <button data-edit="scene"><em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11a8 8 0 0 1 16 0v9"/><path d="M8 20v-8a4 4 0 0 1 8 0v8"/></svg></em><span>Scene<b id="cScene"></b></span></button>
+    <button data-edit="props"><em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l6 15H6z"/><path d="M4 18h16"/><circle cx="12" cy="3" r="1.2"/></svg></em><span>Props<b id="cProps"></b></span></button>
+    <button data-edit="gift"><em><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11"/><path d="M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6 1 6-1.5S14 5 12 9z"/></svg></em><span>Gift<b id="cGift"></b></span></button>
+    <button data-edit="height"><em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M8 6l4-3 4 3M8 18l4 3 4-3"/></svg></em><span>Height<b id="cHeight"></b></span></button>
   </div>
-  <button class="gthx" id="gthx"><em>💬</em><span><b id="thxT">Let them say thanks</b><span id="thxS">Add your number</span></span><i>›</i></button>
+  <button class="gthx" id="gthx"><em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg></em><span><b id="thxT">Let them say thanks</b><span id="thxS">Add your number</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
   <p class="err" id="msg2"></p>
   <button class="cta" id="start">See it in my room</button>
   <div class="tsheet" id="tsheet" hidden><div class="tsbg" id="tsbg"></div><div class="tsin">
@@ -465,10 +471,10 @@ a.cta[hidden]{display:none}
       <p class="sub" style="font-size:14px;margin:8px 0">In WhatsApp, open Calls, tap Create call link, choose Video, then copy the link and paste it here. Tapping it starts a video call with you.</p>
       <div class="field"><input id="fcall" type="url" placeholder="https://call.whatsapp.com/video/…" autocomplete="off"></div>
     </details>
-    <div class="tsprev"><span id="pvRing">📞 Ring you</span><span>💬 Message</span></div>
+    <div class="tsprev"><span id="pvRing">Ring you</span><span>Message</span></div>
     <button class="cta" id="tsDone" style="margin-top:4px">Done</button>
   </div></div>
-  <div class="watch" id="watch" hidden><video id="wv" playsinline></video><button id="wX" aria-label="Close">✕</button></div>
+  <div class="watch" id="watch" hidden><video id="wv" playsinline></video><button id="wX" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 </section>
 
 <section class="scr" id="s-thanks">
@@ -507,7 +513,7 @@ a.cta[hidden]{display:none}
   <video id="cv" playsinline muted></video>
   <svg viewBox="0 0 100 100" preserveAspectRatio="none" id="sil"></svg>
   <canvas id="bodyv"></canvas>
-  <div class="chead" id="chead"><div class="chtxt"><small>Step 3 · Your message</small><b id="chT">Film your message</b><span>Head to toe, talking to the camera. 10 to 20 seconds.</span></div></div>
+  <div class="chead" id="chead"><div class="chtxt"><small>Your message</small><b id="chT">Film your message</b><span>Head to toe, talking to the camera. 10 to 20 seconds.</span></div></div>
   <div class="cbar" id="cbar"><i id="cbarI"></i><b style="left:33.3%"></b><b style="left:66.6%"></b></div>
   <div class="ctopbar"><button class="cic" id="cClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="ctime" id="ctime"></div><button class="cic" id="cLens" style="display:none" aria-label="Switch lens"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></button></div>
   <div class="ctop"><span class="ctip" id="ctip"></span><span class="cwarn" id="cwarn" hidden></span></div>
@@ -547,6 +553,6 @@ a.cta[hidden]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=35"></script>
+<script type="module" src="./app.js?v=36"></script>
 </body>
 </html>
