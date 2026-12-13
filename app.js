@@ -57,13 +57,14 @@ chips($('occ'), OCC, k => st.occ === k, k => { st.occ = k; });
 // height lives in Decorate: three presets and a slider. We can't measure real height
 // from an ordinary video without something of known size in shot, so we ask, but only once
 // you can see the twin and the balloons change size as you drag.
+const hName = m => Math.abs(m - 1.7) < 0.005 ? 'Grown-up' : Math.abs(m - 1.2) < 0.005 ? 'Child' : Math.abs(m - 0.9) < 0.005 ? 'Little one' : '';
 function setHeight(m) {
   st.height = Math.min(2.1, Math.max(0.6, m));
   const cm = Math.round(st.height * 100), tin = Math.round(cm / 2.54);
   $('hval').innerHTML = `${cm} cm<small>${Math.floor(tin / 12)} ft ${tin % 12} in</small>`;
   $('hslide').value = cm;
   $('hpres').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', Math.abs(+b.dataset.h - st.height) < 0.005));
-  $('dHeight').textContent = `Height ${cm} cm`;
+  $('dHeight').textContent = `Height ${hName(st.height) || cm + ' cm'}`;
   try { localStorage.setItem('arcard-h', st.height); } catch {}
 }
 { let h = 1.7; try { h = +localStorage.getItem('arcard-h') || 1.7; } catch {} setHeight(h); }
@@ -90,19 +91,66 @@ function go(id) {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 nextBtn.onclick = () => go('s-deco');
-$('gnext').onclick = () => openFilm();
+$('gnext').onclick = () => { if (editFromGo && ready) { editFromGo = false; go('s-go'); } else openFilm(); };
 const FILM_T = { birthday: ['Say happy birthday to', 'Happy birthday to'], anniversary: ['Wish a happy anniversary to', 'Happy anniversary to'], christmas: ['Wish a merry Christmas to', 'Merry Christmas to'], congrats: ['Say congratulations to', 'Congratulations to'], thanks: ['Say thank you to', 'Thank you to'], justbecause: ['Say hello to', 'Hello to'] };
 const FILM_W = { birthday: 'birthday ', anniversary: 'anniversary ', christmas: 'Christmas ', congrats: 'congratulations ', thanks: 'thank-you ', justbecause: '' };
 const filmLabel = () => { const w = $('who').value.trim(), t = FILM_T[st.occ] || FILM_T.justbecause; return w ? [t[0] + ' ' + w, t[1] + ' ' + w] : ['Film your ' + (FILM_W[st.occ] || '') + 'message', 'Your message']; };
 function openFilm() { $('chT').textContent = filmLabel()[0]; filmIntro = true; go('s-you'); $('prev').classList.remove('done'); $('pst').textContent = ''; $('pnote').textContent = ''; $('pb').style.width = '0'; $('mkerr').hidden = true; setMode(filmMode === 'self' ? 'self' : 'helper'); }
 $('mkAgain').onclick = () => openFilm();
-function summary() {
-  const who = $('who').value.trim() || 'Someone special', ph = [...st.items.map(i => PROPS[i.type].name), ...[...st.fx].map(() => OCC[st.occ].snow ? 'Snow' : 'Confetti')].map(n => n.toLowerCase().replace('santa', 'Santa'));
-  const rows = [['For', who], ['Occasion', OCC[st.occ].name], ['Scene', SCN[st.scn].name + (st.scn === 'number' && st.num ? ' ' + st.num : '')],
-    ['Props', ph.length ? ph.join(', ').replace(/^./, c => c.toUpperCase()) : 'None'], ['Gift', st.gift === 'none' ? 'None' : `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()} gift card`], ['Your height', `${Math.round(st.height * 100)} cm`]];
-  $('sum').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><b></b></div>`).join('');
-  $('sum').querySelectorAll('b').forEach((el, i) => el.textContent = rows[i][1]);
+const HEAD = { birthday: 'Happy birthday', anniversary: 'Happy anniversary', christmas: 'Merry Christmas', congrats: 'Congratulations', thanks: 'Thank you', justbecause: 'Hello' };
+let coverURL = '', editFromGo = false;
+// card cover: the Decorate preview on a warm plum backdrop, cropped to a card shape
+function makeCover(src) {
+  const W = 540, H = 780, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const bg = g.createRadialGradient(W / 2, H * 0.45, 40, W / 2, H * 0.5, H * 0.75); bg.addColorStop(0, '#6a4378'); bg.addColorStop(0.55, '#3a2147'); bg.addColorStop(1, '#1f1028');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const glow = g.createRadialGradient(W / 2, H * 0.86, 10, W / 2, H * 0.86, W * 0.5); glow.addColorStop(0, 'rgba(255,184,46,.28)'); glow.addColorStop(1, 'rgba(255,184,46,0)');
+  g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  const sw = src.width, sh = src.height, k = Math.max(W / sw, H / sh) * 1.12, dw = sw * k, dh = sh * k;
+  g.drawImage(src, (W - dw) / 2, H - dh * 0.97, dw, dh);
+  return c.toDataURL('image/jpeg', 0.86);
 }
+function summary() {
+  const who = $('who').value.trim(), h = HEAD[st.occ] || 'Hello', me = $('fname').value.trim();
+  $('gHead').textContent = who ? `${h}, ${who}` : h + '!';
+  const d = Math.max(0, trim.tout - trim.tin), dur = `${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, '0')}`;
+  $('gFrom').textContent = `from ${me || 'you'} · ${dur}`;
+  if (coverURL) $('gcover').style.backgroundImage = `url(${coverURL})`;
+  $('cScene').textContent = st.scn === 'number' && st.num ? 'Big ' + st.num : SCN[st.scn].name.replace('Balloon garland', 'Garland');
+  const ph = [...st.items.map(i => PROPS[i.type].name), ...[...st.fx].map(() => OCC[st.occ].snow ? 'Snow' : 'Confetti')].map(n => n.toLowerCase().replace('santa', 'Santa'));
+  const uniq = [...new Set(ph)];
+  $('cProps').textContent = uniq.length ? uniq.slice(0, 2).join(', ').replace(/^./, c => c.toUpperCase()) + (uniq.length > 2 ? ` +${uniq.length - 2}` : '') : 'None';
+  $('cGift').textContent = st.gift === 'none' ? 'None' : `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()}`;
+  const hn = hName(st.height); $('cHeight').textContent = (hn ? hn + ' · ' : '') + (st.height >= 1 ? st.height.toFixed(2).replace(/0$/, '') + ' m' : Math.round(st.height * 100) + ' cm');
+  thxRow();
+}
+function thxRow() {
+  const who = $('who').value.trim() || 'them', ph = $('fphone').value.trim(), on = !!(ph || $('fcall').value.trim());
+  $('thxT').textContent = `Let ${who} say thanks`; $('tsT').textContent = `Let ${who} say thanks`;
+  $('tsS').textContent = `After your message, ${who} gets buttons to call or message you straight back.`;
+  $('thxS').textContent = on ? `On · ${ph || 'video call link'}` : 'Add your number';
+  $('gthx').classList.toggle('on', on);
+  $('pvRing').textContent = `📞 Ring ${$('fname').value.trim() || 'you'}`;
+}
+{ try { const c = JSON.parse(localStorage.getItem('arcard-me') || '{}'); $('fname').value = c.n || ''; $('fphone').value = c.p || ''; $('fcall').value = c.c || ''; } catch {} }
+$('gthx').onclick = () => { $('tsheet').hidden = false; };
+const tsClose = () => { $('tsheet').hidden = true; try { localStorage.setItem('arcard-me', JSON.stringify({ n: $('fname').value.trim(), p: $('fphone').value.trim(), c: $('fcall').value.trim() })); } catch {} summary(); };
+$('tsDone').onclick = tsClose; $('tsbg').onclick = tsClose;
+['fname', 'fphone', 'fcall'].forEach(id => $(id).addEventListener('input', thxRow));
+$('gcover').onclick = () => {
+  const b = srcOriginal || srcFile; if (!b) return;
+  const wv = $('wv'); if (wv.dataset.u) URL.revokeObjectURL(wv.dataset.u);
+  wv.dataset.u = URL.createObjectURL(b); wv.src = wv.dataset.u; wv.currentTime = 0; wv.muted = false;
+  $('watch').hidden = false; wv.play().catch(() => {}); wv.onended = () => { $('watch').hidden = true; };
+};
+$('wX').onclick = () => { $('wv').pause(); $('watch').hidden = true; };
+document.querySelector('.gchips').addEventListener('click', e => {
+  const b = e.target.closest('[data-edit]'); if (!b) return; const k = b.dataset.edit;
+  if (k === 'gift') { editFromGo = true; go('s-gift'); return; }
+  go('s-deco');
+  if (k === 'height') $('dHeight').click();
+  else $('dtabs').querySelector(`[data-t="${k === 'props' ? 'props' : 'scene'}"]`).click();
+});
 
 // ---------- trim editor ----------
 // A full-screen editor: big preview with sound, a strip of frames and the sound wave,
@@ -1535,7 +1583,7 @@ dview.addEventListener('pointermove', e => {
 const endPtr = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2 && drag && drag.pinch) drag = null; if (!ptrs.size) drag = null; };
 dview.addEventListener('pointerup', endPtr); dview.addEventListener('pointercancel', endPtr);
 dview.addEventListener('wheel', e => { if (!sel) return; e.preventDefault(); const r = sel.userData.rec; r.s *= Math.exp(-e.deltaY * 0.001); placeItem(sel); }, { passive: false });
-$('dNext').onclick = () => { closeDeco(); go('s-go'); };
+$('dNext').onclick = () => { try { renderer.render(scene, pcam); coverURL = makeCover(renderer.domElement); } catch (e) { console.warn(e); } closeDeco(); go('s-go'); };
 $('dTrim').onclick = () => openEditor();
 $('dHeight').onclick = () => { $('dHeight').classList.remove('nudge'); $('hsheet').hidden = false; $('dsheet').hidden = true; select(null); };
 $('hDone').onclick = () => { $('hsheet').hidden = true; $('dsheet').hidden = false; };
