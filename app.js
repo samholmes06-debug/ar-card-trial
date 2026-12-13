@@ -395,7 +395,7 @@ async function prepare(file, knownDur, isPro) {
     stats = measure(trim.tin, trim.tout) || measure();
     if (!stats) throw new Error('noperson');
     showTrim();
-    video.loop = true; video.muted = false; video.currentTime = 0; video.pause();
+    video.loop = false; video.muted = false; userMuted = false; idle = null; video.currentTime = 0; video.pause();
     ready = true;
     $('pst').textContent = 'Your twin is ready'; $('pb').style.width = '100%';
     $('pnote').textContent = 'Lovely. You can film again any time.';
@@ -568,18 +568,18 @@ $('filmSelf').addEventListener('click', () => { filmMode = 'self'; facing = 'use
 // What we say depends on who's holding the phone.
 const TIPS = {
   self: {
-    start: 'Prop your phone upright, then step back until we can see you head to toe',
-    none: 'Prop your phone up and step back so we can see you head to toe', feet: 'Step back until we can see your feet',
+    start: 'Prop your phone up and step back, head to toe',
+    none: 'Step back so we can see you head to toe', feet: 'Step back until we can see your feet',
     head: 'Step back a little, we can\'t see your head', side: 'Move towards the middle', small: 'Come a little closer',
-    ready: 'Tap record when you\'re ready. You get 10 seconds to get in place', dark: 'It\'s a bit dark. Turn on a light or face a window',
+    ready: 'Tap record. You get 10 seconds to get in place', dark: 'It\'s a bit dark. Turn on a light or face a window',
     backlit: 'The light is behind you. Turn so you face the window or lamp', many: 'We can see more than one person. Just you in shot works best',
     shake: '',
   },
   helper: {
-    start: 'Point the camera at them and step back until you can see them head to toe',
+    start: 'Get them head to toe',
     none: 'Point the camera at them, head to toe', feet: 'Step back or tilt down, their feet are cut off',
     head: 'Step back or tilt up, their head is cut off', side: 'Keep them in the middle', small: 'Get a little closer',
-    ready: 'Tap record when they\'re ready', dark: 'It\'s a bit dark. Turn on a light, or have them face a window',
+    ready: 'Tap record', dark: 'It\'s a bit dark. Turn on a light, or have them face a window',
     backlit: 'The light is behind them. Swap sides so the light is behind you', many: 'There\'s more than one person in shot. Just them works best',
     shake: 'Hold the phone steady, or rest your elbows on something',
   },
@@ -617,7 +617,7 @@ async function getCam(extra) {
 async function openCam() {
   stopStream();
   cap.style.display = 'block'; cap.className = facing === 'user' ? 'mirror' : '';
-  ctip.textContent = 'Starting camera…'; cnum.textContent = ''; ctime.textContent = '';
+  ctip.textContent = 'Starting camera…'; cnum.textContent = ''; ctime.textContent = ''; ctime.className = 'ctime';
   const extra = facing === 'environment' && backCams[lensIdx] ? { deviceId: { exact: backCams[lensIdx].deviceId } } : { facingMode: facing };
   try { camStream = await getCam(extra); }
   catch (e) { closeCam(); msg('We need your camera and microphone to film you. Allow them in Chrome and try again.'); return; }
@@ -626,7 +626,7 @@ async function openCam() {
   drawGuide();
   ctip.textContent = tipT('start'); warn('');
   $('cVoice').textContent = voiceOn ? 'Voice on' : 'Voice off';
-  lastSaid = ''; say(tipT('start'));
+  lastSaid = '';
   // some phones have a wide-angle lens on the back: offer to switch to it
   try {
     const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && /back|rear|environment/i.test(d.label));
@@ -755,12 +755,12 @@ function check(seg) {
     if (!w && !rec && n >= 200) {
       const lb = lightCheck(m, crop);
       if (lb !== lightBad) { lightBad = lb; lightSince = performance.now(); }
-      if (lightBad && performance.now() - lightSince > 900) w = tipT(lightBad);
-      else if (them && shake > 40) w = tipT('shake');
+      // keep it simple: only speak up when it's really too dark to film
+      if (lightBad === 'dark' && performance.now() - lightSince > 900) w = tipT('dark');
     }
     warn(w);
     cap.classList.toggle('flag', !!flag);
-    if (w && filmMode === 'self') say(w);
+    if (w && filmMode === 'self' && !rec) say(w);   // never talk over the recording
     if (!rec && !counting) ctip.textContent = n < 200 ? tipT('none') : tipT('ready');
   }, crop);
 }
@@ -799,8 +799,14 @@ function startRec() {
   };
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   cv.requestVideoFrameCallback(paint); rec.start(500); recT0 = performance.now(); cap.classList.add('rec'); cap.classList.remove('ok');
-  ctip.textContent = 'Talk like they\'re right in front of you';
-  const tick = () => { if (!rec) return; const s = (performance.now() - recT0) / 1000; ctime.textContent = `${Math.floor(s)}s of 30s`; if (s >= 30) stopRec(); else requestAnimationFrame(tick); };
+  ctip.textContent = '';
+  // a quiet timer: turns green once it's a good length (10 to 20 seconds), amber near the end
+  const tick = () => {
+    if (!rec) return; const s = (performance.now() - recT0) / 1000;
+    ctime.textContent = `0:${String(Math.floor(s)).padStart(2, '0')}`;
+    ctime.className = 'ctime' + (s >= 10 && s < 20 ? ' good' : s >= 25 ? ' late' : '');
+    if (s >= 30) stopRec(); else requestAnimationFrame(tick);
+  };
   tick();
 }
 function stopRec() { if (rec && rec.state === 'recording') rec.stop(); }
@@ -817,7 +823,7 @@ startBtn.addEventListener('click', async () => {
   if (!ready) return;
   if (!xrOK) return noAR();
   // unlock sound while we still have the tap
-  try { await video.play(); video.pause(); video.currentTime = 0; } catch { video.muted = true; }
+  try { await video.play(); video.pause(); video.currentTime = 0; } catch { video.muted = userMuted = true; }
   startAR().catch(e => { console.error(e); $('msg2').textContent = 'Hmm, that didn\'t start. Try again? (' + e.message + ')'; });
 });
 
@@ -1171,15 +1177,50 @@ function place() {
   world.visible = true; reticle.visible = false; placed = true; confettiReset();
   tip.textContent = 'Walk round. They\'re really here.';
   setTimeout(() => { if (placed) tip.parentElement.style.display = 'none'; }, 2500);
-  video.currentTime = trim.tin; video.play().catch(() => { video.muted = true; video.play(); syncSound(); });
+  playMessage();
 }
 
 $('bMove').onclick = () => { $('gcard').classList.remove('on'); placed = false; world.visible = false; tip.parentElement.style.display = ''; tip.textContent = 'Tap the floor where you\'ll stand'; video.pause(); };
-$('bAgain').onclick = () => { video.currentTime = trim.tin; video.play().catch(() => {}); };
+$('bAgain').onclick = playMessage;
+
+// ---------- the ending ----------
+// The message plays once with sound. Then, like the idle loops avatar apps (HeyGen,
+// Synthesia) use, they carry on standing there quietly: a silent loop of the stillest
+// couple of seconds after they stop talking. The loop points are picked where the person's
+// outline matches best, so the jump back can't be seen.
+let phase = 'msg', idle = null, userMuted = false;
+const inSkip = t => skips.some(k => t > k.a && t < k.b);
+function playMessage() {
+  phase = 'msg'; video.muted = userMuted; video.currentTime = trim.tin;
+  video.play().catch(() => { video.muted = userMuted = true; video.play().catch(() => {}); syncSound(); });
+}
+function startIdle() {
+  phase = 'idle'; idle = idle || pickIdle();
+  video.muted = true; video.currentTime = idle.a;
+  if (video.paused) video.play().catch(() => {});
+}
+function pickIdle() {
+  const { tin, tout } = trim;
+  let a0 = Math.max(tin, tout - 4);
+  if (talk && talk.b > a0 && talk.b < tout - 1.5) a0 = talk.b;   // after the last words
+  const fs = frames.filter(f => f.t >= a0 && f.t <= tout - 0.05 && f.box && !f.out && !inSkip(f.t));
+  const fallback = { a: Math.max(tin, tout - 2.5), b: tout - 0.05 };
+  if (fs.length < 12) return fallback;
+  const st = 8, sub = f => { const o = new Float32Array((MS / st) ** 2); let k = 0; for (let y = 0; y < MS; y += st) for (let x = 0; x < MS; x += st) o[k++] = f.m[y * MS + x]; return o; };
+  const sm = fs.map(sub);
+  let best = null;
+  for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) {
+    const len = fs[j].t - fs[i].t; if (len < 1.5) continue;
+    let d = 0; const p = sm[i], q = sm[j]; for (let k = 0; k < p.length; k++) d += Math.abs(p[k] - q[k]);
+    const score = d / p.length - 0.004 * Math.min(len, 3);   // a slightly longer loop feels more natural
+    if (!best || score < best.s) best = { s: score, a: fs[i].t, b: fs[j].t };
+  }
+  return best ? { a: best.a, b: best.b } : fallback;
+}
 const LIGHT = [[1, 'Light: normal'], [0.85, 'Light: dimmer'], [0.7, 'Light: dim'], [1.12, 'Light: brighter']];
 let lightIdx = 0;
 $('bLight').onclick = () => { lightIdx = (lightIdx + 1) % LIGHT.length; lightK = LIGHT[lightIdx][0]; $('bLight').textContent = LIGHT[lightIdx][1]; };
-$('bSound').onclick = () => { video.muted = !video.muted; syncSound(); };
+$('bSound').onclick = () => { userMuted = !userMuted; if (phase === 'msg') video.muted = userMuted; syncSound(); };
 $('bExit').onclick = () => session && session.end();
 
 // ---------- say thanks: call or message the sender back ----------
@@ -1209,7 +1250,7 @@ $('tSave').onclick = async () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 };
-function syncSound() { $('bSound').textContent = video.muted ? 'Sound on' : 'Sound off'; }
+function syncSound() { $('bSound').textContent = userMuted ? 'Sound on' : 'Sound off'; }
 
 let lastFrame = null;
 const camPos = new THREE.Vector3(), wp = new THREE.Vector3();
@@ -1228,7 +1269,12 @@ function render(t, frame) {
   }
   if (placed) {
     // match the cut-out to the current video frame
-    if (video.currentTime > trim.tout || video.currentTime < trim.tin - 0.2) video.currentTime = trim.tin;
+    if (phase === 'msg') {
+      if (video.currentTime < trim.tin - 0.2) video.currentTime = trim.tin;
+      if (video.currentTime >= trim.tout - 0.03 || video.ended) startIdle();
+    } else if (video.currentTime >= idle.b || video.currentTime < idle.a - 0.2 || video.ended) {
+      video.currentTime = idle.a; if (video.paused) video.play().catch(() => {});
+    }
     for (const k of skips) if (video.currentTime > k.a && video.currentTime < k.b) video.currentTime = k.b;
     const vt = video.currentTime;
     let lo = 0, hi = frames.length - 1;
@@ -1257,7 +1303,7 @@ function render(t, frame) {
       }
       person.material.uniforms.tint.value.lerp(tgt, 0.05); }
     // after the message has played once, point them at the envelope
-    if (envelope && !giftOpen && !hinted && (video.currentTime < lastVT - 0.5 || video.currentTime > trim.tout - 0.3)) {
+    if (envelope && !giftOpen && !hinted && phase === 'idle') {
       hinted = true; tip.parentElement.style.display = ''; tip.textContent = 'There\'s something for you. Tap the envelope';
     }
     lastVT = video.currentTime;

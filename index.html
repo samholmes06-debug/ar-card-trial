@@ -142,7 +142,7 @@ input[type=file]{display:none}
 .cwarn{display:block;width:max-content;max-width:100%;margin:8px auto 0;background:rgba(45,24,56,.78);color:var(--paper);padding:8px 14px;border-radius:999px;font-weight:600;font-size:14px;backdrop-filter:blur(6px)}
 .ctop{position:absolute;top:calc(14px + env(safe-area-inset-top));left:12px;right:12px;text-align:center}
 .ctip{display:inline-block;background:var(--plum);color:var(--paper);padding:10px 18px;border-radius:999px;font-weight:700;font-size:17px}
-#cap .ctip{transition:background .25s}
+#cap .ctip{transition:background .25s}.ctip:empty{display:none}
 #cap.ok .ctip{background:#1f9d57;color:#fff}
 .cnum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 130px 'Bricolage Grotesque',sans-serif;color:var(--gold);text-shadow:0 2px 24px rgba(45,24,56,.8);pointer-events:none}
 .cbot{position:absolute;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:center;gap:28px}
@@ -151,7 +151,7 @@ input[type=file]{display:none}
 #cap.rec #shut{border-radius:22px;transform:scale(.8)}
 .clens{position:absolute;right:12px;top:calc(66px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 .clens button{border:0;border-radius:999px;min-height:44px;padding:0 18px;font-weight:700;font-size:15px;background:var(--plum);color:var(--paper)}
-.ctime{position:absolute;top:calc(64px + env(safe-area-inset-top));left:0;right:0;text-align:center;font-weight:800;color:var(--coral)}
+.ctime{position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;font-weight:700;font-variant-numeric:tabular-nums;color:#fff;background:rgba(0,0,0,.45);padding:3px 10px;border-radius:999px;transition:background .3s}.ctime:empty{display:none}.ctime.good{background:#2e9e5b}.ctime.late{background:#d98a1c}
 #ov{display:none;position:fixed;inset:0;pointer-events:none;font-family:'DM Sans',sans-serif}
 #ov .top2{position:absolute;top:calc(16px + env(safe-area-inset-top));left:16px;right:16px;text-align:center}
 #ov .tip{display:inline-block;background:var(--plum);color:var(--paper);padding:11px 18px;border-radius:999px;font-weight:700}
@@ -210,7 +210,7 @@ a.cta[hidden]{display:none}
     <h1>Can't be there? Be there anyway.</h1>
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 28</span>
+    <span class="ver">Trial, Version 29</span>
   </div>
 </section>
 
@@ -257,12 +257,7 @@ a.cta[hidden]{display:none}
     <button class="whob" id="filmHelper"><i class="wico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></i><span><b>Someone else holds it <em>Best</em></b><small>Sharpest and easiest. Use this for filming children too.</small></span></button>
     <button class="whob" id="filmSelf"><i class="wico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6" r="3"/><path d="M6 21v-3a6 6 0 0 1 12 0v3"/></svg></i><span><b>I'll film myself</b><small>Prop your phone up. We'll talk you through it.</small></span></button>
   </div>
-  <ul class="tips4">
-    <li><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></i><span><b>Face the light</b>Window or lamp in front, not behind</span></li>
-    <li><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1"/></svg></i><span><b>Plain wall</b>Nothing busy or moving behind</span></li>
-    <li><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg></i><span><b>About 2 steps back</b>Head to toe, with space around</span></li>
-    <li><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="1.5"/><path d="M12 14v7M8 21h8"/></svg></i><span><b>Phone at chest height</b>Lower for children</span></li>
-  </ul>
+  <p class="sub tip1">Film them head to toe, talking to the camera. 10 to 20 seconds is perfect.</p>
   <label class="cta ghost" for="pick" style="margin:0">Use a video I already have</label>
   <input id="pick" type="file" accept="video/*">
   <label class="hq" for="proPick" hidden><b>Load full-quality cut-out</b><span>Made with the <a href="https://colab.research.google.com/github/samholmes06-debug/ar-card-trial/blob/main/cutout.ipynb" target="_blank" rel="noopener">free Colab tool</a>. File ends in _cutout.mp4</span></label>
@@ -373,6 +368,6 @@ a.cta[hidden]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=28"></script>
+<script type="module" src="./app.js?v=29"></script>
 </body>
 </html>
