@@ -965,7 +965,6 @@ const EYE = { birthday: 'A birthday message', anniversary: 'An anniversary messa
 let opening = false;
 function openEnvelopeScreen() {
   const who = $('who').value.trim(), me = $('fname').value.trim() || 'Someone';
-  $('oEye').textContent = EYE[st.occ] || EYE.justbecause;
   $('oT').textContent = who ? `${who}, ${me} has something for you` : `${me} has something for you`;
   $('ecard').style.backgroundImage = coverURL ? `url(${coverURL})` : '';
   opening = false;
