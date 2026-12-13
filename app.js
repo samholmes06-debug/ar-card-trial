@@ -3,7 +3,7 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX } from './dot.js?v=45';
+import { DOT, DOTX } from './dot.js?v=46';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -455,7 +455,7 @@ async function prepare(file, knownDur, isPro) {
   pro = isPro || false; stdy = null;
   msg(''); ready = false; frames = []; stats = null; thumbs = []; peaks = null; talk = null; guess = null; srcFile = pro === 'alpha' && srcOriginal ? srcOriginal : file;
   nextBtn.disabled = true; nextBtn.textContent = 'Getting it ready…';
-  go('s-you'); $('prev').classList.remove('done'); $('prev').classList.add('busy'); $('mkerr').hidden = true; fstop($('pst'), 'Just a mo'); $('pb').style.width = '0';
+  go('s-you'); $('prev').classList.remove('done'); $('prev').classList.add('busy'); $('mkerr').hidden = true; fstop($('pst'), 'Making the magic happen'); $('pb').style.width = '0';
   $('pnote').textContent = 'Preparing your card'; drawDot();
   if (video) { video.pause(); URL.revokeObjectURL(video.src); }
   video = document.createElement('video');
@@ -540,7 +540,7 @@ function cutOut(seg) {
           px.globalCompositeOperation = 'source-in'; px.drawImage(video, 0, 0, pc.width, pc.height);
         });
         }
-        fstop($('pst'), 'Just a mo');
+        fstop($('pst'), 'Making the magic happen');
         $('pb').style.width = Math.min(99, 100 * t / video.dur) + '%';
       }
       if (!video.ended && !finished) video.requestVideoFrameCallback(onFrame);
