@@ -925,13 +925,61 @@ function noAR() {
   $('msg2').textContent = 'Hmm, this phone can\'t show you in the room yet. Open the link in Chrome on an Android phone.'; startBtn.disabled = true;
 }
 
-startBtn.addEventListener('click', async () => {
-  if (!ready) return;
-  if (!xrOK) return noAR();
+startBtn.addEventListener('click', () => { if (ready) openEnvelopeScreen(); });
+
+// ---------- receiver opening: a plain envelope that opens and lets the card out ----------
+const EYE = { birthday: 'A birthday message', anniversary: 'An anniversary message', christmas: 'A Christmas message', congrats: 'A congratulations message', thanks: 'A thank-you message', justbecause: 'A message for you' };
+let opening = false;
+function openEnvelopeScreen() {
+  const who = $('who').value.trim(), me = $('fname').value.trim() || 'Someone';
+  $('oEye').textContent = EYE[st.occ] || EYE.justbecause;
+  $('oT').textContent = who ? `${who}, ${me} has something for you` : `${me} has something for you`;
+  $('ecard').style.backgroundImage = coverURL ? `url(${coverURL})` : '';
+  opening = false;
+  ['envl', 'ebody', 'ecard', 'eflap', 'ohd', 'opill', 'oOpen', 'obloom', 'oglow', 'eshadow'].forEach(id => { const el = $(id); el.getAnimations().forEach(x => x.cancel()); });
+  $('envl').classList.remove('go'); $('oOpen').disabled = false; $('oOpen').textContent = 'Open my card';
+  go('s-open');
+}
+async function openEnvelope() {
+  if (opening) return; opening = true;
   // unlock sound while we still have the tap
-  try { await video.play(); video.pause(); video.currentTime = 0; } catch { video.muted = userMuted = true; }
-  startAR().catch(e => { console.error(e); $('msg2').textContent = 'Hmm, that didn\'t start. Try again? (' + e.message + ')'; });
-});
+  video.play().then(() => { video.pause(); video.currentTime = 0; }).catch(() => { video.muted = userMuted = true; });
+  try { navigator.vibrate && navigator.vibrate(12); } catch {}
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const E = 'cubic-bezier(.65,0,.35,1)', OUT = 'cubic-bezier(.22,1,.36,1)', SPRING = 'cubic-bezier(.34,1.45,.64,1)';
+  const env = $('envl'); env.classList.add('go');
+  const A = (id, kf, o) => $(id).animate(kf, Object.assign({ fill: 'forwards' }, o));
+  if (reduce) {
+    A('obloom', [{ opacity: 0 }, { opacity: 1 }], { duration: 350 });
+  } else {
+    // 1. a soft press, then the flap lifts towards you and folds back
+    A('envl', [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(1px) scale(.965)', offset: .3 }, { transform: 'translateY(-6px) scale(1)' }], { duration: 420, easing: SPRING });
+    A('eflap', [{ transform: 'rotateX(0deg)', zIndex: 3 }, { transform: 'rotateX(90deg)', zIndex: 3, offset: .5 }, { transform: 'rotateX(90deg)', zIndex: 0, offset: .501 }, { transform: 'rotateX(180deg)', zIndex: 0 }], { duration: 520, delay: 160, easing: E });
+    // 2. the card glides up out of the envelope
+    A('ecard', [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-118px) scale(1.04)' }], { duration: 700, delay: 560, easing: OUT });
+    // 3. words step back, envelope sinks away, the card comes forward into the light
+    A('ohd', [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-10px)' }], { duration: 380, delay: 520, easing: E });
+    A('opill', [{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: 450 });
+    A('oOpen', [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(12px)' }], { duration: 320, delay: 420, easing: E });
+    A('ebody', [{ transform: 'none', opacity: 1 }, { transform: 'translateY(70px)', opacity: 0 }], { duration: 520, delay: 1080, easing: E });
+    A('eflap', [{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: 1080 });
+    A('eshadow', [{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: 1000 });
+    A('ecard', [{ transform: 'translateY(-118px) scale(1.04)', opacity: 1 }, { transform: 'translateY(-60px) scale(1.9)', opacity: 0 }], { duration: 700, delay: 1300, easing: 'cubic-bezier(.55,0,.6,1)' });
+    A('oglow', [{ opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.8)' }], { duration: 900, delay: 900, easing: OUT });
+    A('obloom', [{ opacity: 0 }, { opacity: 1 }], { duration: 650, delay: 1350, easing: 'ease-in' });
+  }
+  await new Promise(r => setTimeout(r, reduce ? 350 : 1600));
+  if (!xrOK) { go('s-go'); return noAR(); }
+  startAR().catch(e => {
+    console.error(e); opening = false;
+    // if the phone wants a fresh tap, offer one
+    $('obloom').getAnimations().forEach(x => x.cancel());
+    $('oOpen').getAnimations().forEach(x => x.cancel()); $('oOpen').textContent = 'Show me';
+    $('oOpen').onclick = () => { startAR().catch(err => { $('oOpen').textContent = 'That didn\'t start. Tap to try again'; console.error(err); }); };
+  });
+}
+$('envl').onclick = openEnvelope;
+$('oOpen').onclick = openEnvelope;
 
 // Keep the twin the same size and standing on the floor even when the person walks
 // nearer or further from the camera, or their feet/head leave the shot for a bit.
@@ -1662,7 +1710,7 @@ async function startAR() {
   session.addEventListener('select', place);
   session.addEventListener('end', () => {
     stopARRec(); ov.style.display = 'none'; video.pause(); hitSrc = null; session = null; renderer.setAnimationLoop(null);
-    $('gcard').classList.remove('on'); if (placed) showThanks();
+    $('gcard').classList.remove('on'); if (placed) showThanks(); else go('s-go');
   });
   renderer.setAnimationLoop(render);
 }

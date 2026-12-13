@@ -90,6 +90,33 @@ h1{font-size:32px;line-height:1.05}
 .watch button svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round}
 .watch button{display:grid;place-items:center}
 .ctime .cl{margin-right:8px}
+
+#s-open{position:relative;overflow:hidden;background:radial-gradient(120% 70% at 50% 42%,#4a2c5a,#2D1838 60%,#1f1028);color:#fff;max-width:none;align-items:center;justify-content:flex-start;text-align:center;gap:0}
+#s-open .cta{max-width:476px;position:relative;z-index:3}
+.oback{position:absolute;top:calc(18px + env(safe-area-inset-top));left:18px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.1);display:grid;place-items:center;z-index:4}
+.oback svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.otrial{position:absolute;top:calc(30px + env(safe-area-inset-top));left:0;right:0;font-size:13px;font-weight:700;opacity:.45;margin:0;pointer-events:none}
+.ohd{margin-top:calc(92px + env(safe-area-inset-top));padding:0 10px;will-change:transform,opacity}
+.ohd small{display:block;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;opacity:.6;margin-bottom:10px;font-weight:700}
+.ohd b{display:block;font:800 30px/1.1 'Bricolage Grotesque',sans-serif;letter-spacing:-.025em;max-width:330px;margin:0 auto}
+.ostage{flex:1;display:grid;place-items:center;width:100%;position:relative;min-height:240px}
+.oglow{position:absolute;left:50%;top:50%;width:420px;height:300px;transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgba(255,184,46,.16),rgba(255,184,46,0));pointer-events:none;will-change:transform,opacity}
+.envl{position:relative;width:240px;height:152px;border:0;padding:0;background:none;cursor:pointer;perspective:900px;-webkit-tap-highlight-color:transparent;animation:efloat 4.2s ease-in-out infinite alternate;will-change:transform}
+@keyframes efloat{from{transform:translateY(3px)}to{transform:translateY(-4px)}}
+.envl.go{animation:none}
+.eshadow{position:absolute;left:8%;right:8%;bottom:-26px;height:30px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.45),rgba(0,0,0,0));animation:eshad 4.2s ease-in-out infinite alternate;will-change:transform,opacity}
+@keyframes eshad{from{transform:scale(1);opacity:1}to{transform:scale(.9);opacity:.75}}
+.envl.go .eshadow{animation:none}
+.ebody{position:absolute;inset:0;display:block;will-change:transform,opacity;perspective:900px}
+.eback{position:absolute;inset:0;border-radius:9px;background:#EADBC9}
+.ecard{position:absolute;left:12px;right:12px;top:8px;height:136px;border-radius:7px;background:#3a2147 center 22%/cover no-repeat;box-shadow:0 2px 8px rgba(0,0,0,.18);will-change:transform,opacity;z-index:1}
+.efront{position:absolute;inset:0;border-radius:9px;background:linear-gradient(180deg,#FBF4EC 0%,#F3E6D8 100%);clip-path:polygon(0 0,50% 54%,100% 0,100% 100%,0 100%);z-index:2;box-shadow:inset 0 -1px 0 rgba(45,24,56,.06)}
+.efront svg,.eflap svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:rgba(45,24,56,.09);stroke-width:1}
+.eflap{position:absolute;left:0;right:0;top:0;height:84px;transform-origin:50% 0;z-index:3;will-change:transform;clip-path:polygon(0 0,100% 0,50% 100%);background:linear-gradient(180deg,#FCF7F0,#F4E8DB);border-radius:9px 9px 0 0;backface-visibility:visible}
+.eflap svg{stroke:rgba(45,24,56,.16);stroke-width:1.2}
+.envl:active:not(.go){transform:scale(.975);transition:transform .12s}
+.opill{margin:0 0 18px;background:rgba(255,255,255,.1);border-radius:999px;padding:8px 15px;font-weight:700;font-size:14px;will-change:opacity,transform}
+.obloom{position:absolute;inset:0;pointer-events:none;opacity:0;background:#140b1a;z-index:5}
 .watch{position:fixed;inset:0;z-index:45;background:#120a17;display:grid;place-items:center}.watch[hidden]{display:none}
 .watch video{max-width:100%;max-height:100%}
 .watch button{position:absolute;top:calc(16px + env(safe-area-inset-top));right:16px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:20px}
@@ -374,7 +401,7 @@ a.cta[hidden]{display:none}
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You filmed a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 36</span>
+    <span class="ver">Trial, Version 37</span>
   </div>
 </section>
 
@@ -477,6 +504,21 @@ a.cta[hidden]{display:none}
   <div class="watch" id="watch" hidden><video id="wv" playsinline></video><button id="wX" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 </section>
 
+<section class="scr" id="s-open">
+  <button class="oback" data-go="s-go" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <p class="otrial">What they'll see</p>
+  <div class="ohd" id="ohd"><small id="oEye">A birthday message</small><b id="oT">Mum, Sam has something for you</b></div>
+  <div class="ostage">
+    <div class="oglow" id="oglow"></div>
+    <button class="envl" id="envl" aria-label="Open my card">
+      <span class="eshadow" id="eshadow"></span>
+      <span class="ebody" id="ebody"><span class="eback"></span><span class="ecard" id="ecard"></span><span class="efront"><svg viewBox="0 0 240 152" preserveAspectRatio="none" aria-hidden="true"><path d="M0.5 151.5 L102 70 M239.5 151.5 L138 70"/></svg></span><span class="eflap" id="eflap"><svg viewBox="0 0 240 84" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0.6 L120 83 L240 0.6"/></svg></span></span>
+    </button>
+  </div>
+  <p class="opill" id="opill">Sound on for this one</p>
+  <button class="cta" id="oOpen">Open my card</button>
+  <div class="obloom" id="obloom"></div>
+</section>
 <section class="scr" id="s-thanks">
   <div class="top"><span></span></div>
   <div class="hero" style="flex:none;min-height:0"><svg viewBox="0 0 120 120" style="width:96px;height:96px" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#2D1838"/><path d="M32 104V58a28 28 0 0 1 56 0v46z" fill="#FFB82E"/><circle cx="60" cy="56" r="9" fill="#2D1838"/><path d="M45 104V88a15 15 0 0 1 30 0v16z" fill="#2D1838"/><circle cx="92" cy="26" r="6" fill="#FF5A4E"/></svg></div>
@@ -553,6 +595,6 @@ a.cta[hidden]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=36"></script>
+<script type="module" src="./app.js?v=37"></script>
 </body>
 </html>
