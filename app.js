@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
+import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 
 const $ = id => document.getElementById(id);
 
@@ -85,7 +86,7 @@ chips($('hu'), { cm: 'cm', ft: 'feet & inches' }, k => unit === k, k => {
 
 // ---------- video + cut-out ----------
 const MS = 256;               // mask size
-let video = null, frames = [], stats = null, ready = false;
+let video = null, frames = [], stats = null, ready = false, trim = { tin: 0, tout: 30 };
 const msg = t => $('msg').textContent = t || '';
 const startBtn = $('start'), nextBtn = $('next4');
 function go(id) {
@@ -102,6 +103,53 @@ function summary() {
   $('sum').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><b></b></div>`).join('');
   $('sum').querySelectorAll('b').forEach((el, i) => el.textContent = rows[i][1]);
 }
+
+// ---------- trim ----------
+const fmt = t => (Math.round(t * 10) / 10).toFixed(1) + 's';
+function showTrim() {
+  const d = video.dur, a = $('tin'), b = $('tout');
+  for (const el of [a, b]) { el.min = 0; el.max = d.toFixed(2); el.step = 0.1; }
+  a.value = trim.tin; b.value = trim.tout;
+  $('trim').hidden = false; trimLabel(); previewAt(trim.tin);
+  const cut = trim.tin > 0.3 || trim.tout < d - 0.3;
+  $('trimNote').textContent = cut ? 'We trimmed the walking in and out for you. Drag to adjust.' : 'Drag to trim the start or end.';
+}
+function trimLabel() {
+  const d = video.dur;
+  $('tinL').textContent = fmt(trim.tin); $('toutL').textContent = fmt(trim.tout);
+  $('tsel').style.left = (trim.tin / d * 100) + '%'; $('tsel').style.right = (100 - trim.tout / d * 100) + '%';
+  $('tlen').textContent = `Your message: ${fmt(trim.tout - trim.tin)}`;
+}
+function setTrim(which) {
+  let a = +$('tin').value, b = +$('tout').value;
+  if (b - a < 1) { if (which === 'in') a = b - 1; else b = a + 1; }
+  trim = { tin: Math.max(0, a), tout: Math.min(video.dur, b) };
+  $('tin').value = trim.tin; $('tout').value = trim.tout;
+  stats = measure(trim.tin, trim.tout) || stats; trimLabel();
+  if (!video.paused) return; previewAt(which === 'in' ? trim.tin : trim.tout);
+}
+$('tin').addEventListener('input', () => setTrim('in'));
+$('tout').addEventListener('input', () => setTrim('out'));
+// draw the cut-out preview for any moment of the video
+const pvC = document.createElement('canvas'); pvC.width = pvC.height = 256;
+const pvX = pvC.getContext('2d'), pvImg = pvX.createImageData(256, 256);
+function frameAt(t) { let lo = 0, hi = frames.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (frames[m].t <= t + 0.02) lo = m; else hi = m - 1; } return frames[lo]; }
+function drawPreview() {
+  const pc = $('pc'), px = pc.getContext('2d'), f = frameAt(video.currentTime);
+  for (let i = 0; i < f.m.length; i++) pvImg.data[i * 4 + 3] = f.m[i];
+  pvX.putImageData(pvImg, 0, 0);
+  px.globalCompositeOperation = 'copy'; px.drawImage(pvC, 0, 0, pc.width, pc.height);
+  px.globalCompositeOperation = 'source-in'; px.drawImage(video, 0, 0, pc.width, pc.height);
+}
+function previewAt(t) { video.currentTime = t; video.addEventListener('seeked', drawPreview, { once: true }); }
+let pvLoop = 0;
+$('tplay').onclick = async () => {
+  if (!video.paused) { video.pause(); $('tplay').textContent = 'Play'; return; }
+  video.currentTime = trim.tin; try { await video.play(); } catch { video.muted = true; await video.play(); }
+  $('tplay').textContent = 'Pause';
+  const tick = () => { if (video.paused) return; if (video.currentTime >= trim.tout) { video.pause(); $('tplay').textContent = 'Play'; return; } drawPreview(); pvLoop = requestAnimationFrame(tick); };
+  tick();
+};
 
 let segmenterP = null;
 // The model returns a mask the size of its input, so feed it a small MS x MS copy of the frame.
@@ -167,8 +215,12 @@ async function prepare(file, knownDur) {
     video.dur = isFinite(video.duration) ? video.duration : (knownDur || 30);
     if (video.dur > 40) throw new Error('long');
     await cutOut(seg);
-    stats = measure();
+    scanFrames();
+    if (frames.filter(f => f.box).length < frames.length * 0.3) throw new Error('noperson');
+    trim = autoTrim() || { tin: 0, tout: video.dur };
+    stats = measure(trim.tin, trim.tout) || measure();
     if (!stats) throw new Error('noperson');
+    showTrim();
     video.loop = true; video.muted = false; video.currentTime = 0; video.pause();
     ready = true;
     $('pst').textContent = 'Your twin is ready'; $('pb').style.width = '100%';
@@ -200,6 +252,9 @@ function cutOut(seg) {
         segFrame(seg, video, lastTs, pp => {
           const m = new Uint8Array(MS * MS);
           for (let i = 0; i < m.length; i++) { const a = Math.round(pp[i] * 255); m[i] = a; img.data[i * 4 + 3] = a; }
+          // steady the outline: blend a little of the previous frame in
+          const prev = frames.length ? frames[frames.length - 1].m : null;
+          if (prev) for (let i = 0; i < m.length; i++) m[i] = (m[i] * 0.65 + prev[i] * 0.35) | 0;
           frames.push({ t, m });
           // preview: video drawn only where the person is
           mx.putImageData(img, 0, 0);
@@ -219,8 +274,9 @@ function cutOut(seg) {
 }
 
 // where the person is in the frame, so we can stand them on the floor at the right size
-function measure() {
-  const tops = [], bots = [], cx = [], heads = [];
+// Per frame: where the person is. Then pick the steady part of the video (whole body in
+// shot, not walking towards or away from the camera) as the automatic trim.
+function scanFrames() {
   for (const f of frames) {
     let top = -1, bot = -1, sx = 0, n = 0;
     for (let y = 0; y < MS; y++) {
@@ -228,21 +284,40 @@ function measure() {
       for (let x = 0; x < MS; x++) { if (f.m[y * MS + x] > 128) { c++; sx += x; n++; } }
       if (c > 2) { if (top < 0) top = y; bot = y; }
     }
-    if (top < 0) { f.head = null; continue; }
-    tops.push(top); bots.push(bot); cx.push(sx / n);
-    // head centre: average x across the top 6% of the body
+    if (top < 0 || n < 150) { f.box = null; f.head = null; continue; }
+    f.box = { top, bot, cx: sx / n };
     const hEnd = top + Math.max(4, Math.round((bot - top) * 0.06));
     let hx = 0, hn = 0;
     for (let y = top; y <= hEnd; y++) for (let x = 0; x < MS; x++) if (f.m[y * MS + x] > 128) { hx += x; hn++; }
     f.head = { x: hx / hn / MS, y: top / MS };
-    heads.push(f.head);
   }
-  if (tops.length < frames.length * 0.3) return null;
-  const med = a => { const s = [...a].sort((p, q) => p - q); return s[s.length >> 1]; };
-  let lastHead = heads[0];
-  for (const f of frames) { if (f.head) lastHead = f.head; else f.head = lastHead; }
-  const top = med(tops) / MS, bot = (med(bots) + 1) / MS;
-  return { top, bot, cx: med(cx) / MS, cropped: med(bots) >= MS - 3 };
+  let last = null;
+  for (const f of frames) { if (f.head) last = f.head; else f.head = last; }
+  const first = frames.find(f => f.head);
+  if (first) for (const f of frames) { if (!f.head) f.head = first.head; else break; }
+}
+const med = a => { const s = [...a].sort((p, q) => p - q); return s[s.length >> 1]; };
+function autoTrim() {
+  const hs = frames.filter(f => f.box).map(f => f.box.bot - f.box.top);
+  if (!hs.length) return null;
+  const hm = med(hs);
+  const good = frames.map(f => f.box && f.box.top > 1 && f.box.bot < MS - 2 && Math.abs((f.box.bot - f.box.top) - hm) / hm < 0.12);
+  // longest run of good frames, forgiving gaps shorter than half a second
+  let best = null, start = -1, lastGood = -1;
+  for (let i = 0; i <= frames.length; i++) {
+    const g = i < frames.length && good[i];
+    if (g) { if (start < 0 || frames[i].t - frames[lastGood].t > 0.5) { if (start >= 0) consider(start, lastGood); start = i; } lastGood = i; }
+  }
+  if (start >= 0) consider(start, lastGood);
+  function consider(a, b) { if (!best || frames[b].t - frames[a].t > frames[best[1]].t - frames[best[0]].t) best = [a, b]; }
+  if (!best || frames[best[1]].t - frames[best[0]].t < 1) return { tin: 0, tout: video.dur };
+  return { tin: Math.max(0, frames[best[0]].t - 0.1), tout: Math.min(video.dur, frames[best[1]].t + 0.15) };
+}
+function measure(tin = 0, tout = 1e9) {
+  const fs = frames.filter(f => f.box && f.t >= tin && f.t <= tout);
+  if (fs.length < 3) return null;
+  const bot = med(fs.map(f => f.box.bot));
+  return { top: med(fs.map(f => f.box.top)) / MS, bot: (bot + 1) / MS, cx: med(fs.map(f => f.box.cx)) / MS, cropped: bot >= MS - 3 };
 }
 
 
@@ -445,7 +520,7 @@ startBtn.addEventListener('click', async () => {
 });
 
 let renderer, scene, camera, reticle, hitSrc, world, personPivot, person, hatObj, maskTex, propsRoot, anim = [];
-let placed = false, session = null, envelope = null, giftOpen = false, hinted = false, lastVT = 0, ctrl = null, giftCode = '', confettiReset = () => {}, searchT = 0;
+let roomLight = null, lightK = 1, placed = false, session = null, envelope = null, giftOpen = false, hinted = false, lastVT = 0, ctrl = null, giftCode = '', confettiReset = () => {}, searchT = 0;
 
 function initThree() {
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -458,9 +533,20 @@ function initThree() {
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 50);
   const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.2));
+  const roomEnv = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = roomEnv;
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.2); scene.add(hemi);
   const d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(1, 3, 2); scene.add(d);
+  // Read the real room's light through the phone (Chrome's light estimation) and use it
+  // for the props, so they're lit like everything else around them.
+  roomLight = new XREstimatedLight(renderer);
+  roomLight.addEventListener('estimationstart', () => {
+    scene.add(roomLight); hemi.visible = d.visible = false;
+    if (roomLight.environment) scene.environment = roomLight.environment;
+  });
+  roomLight.addEventListener('estimationend', () => {
+    scene.remove(roomLight); hemi.visible = d.visible = true; scene.environment = roomEnv;
+  });
 
   ctrl = renderer.xr.getController(0); scene.add(ctrl);
   reticle = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.15, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xFFB82E }));
@@ -479,13 +565,24 @@ function buildWorld() {
   maskTex = new THREE.DataTexture(new Uint8Array(MS * MS), MS, MS, THREE.RedFormat, THREE.UnsignedByteType);
   maskTex.magFilter = maskTex.minFilter = THREE.LinearFilter; maskTex.needsUpdate = true;
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: vt }, mask: { value: maskTex } },
+    uniforms: { map: { value: vt }, mask: { value: maskTex }, tx: { value: new THREE.Vector2(1 / MS, 1 / MS) }, tint: { value: new THREE.Vector3(1, 1, 1) } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; varying vec2 vUv;
+    // Edge-aware smoothing: the cut-out mask is low resolution, so each edge pixel looks at
+    // its neighbours and trusts the ones whose colour matches its own. Edges snap to
+    // real edges in the video instead of showing the mask's blocky steps.
+    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform vec2 tx; uniform vec3 tint; varying vec2 vUv;
       void main(){
-        float a = smoothstep(0.35, 0.7, texture2D(mask, vec2(vUv.x, 1.0 - vUv.y)).r);
+        vec3 c0 = texture2D(map, vUv).rgb;
+        float s = 0.0, w = 0.0;
+        for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) {
+          vec2 uv = vUv + vec2(float(i) * tx.x * 1.6, float(j) * tx.y);
+          vec3 c = texture2D(map, uv).rgb - c0;
+          float k = exp(-dot(c, c) * 60.0) * exp(-float(i * i + j * j) * 0.12);
+          s += k * texture2D(mask, vec2(uv.x, 1.0 - uv.y)).r; w += k;
+        }
+        float a = smoothstep(0.42, 0.68, s / w);
         if (a < 0.02) discard;
-        gl_FragColor = vec4(texture2D(map, vUv).rgb, a);
+        gl_FragColor = vec4(c0 * tint, a);
         #include <colorspace_fragment>
       }`,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -505,6 +602,10 @@ function buildWorld() {
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.5).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
   sh.position.y = 0.003; world.add(sh);
+  // a tighter, darker shadow right under the feet so they look planted on the floor
+  const sh2 = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.2).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: sh.material.map, transparent: true, opacity: 0.8, depthWrite: false }));
+  sh2.position.y = 0.004; world.add(sh2);
 
   const P = st.props, xmas = occ.snow;
   if (st.scn === 'arch') arch(occ.cols);
@@ -709,7 +810,7 @@ async function startAR() {
   buildWorld();
   placed = false;
   session = await navigator.xr.requestSession('immersive-ar', {
-    requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay'], domOverlay: { root: ov },
+    requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'light-estimation'], domOverlay: { root: ov },
   });
   ov.style.display = 'block'; tip.parentElement.style.display = ''; { const n = $('fname').value.trim(); tip.textContent = (n ? `${n}'s dropped in to see you. ` : '') + 'Point your phone at the floor and move it gently side to side'; }
   renderer.xr.setReferenceSpaceType('local');
@@ -734,11 +835,14 @@ function place() {
   world.visible = true; reticle.visible = false; placed = true; confettiReset();
   tip.textContent = 'Walk round. They\'re really here.';
   setTimeout(() => { if (placed) tip.parentElement.style.display = 'none'; }, 2500);
-  video.currentTime = 0; video.play().catch(() => { video.muted = true; video.play(); syncSound(); });
+  video.currentTime = trim.tin; video.play().catch(() => { video.muted = true; video.play(); syncSound(); });
 }
 
 $('bMove').onclick = () => { $('gcard').classList.remove('on'); placed = false; world.visible = false; tip.parentElement.style.display = ''; tip.textContent = 'Tap the floor where you\'ll stand'; video.pause(); };
-$('bAgain').onclick = () => { video.currentTime = 0; video.play().catch(() => {}); };
+$('bAgain').onclick = () => { video.currentTime = trim.tin; video.play().catch(() => {}); };
+const LIGHT = [[1, 'Light: normal'], [0.85, 'Light: dimmer'], [0.7, 'Light: dim'], [1.12, 'Light: brighter']];
+let lightIdx = 0;
+$('bLight').onclick = () => { lightIdx = (lightIdx + 1) % LIGHT.length; lightK = LIGHT[lightIdx][0]; $('bLight').textContent = LIGHT[lightIdx][1]; };
 $('bSound').onclick = () => { video.muted = !video.muted; syncSound(); };
 $('bExit').onclick = () => session && session.end();
 
@@ -778,6 +882,7 @@ function render(t, frame) {
   }
   if (placed) {
     // match the cut-out to the current video frame
+    if (video.currentTime > trim.tout || video.currentTime < trim.tin - 0.2) video.currentTime = trim.tin;
     const vt = video.currentTime;
     let lo = 0, hi = frames.length - 1;
     while (lo < hi) { const m = (lo + hi + 1) >> 1; if (frames[m].t <= vt + 0.02) lo = m; else hi = m - 1; }
@@ -794,8 +899,16 @@ function render(t, frame) {
     world.getWorldPosition(wp);
     personPivot.rotation.y = Math.atan2(camPos.x - wp.x, camPos.z - wp.z);
     for (const a of anim) a(t);
+    // match the person to the room: the room light's colour (white balance) and the
+    // brightness setting, eased so it never flickers
+    { const tgt = new THREE.Vector3(lightK, lightK, lightK);
+      if (roomLight && roomLight.parent) {
+        const c = roomLight.lightProbe.sh.coefficients[0], l = 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z;
+        if (l > 1e-4) tgt.set(lightK * (0.55 + 0.45 * c.x / l), lightK * (0.55 + 0.45 * c.y / l), lightK * (0.55 + 0.45 * c.z / l));
+      }
+      person.material.uniforms.tint.value.lerp(tgt, 0.05); }
     // after the message has played once, point them at the envelope
-    if (envelope && !giftOpen && !hinted && (video.currentTime < lastVT - 0.5 || video.currentTime > (video.dur || 30) - 0.3)) {
+    if (envelope && !giftOpen && !hinted && (video.currentTime < lastVT - 0.5 || video.currentTime > trim.tout - 0.3)) {
       hinted = true; tip.parentElement.style.display = ''; tip.textContent = 'There\'s something for you. Tap the envelope';
     }
     lastVT = video.currentTime;

@@ -44,6 +44,13 @@ h1{font-size:32px;line-height:1.05}
 .card{background:var(--blush);border-radius:22px;padding:16px}
 input[type=file]{display:none}
 #prev{display:none;gap:14px;align-items:center;grid-template-columns:96px minmax(0,1fr)}
+#trim{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;border-top:2px solid #f6d6cb;padding-top:12px}
+#trim[hidden]{display:none}
+.trow{display:flex;justify-content:space-between;align-items:center}
+.ttrack{position:relative;height:10px;border-radius:9px;background:#fff;margin:6px 0}
+.ttrack i{position:absolute;top:0;bottom:0;background:var(--gold);border-radius:9px}
+.trl{display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-top:4px}
+#trim input[type=range]{width:100%;accent-color:#2D1838;height:32px}
 #prev canvas{width:96px;border-radius:14px;background:repeating-conic-gradient(#f3e9e4 0 25%,#fff 0 50%) 0 0/14px 14px}
 .bar{height:8px;background:#fff;border-radius:9px;overflow:hidden;margin-top:8px}
 .bar i{display:block;height:100%;width:0;background:var(--coral)}
@@ -144,7 +151,7 @@ a.cta[hidden]{display:none}
     <h1>Can't be there? Be there anyway.</h1>
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 16</span>
+    <span class="ver">Trial, Version 18</span>
   </div>
 </section>
 
@@ -195,7 +202,18 @@ a.cta[hidden]{display:none}
     <label class="cta ghost" for="pick" style="margin:0">Use a video</label>
   </div>
   <input id="pick" type="file" accept="video/*">
-  <div class="card" id="prev"><canvas id="pc" width="180" height="320"></canvas><div><b id="pst">Getting ready…</b><div class="bar"><i id="pb"></i></div><p class="sub" id="pnote" style="margin-top:8px;font-size:14px"></p></div></div>
+  <div class="card" id="prev"><canvas id="pc" width="180" height="320"></canvas><div><b id="pst">Getting ready…</b><div class="bar"><i id="pb"></i></div><p class="sub" id="pnote" style="margin-top:8px;font-size:14px"></p></div>
+    <div id="trim" hidden>
+      <div class="trow"><b>Trim</b><button class="chip" id="tplay">Play</button></div>
+      <p class="sub" id="trimNote" style="font-size:14px"></p>
+      <div class="ttrack"><i id="tsel"></i></div>
+      <label class="trl" for="tin"><span>Start</span><b id="tinL"></b></label>
+      <input type="range" id="tin">
+      <label class="trl" for="tout"><span>End</span><b id="toutL"></b></label>
+      <input type="range" id="tout">
+      <p class="sub" id="tlen" style="font-size:14px;font-weight:700;color:var(--plum)"></p>
+    </div>
+  </div>
   <p class="lbl">How tall are you?</p>
   <p class="sub" style="margin-top:-14px">So your twin stands at your real height in their room.</p>
   <div class="chips" id="hu"></div>
@@ -267,11 +285,12 @@ a.cta[hidden]{display:none}
   <div class="bot">
     <button id="bMove">Move</button>
     <button id="bSound">Sound off</button>
+    <button id="bLight">Light: normal</button>
     <button id="bAgain">Play again</button>
     <button id="bExit">Done</button>
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=16"></script>
+<script type="module" src="./app.js?v=18"></script>
 </body>
 </html>
