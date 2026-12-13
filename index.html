@@ -5,9 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2D1838">
 <title>Card trial</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='28' fill='%232D1838'/%3E%3Cpath d='M32 104V58a28 28 0 0 1 56 0v46z' fill='%23FFB82E'/%3E%3Ccircle cx='60' cy='56' r='9' fill='%232D1838'/%3E%3Cpath d='M45 104V88a15 15 0 0 1 30 0v16z' fill='%232D1838'/%3E%3Ccircle cx='92' cy='26' r='6' fill='%23FF5A4E'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=DM+Sans:opsz,wght@9..40,400..700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=DM+Sans:opsz,wght@9..40,400..700&family=Yellowtail&display=swap" rel="stylesheet">
 <style>
 :root{--plum:#2D1838;--plum2:#3E2A4B;--gold:#FFB82E;--coral:#FF5A4E;--blush:#FFE9E1;--paper:#FFFCF8;--line:#EADFE8;--mute:#6B5A72}
 *{box-sizing:border-box;min-width:0}
@@ -39,6 +42,26 @@ h1{font-size:32px;line-height:1.05}
 .chip[aria-pressed=true]{background:var(--plum);border-color:var(--plum);color:var(--paper)}
 .cta{margin-top:auto;display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:999px;background:var(--gold);color:var(--plum);font-weight:700;font-size:17px;border:0;cursor:pointer;width:100%;text-align:center;padding:0 20px}
 .cta:disabled{opacity:.45}
+#s-deco{gap:10px;height:100dvh;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+.dview{position:relative;flex:1;min-height:0;border-radius:24px;overflow:hidden;background:linear-gradient(#ece3dc 0%,#e4d9d0 62%,#cbbcae 62.2%,#b9a99a 100%);touch-action:none}
+.dview canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block!important;touch-action:none}
+.dhint{position:absolute;left:12px;right:12px;bottom:10px;margin:0;z-index:2;text-align:center;font-size:13px;font-weight:700;color:var(--paper);background:rgba(45,24,56,.55);border-radius:999px;padding:6px 10px;pointer-events:none;transition:opacity .4s}
+.dhint.off{opacity:0}
+.ddel{position:absolute;z-index:3;transform:translate(-50%,-100%);border:0;border-radius:999px;background:var(--plum);color:var(--paper);font:700 13px 'DM Sans',sans-serif;padding:7px 12px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.dsheet{display:flex;flex-direction:column;gap:10px}
+.dtabs{display:flex;gap:6px;background:var(--blush);border-radius:999px;padding:4px}
+.dtabs button{flex:1;border:0;border-radius:999px;background:transparent;font:700 15px 'DM Sans',sans-serif;color:var(--plum);padding:8px}
+.dtabs button[aria-pressed=true]{background:var(--paper);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.dtray{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 4px;margin:0 -22px;padding-left:22px;padding-right:22px;scroll-snap-type:x proximity}
+.dtray::-webkit-scrollbar{display:none}
+.dtray button{flex:0 0 84px;scroll-snap-align:start;border:2px solid var(--line);border-radius:18px;background:var(--paper);padding:4px 4px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;font:700 12px/1.2 'DM Sans',sans-serif;color:var(--plum);cursor:pointer}
+.dtray button img{width:72px;height:72px;border-radius:12px;background:linear-gradient(#f3ece6,#e6dbd2);object-fit:cover}
+.dtray button[aria-pressed=true]{border-color:var(--gold);background:#fff4dc}
+.dnum{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
+.dnum input{width:80px;font:700 18px 'DM Sans',sans-serif;border:2px solid var(--line);border-radius:12px;padding:6px 10px;color:var(--plum);background:var(--paper)}
+#s-deco .cta{margin-top:0}
+.dtray[hidden],.dnum[hidden]{display:none!important}
+
 .ghost{background:transparent;border:2px solid var(--plum)}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .card{background:var(--blush);border-radius:22px;padding:16px}
@@ -210,7 +233,7 @@ a.cta[hidden]{display:none}
     <h1>Can't be there? Be there anyway.</h1>
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 29</span>
+    <span class="ver">Trial, Version 30</span>
   </div>
 </section>
 
@@ -220,21 +243,12 @@ a.cta[hidden]{display:none}
   <label class="lbl" for="who">Who's it for?</label>
   <div class="field"><input id="who" placeholder="Mum" autocomplete="off"></div>
   <div class="grid" id="occ"></div>
-  <button class="cta" data-go="s-scene">Next: choose a scene</button>
-</section>
-
-<section class="scr" id="s-scene">
-  <div class="top"><button class="back" data-go="s-occ" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div><span class="cnt">2 of 5</span></div>
-  <h1>Set the scene</h1>
-  <p class="sub">What's around you when you drop into the room.</p>
-  <div class="grid" id="scn"></div>
-  <p class="lbl">Little extras</p>
-  <div class="chips" id="prp"></div>
   <button class="cta" data-go="s-gift">Next: add a gift</button>
 </section>
 
+
 <section class="scr" id="s-gift">
-  <div class="top"><button class="back" data-go="s-scene" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div><span class="cnt">3 of 5</span></div>
+  <div class="top"><button class="back" data-go="s-occ" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div><span class="cnt">2 of 5</span></div>
   <h1>Tuck a gift inside?</h1>
   <p class="sub">Like slipping a voucher into a card. It waits in a wrapped envelope by your feet, and they tap it to open.</p>
   <div class="grid" id="gft"></div>
@@ -249,7 +263,7 @@ a.cta[hidden]{display:none}
 </section>
 
 <section class="scr" id="s-you">
-  <div class="top"><button class="back" data-go="s-gift" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><span class="cnt">4 of 5</span></div>
+  <div class="top"><button class="back" data-go="s-gift" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div><span class="cnt">3 of 5</span></div>
   <h1>Now, you</h1>
   <p class="sub">Talk like they're right in front of you. They nearly will be.</p>
   <p class="lbl" style="margin-bottom:-6px">Who's holding the phone?</p>
@@ -283,8 +297,20 @@ a.cta[hidden]{display:none}
   <button class="cta" id="next4" disabled>Film yourself first</button>
 </section>
 
+<section class="scr" id="s-deco">
+  <div class="top"><button class="back" data-go="s-you" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><span class="cnt">4 of 5</span></div>
+  <div class="dview" id="dview"><p class="dhint" id="dhint">Tap a prop to add it. Drag to move, pinch to resize.</p><button class="ddel" id="dDel" hidden>Remove</button></div>
+  <div class="dsheet">
+    <div class="dtabs" id="dtabs"><button data-t="scene" aria-pressed="true">Scene</button><button data-t="props" aria-pressed="false">Props</button></div>
+    <div class="dtray" id="dScenes"></div>
+    <div class="dnum" id="dnumw" hidden><label for="dnum">Which number?</label><input id="dnum" inputmode="numeric" maxlength="3" placeholder="6" autocomplete="off"></div>
+    <div class="dtray" id="dProps" hidden></div>
+    <button class="cta" id="dNext">Next: see it in your room</button>
+  </div>
+</section>
+
 <section class="scr" id="s-go">
-  <div class="top"><button class="back" data-go="s-you" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><span class="cnt">5 of 5</span></div>
+  <div class="top"><button class="back" data-go="s-deco" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><span class="cnt">5 of 5</span></div>
   <h1>Ready when you are</h1>
   <p class="sub">See it exactly as they will. Point your phone at the floor, tap, and there you are.</p>
   <div class="sum" id="sum"></div>
@@ -368,6 +394,6 @@ a.cta[hidden]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=29"></script>
+<script type="module" src="./app.js?v=30"></script>
 </body>
 </html>
