@@ -86,7 +86,7 @@ chips($('hu'), { cm: 'cm', ft: 'feet & inches' }, k => unit === k, k => {
 
 // ---------- video + cut-out ----------
 const MS = 256;               // mask size
-let thumbs = [], peaks = null, srcFile = null, video = null, frames = [], stats = null, ready = false, trim = { tin: 0, tout: 30 };
+let thumbs = [], peaks = null, peaksDur = 1, srcFile = null, video = null, frames = [], stats = null, ready = false, trim = { tin: 0, tout: 30 };
 const msg = t => $('msg').textContent = t || '';
 const startBtn = $('start'), nextBtn = $('next4');
 function go(id) {
@@ -126,71 +126,127 @@ async function loadPeaks() {
     let mx = 1e-6;
     for (let i = 0; i < n; i++) { let m = 0; for (let j = i * step; j < (i + 1) * step; j += 16) { const v = Math.abs(ch[j]); if (v > m) m = v; } pk[i] = m; if (m > mx) mx = m; }
     for (let i = 0; i < n; i++) pk[i] /= mx;
-    peaks = pk; ac.close(); if (ed.classList.contains('on')) drawTimeline();
+    peaks = pk; peaksDur = buf.duration || video.dur; ac.close(); findTalk(); if (ed.classList.contains('on')) drawTimeline();
   } catch (e) { peaks = null; }
 }
-function openEditor() {
-  edV.src = video.src; edV.muted = false; edV.playsInline = true;
-  ed.classList.add('on'); document.body.style.overflow = 'hidden';
-  edV.onloadedmetadata = () => { edV.currentTime = trim.tin; };
-  requestAnimationFrame(() => { drawTimeline(); placeHandles(); });
+// Trim editor, modelled on the trimmers in Photos, TikTok and CapCut: a dark full-screen
+// view, a filmstrip inside a yellow bracket, the picture follows your finger while you
+// drag, the ends snap to where you start and stop talking, and letting go plays that bit.
+let guess = null, talk = null, loopMode = 'loop', edRaf = 0, seekBusy = false, seekWant = null;
+const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
+function findTalk() {
+  talk = null; if (!peaks) return;
+  const sorted = Array.from(peaks).sort((a, b) => a - b), floor = sorted[Math.floor(sorted.length * 0.2)];
+  const thr = floor + 0.22 * (1 - floor), n = peaks.length;
+  let a = -1, b = -1;
+  for (let i = 0; i < n; i++) if (peaks[i] > thr) { if (a < 0) a = i; b = i; }
+  if (a < 0 || b - a < n * 0.05) return;
+  talk = { a: Math.max(0, a / n * peaksDur - 0.15), b: Math.min(video.dur, (b + 1) / n * peaksDur + 0.25) };
 }
-function closeEditor() { edV.pause(); ed.classList.remove('on'); document.body.style.overflow = ''; stats = measure(trim.tin, trim.tout) || stats; trimLabel(); }
+function openEditor() {
+  guess = guess || { ...trim };
+  edV.src = video.src; edV.muted = false; edV.playsInline = true; edV.loop = false;
+  ed.classList.add('on'); document.body.style.overflow = 'hidden';
+  requestAnimationFrame(() => requestAnimationFrame(() => { ed.classList.add('up'); drawTimeline(); placeHandles(); }));
+  edV.onloadedmetadata = () => { edV.currentTime = trim.tin; playFrom(trim.tin, 'loop'); };
+  cancelAnimationFrame(edRaf); edRaf = requestAnimationFrame(edTick);
+}
+function closeEditor() {
+  edV.pause(); ed.classList.remove('up'); cancelAnimationFrame(edRaf);
+  setTimeout(() => { ed.classList.remove('on'); document.body.style.overflow = ''; }, 320);
+  stats = measure(trim.tin, trim.tout) || stats; trimLabel();
+}
 $('edDone').onclick = closeEditor;
+$('edReset').onclick = () => { if (guess) { trim = { ...guess }; placeHandles(); playFrom(trim.tin, 'loop'); buzz(8); } };
+function setPlayIcon() { $('bigplay').classList.toggle('show', edV.paused && !dragging); }
+async function playFrom(t, mode) {
+  loopMode = mode; edV.currentTime = t;
+  try { await edV.play(); } catch {} setPlayIcon();
+}
+edV.onplay = edV.onpause = setPlayIcon;
+$('edvw').onclick = () => { if (edV.paused) playFrom(edV.currentTime >= trim.tout - 0.05 || edV.currentTime < trim.tin ? trim.tin : edV.currentTime, 'loop'); else edV.pause(); };
+function edTick() {
+  edRaf = requestAnimationFrame(edTick);
+  if (!edV.paused && edV.currentTime >= trim.tout) {
+    if (loopMode === 'loop') edV.currentTime = trim.tin; else { edV.pause(); edV.currentTime = trim.tout; }
+  }
+  if (!dragging) placeHead(edV.currentTime);
+}
+function xOf(t) { return t / video.dur * 100 + '%'; }
 function drawTimeline() {
-  const W = strip.clientWidth, H = strip.clientHeight, d = video.dur;
-  strip.width = W * devicePixelRatio; strip.height = H * devicePixelRatio;
-  const x = strip.getContext('2d'); x.scale(devicePixelRatio, devicePixelRatio);
+  const W = strip.clientWidth, H = strip.clientHeight, d = video.dur, r = devicePixelRatio;
+  strip.width = W * r; strip.height = H * r;
+  const x = strip.getContext('2d'); x.scale(r, r);
   if (thumbs.length) {
     const tw = H * thumbs[0].c.width / thumbs[0].c.height, n = Math.ceil(W / tw);
+    x.save(); x.beginPath(); x.roundRect ? x.roundRect(0, 0, W, H, 8) : x.rect(0, 0, W, H); x.clip();
     for (let i = 0; i < n; i++) {
-      const t = (i + 0.5) / n * d; let best = thumbs[0];
+      const t = (i + 0.5) * tw / W * d; let best = thumbs[0];
       for (const th of thumbs) if (Math.abs(th.t - t) < Math.abs(best.t - t)) best = th;
       x.drawImage(best.c, i * tw, 0, tw, H);
     }
+    x.restore();
   }
-  wave.width = W * devicePixelRatio; wave.height = wave.clientHeight * devicePixelRatio;
+  wave.width = W * r; wave.height = wave.clientHeight * r;
   const wx = wave.getContext('2d'), WH = wave.height; wx.clearRect(0, 0, wave.width, WH);
   if (peaks) {
-    wx.fillStyle = '#2D1838';
-    const bw = wave.width / peaks.length;
-    for (let i = 0; i < peaks.length; i++) { const h = Math.max(2, peaks[i] * WH * 0.95); wx.fillRect(i * bw, (WH - h) / 2, Math.max(1, bw - 1), h); }
-  } else { wx.fillStyle = '#6B5A72'; wx.font = `${13 * devicePixelRatio}px DM Sans, sans-serif`; wx.fillText('Sound wave not available on this phone', 8, WH / 2 + 4); }
+    const bars = Math.floor(W / 4), bw = wave.width / bars;
+    for (let i = 0; i < bars; i++) {
+      const t = (i + 0.5) / bars * d, k = Math.min(peaks.length - 1, Math.floor(t / peaksDur * peaks.length));
+      const h = Math.max(2 * r, peaks[k] * WH * 0.92), on = talk && t >= talk.a && t <= talk.b;
+      wx.fillStyle = on ? '#FFB82E' : 'rgba(255,255,255,.45)';
+      const bx = i * bw + bw * 0.2, bwid = bw * 0.6;
+      wx.beginPath(); wx.roundRect ? wx.roundRect(bx, (WH - h) / 2, bwid, h, bwid / 2) : wx.rect(bx, (WH - h) / 2, bwid, h); wx.fill();
+    }
+  } else { wx.fillStyle = 'rgba(255,255,255,.45)'; wx.font = `${12 * r}px DM Sans, sans-serif`; wx.fillText('Sound wave not available on this phone', 4, WH / 2 + 4 * r); }
 }
 function placeHandles() {
-  const d = video.dur;
-  $('hIn').style.left = (trim.tin / d * 100) + '%'; $('hOut').style.left = (trim.tout / d * 100) + '%';
-  $('dimL').style.width = (trim.tin / d * 100) + '%'; $('dimR').style.left = (trim.tout / d * 100) + '%';
-  $('edIn').textContent = fmt(trim.tin); $('edOut').textContent = fmt(trim.tout); $('edLen').textContent = fmt(trim.tout - trim.tin);
+  $('sel').style.left = xOf(trim.tin); $('sel').style.width = ((trim.tout - trim.tin) / video.dur * 100) + '%';
+  $('dimL').style.width = xOf(trim.tin); $('dimR').style.left = xOf(trim.tout);
+  $('edLen').textContent = 'Keeping ' + fmt(trim.tout - trim.tin);
 }
-function placeHead() { $('phead').style.left = (edV.currentTime / video.dur * 100) + '%'; $('edNow').textContent = fmt(edV.currentTime); }
-edV.ontimeupdate = () => { placeHead(); if (!edV.paused && edV.currentTime >= trim.tout) { edV.pause(); edV.currentTime = trim.tout; $('edPlay').textContent = 'Play'; } };
-let dragging = null;
+function placeHead(t) { $('phead').style.left = xOf(t); $('edNow').textContent = fmt(Math.max(0, t - trim.tin)) + ' / ' + fmt(trim.tout - trim.tin); }
+// seek smoothly while dragging: only ask for a new frame once the last one has arrived
+function seekTo(t) { seekWant = t; if (!seekBusy) { seekBusy = true; edV.currentTime = t; } }
+edV.onseeked = () => { seekBusy = false; if (seekWant != null && Math.abs(seekWant - edV.currentTime) > 0.03) seekTo(seekWant); else seekWant = null; };
+let dragging = null, snapped = null;
 tl.addEventListener('pointerdown', e => {
-  const r = tl.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * video.dur;
-  const target = e.target.closest('.hdl');
-  dragging = target ? target.id : (Math.abs(t - trim.tin) < Math.abs(t - trim.tout) ? 'hIn' : 'hOut');
-  if (!target) { dragging = 'scrub'; }
-  tl.setPointerCapture(e.pointerId); edV.pause(); $('edPlay').textContent = 'Play'; move(e);
+  const h = e.target.closest('.hdl');
+  dragging = h ? h.id : 'scrub';
+  if (h) { h.classList.add('grab'); buzz(6); }
+  tl.setPointerCapture(e.pointerId); edV.pause(); move(e);
 });
 tl.addEventListener('pointermove', e => dragging && move(e));
-tl.addEventListener('pointerup', () => dragging = null);
-tl.addEventListener('pointercancel', () => dragging = null);
-function move(e) {
-  const r = tl.getBoundingClientRect(), d = video.dur;
-  const t = Math.min(d, Math.max(0, (e.clientX - r.left) / r.width * d));
-  if (dragging === 'hIn') trim.tin = Math.min(t, trim.tout - 1);
-  else if (dragging === 'hOut') trim.tout = Math.max(t, trim.tin + 1);
-  edV.currentTime = dragging === 'hIn' ? trim.tin : dragging === 'hOut' ? trim.tout : t;
-  placeHandles(); placeHead();
+function release() {
+  if (!dragging) return;
+  const was = dragging; dragging = null; snapped = null;
+  document.querySelectorAll('.hdl').forEach(h => h.classList.remove('grab')); $('bub').classList.remove('show');
+  // let go: play it back so you can hear the cut
+  if (was === 'hOut') playFrom(Math.max(trim.tin, trim.tout - 2.5), 'stop');
+  else if (was === 'hIn') playFrom(trim.tin, 'loop');
+  else setPlayIcon();
 }
-$('edPlay').onclick = async () => {
-  if (!edV.paused) { edV.pause(); $('edPlay').textContent = 'Play'; return; }
-  if (edV.currentTime >= trim.tout - 0.05 || edV.currentTime < trim.tin) edV.currentTime = trim.tin;
-  try { await edV.play(); $('edPlay').textContent = 'Pause'; } catch {}
-};
-$('edEnd').onclick = async () => { edV.currentTime = Math.max(trim.tin, trim.tout - 3); try { await edV.play(); $('edPlay').textContent = 'Pause'; } catch {} };
-addEventListener('resize', () => ed.classList.contains('on') && drawTimeline());
+tl.addEventListener('pointerup', release); tl.addEventListener('pointercancel', release);
+function move(e) {
+  const r = tl.getBoundingClientRect(), d = video.dur, pxT = d / r.width;
+  let t = Math.min(d, Math.max(0, (e.clientX - r.left) / r.width * d));
+  const bub = $('bub'); let label = '';
+  if (dragging === 'hIn' || dragging === 'hOut') {
+    // magnet: pull the end towards where talking starts/stops, or back to our guess
+    const pts = [];
+    if (talk) pts.push([dragging === 'hIn' ? talk.a : talk.b, dragging === 'hIn' ? 'Talking starts' : 'Talking ends']);
+    if (guess) pts.push([dragging === 'hIn' ? guess.tin : guess.tout, 'Our guess']);
+    let hit = null;
+    for (const [p, l] of pts) if (Math.abs(p - t) < 14 * pxT) { hit = [p, l]; break; }
+    if (hit) { t = hit[0]; label = hit[1]; if (snapped !== hit[0]) { snapped = hit[0]; buzz(12); } } else snapped = null;
+    if (dragging === 'hIn') t = trim.tin = Math.min(t, trim.tout - 1);
+    else t = trim.tout = Math.max(t, trim.tin + 1);
+    placeHandles();
+  }
+  seekTo(t); placeHead(t); setPlayIcon();
+  bub.textContent = label ? `${label} · ${fmt(t)}` : fmt(t); bub.style.left = xOf(t); bub.classList.add('show');
+}
+addEventListener('resize', () => ed.classList.contains('on') && (drawTimeline(), placeHandles()));
 
 let segmenterP = null;
 // The model returns a mask the size of its input, so feed it a small MS x MS copy of the frame.
@@ -243,7 +299,7 @@ function getSegmenter() {
 for (const id of ['pick']) $(id).addEventListener('change', e => { const f = e.target.files[0]; if (f) prepare(f); e.target.value = ''; });
 
 async function prepare(file, knownDur) {
-  msg(''); ready = false; frames = []; stats = null; thumbs = []; peaks = null; srcFile = file;
+  msg(''); ready = false; frames = []; stats = null; thumbs = []; peaks = null; talk = null; guess = null; srcFile = file;
   nextBtn.disabled = true; nextBtn.textContent = 'Getting your twin ready…';
   $('prev').style.display = 'grid'; $('pst').textContent = 'Getting ready…'; $('pb').style.width = '0';
   $('pnote').textContent = 'Keep this screen open. It takes about as long as your video.';

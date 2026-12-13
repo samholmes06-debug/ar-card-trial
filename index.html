@@ -45,24 +45,36 @@ h1{font-size:32px;line-height:1.05}
 input[type=file]{display:none}
 #prev{display:none;gap:14px;align-items:center;grid-template-columns:96px minmax(0,1fr)}
 #trim{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;border-top:2px solid #f6d6cb;padding-top:12px}
-#edit{display:none;position:fixed;inset:0;z-index:8;background:var(--paper);flex-direction:column;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
-#edit.on{display:flex}
-.edtop{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.edvw{flex:1;min-height:0;position:relative;background:#000;border-radius:22px;overflow:hidden}
+#edit{display:none;position:fixed;inset:0;z-index:8;background:#120a17;color:#fff;flex-direction:column;gap:14px;padding:calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+#edit.on{display:flex}#edit.up{transform:none}
+.edtop{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:44px}
+.edtop h1{font-size:17px;color:#fff;font-family:'DM Sans',sans-serif;font-weight:700;letter-spacing:0}
+.edtop .txt{background:none;border:0;color:rgba(255,255,255,.75);font:600 15px 'DM Sans',sans-serif;padding:10px 4px;justify-self:start}
+.edtop .done{justify-self:end;background:var(--gold);color:var(--plum);border:0;border-radius:999px;font:700 15px 'DM Sans',sans-serif;padding:10px 20px}
+.edvw{flex:1;min-height:0;position:relative;border-radius:18px;overflow:hidden;background:#000}
 .edvw video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.ednow{position:absolute;right:10px;bottom:10px;background:rgba(45,24,56,.8);color:#fff;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700}
-.edctl{display:flex;gap:8px;justify-content:center}
-.tl{position:relative;height:118px;touch-action:none;user-select:none;margin:0 14px}
+.bigplay{position:absolute;left:50%;top:50%;width:72px;height:72px;margin:-36px 0 0 -36px;border-radius:50%;background:rgba(18,10,23,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:grid;place-items:center;pointer-events:none;opacity:0;transform:scale(.8);transition:opacity .2s,transform .2s}
+.bigplay.show{opacity:1;transform:none}
+.bigplay::after{content:'';margin-left:6px;border-left:24px solid #fff;border-top:15px solid transparent;border-bottom:15px solid transparent}
+.edinfo{display:flex;justify-content:space-between;align-items:center;font:600 14px 'DM Sans',sans-serif;color:rgba(255,255,255,.7);font-variant-numeric:tabular-nums}
+.edinfo .pill{background:rgba(255,184,46,.16);color:var(--gold);border-radius:999px;padding:5px 12px}
+.tl{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;margin:0 2px}
 .tl canvas{display:block;width:100%}
-#strip{height:72px;border-radius:10px;background:#ddd}
-#wave{height:40px;margin-top:6px}
-.tl .dim{position:absolute;top:0;bottom:0;background:rgba(255,252,248,.78);pointer-events:none}
-#dimL{left:0}#dimR{right:0}
-#phead{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;background:var(--coral);border-radius:3px;pointer-events:none}
-.hdl{position:absolute;top:-6px;bottom:-6px;width:28px;margin-left:-14px;border-radius:10px;background:var(--gold);box-shadow:0 0 0 2px var(--plum);cursor:ew-resize}
-.hdl::after{content:'';position:absolute;left:12px;top:30%;bottom:30%;width:4px;border-radius:4px;background:var(--plum)}
-.edlbl{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
-.edlbl b{color:var(--plum)}
+#strip{height:58px;border-radius:8px;background:#2a1f30}
+#wave{height:30px;margin-top:4px}
+.tl .dim{position:absolute;top:0;bottom:0;background:rgba(18,10,23,.72);pointer-events:none}
+#dimL{left:0;border-radius:8px 0 0 8px}#dimR{right:0;border-radius:0 8px 8px 0}
+#sel{position:absolute;top:-3px;bottom:-3px;border-top:3px solid var(--gold);border-bottom:3px solid var(--gold);border-radius:8px;pointer-events:none;box-sizing:border-box}
+.hdl{position:absolute;top:-3px;bottom:-3px;width:18px;background:var(--gold);pointer-events:auto;display:grid;place-items:center;transition:transform .12s}
+.hdl::before{content:'';position:absolute;left:-14px;right:-14px;top:-10px;bottom:-10px}
+.hdl::after{content:'';width:7px;height:7px;border:solid var(--plum);border-width:0 0 3px 3px}
+#hIn{left:0;border-radius:8px 2px 2px 8px}#hIn::after{transform:translateX(2px) rotate(45deg)}
+#hOut{right:0;border-radius:2px 8px 8px 2px}#hOut::after{transform:translateX(-2px) rotate(-135deg)}
+.hdl.grab{transform:scaleY(1.08)}
+#phead{position:absolute;top:-8px;bottom:-8px;width:3px;margin-left:-1.5px;background:#fff;border-radius:3px;pointer-events:none;box-shadow:0 0 6px rgba(0,0,0,.5)}
+#bub{position:absolute;bottom:calc(100% + 12px);transform:translateX(-50%);background:#fff;color:var(--plum);font:700 13px 'DM Sans',sans-serif;border-radius:8px;padding:5px 9px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;font-variant-numeric:tabular-nums}
+#bub.show{opacity:1}
+.edhint{font:500 13px 'DM Sans',sans-serif;color:rgba(255,255,255,.55);text-align:center;margin:0}
 #trim[hidden]{display:none}
 .trow{display:flex;justify-content:space-between;align-items:center}
 .ttrack{position:relative;height:10px;border-radius:9px;background:#fff;margin:6px 0}
@@ -169,7 +181,7 @@ a.cta[hidden]{display:none}
     <h1>Can't be there? Be there anyway.</h1>
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 19</span>
+    <span class="ver">Trial, Version 20</span>
   </div>
 </section>
 
@@ -271,18 +283,18 @@ a.cta[hidden]{display:none}
 </section>
 
 <div id="edit" role="dialog" aria-label="Trim your message">
-  <div class="edtop"><h1 style="font-size:24px">Trim your message</h1><button class="cta" id="edDone" style="margin:0;width:auto;min-height:44px">Done</button></div>
-  <div class="edvw"><video id="edv" playsinline></video><span class="ednow" id="edNow">0.0s</span></div>
-  <div class="edctl"><button class="chip" id="edPlay">Play</button><button class="chip" id="edEnd">Hear the last 3 seconds</button></div>
+  <div class="edtop"><button class="txt" id="edReset">Reset</button><h1>Trim</h1><button class="done" id="edDone">Done</button></div>
+  <div class="edvw" id="edvw"><video id="edv" playsinline></video><i class="bigplay" id="bigplay"></i></div>
+  <div class="edinfo"><span id="edNow">0.0s</span><span class="pill" id="edLen"></span></div>
   <div class="tl" id="tl">
     <canvas id="strip"></canvas>
     <canvas id="wave"></canvas>
     <i class="dim" id="dimL"></i><i class="dim" id="dimR"></i>
+    <div id="sel"><span class="hdl" id="hIn" aria-label="Start"></span><span class="hdl" id="hOut" aria-label="End"></span></div>
     <i id="phead"></i>
-    <span class="hdl" id="hIn" aria-label="Start"></span><span class="hdl" id="hOut" aria-label="End"></span>
+    <span id="bub"></span>
   </div>
-  <div class="edlbl"><span>Start <b id="edIn"></b></span><span>Keeping <b id="edLen"></b></span><span>End <b id="edOut"></b></span></div>
-  <p class="sub" style="font-size:14px;text-align:center">Drag the yellow handles. Tap anywhere on the strip to jump there.</p>
+  <p class="edhint" id="edHint">Drag the yellow ends. Let go and it plays that bit back so you can hear it.</p>
 </div>
 
 <div id="cap">
@@ -319,6 +331,6 @@ a.cta[hidden]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=19"></script>
+<script type="module" src="./app.js?v=20"></script>
 </body>
 </html>
