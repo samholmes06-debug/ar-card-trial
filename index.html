@@ -60,6 +60,25 @@ h1{font-size:32px;line-height:1.05}
 .dnum{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
 .dnum input{width:80px;font:700 18px 'DM Sans',sans-serif;border:2px solid var(--line);border-radius:12px;padding:6px 10px;color:var(--plum);background:var(--paper)}
 #s-deco .cta{margin-top:0}
+/* watch it back, like every camera app's review screen */
+#rev{position:fixed;inset:0;z-index:10;background:#000;display:block;animation:camin .25s ease-out}
+#rev[hidden]{display:none}
+#rev video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#rev.mirror video{transform:scaleX(-1)}
+.revtop{position:absolute;top:calc(18px + env(safe-area-inset-top));left:0;right:0;text-align:center}
+.revtop span{display:inline-block;background:rgba(25,12,32,.6);color:#fff;font-weight:700;font-size:14px;border-radius:999px;padding:7px 14px;backdrop-filter:blur(8px)}
+.revbot{position:absolute;left:18px;right:18px;bottom:calc(26px + env(safe-area-inset-bottom));display:flex;gap:12px}
+.revbot button{flex:1;min-height:56px;border-radius:999px;border:0;font:700 17px 'DM Sans',sans-serif}
+#revAgain{background:rgba(25,12,32,.62);color:#fff;backdrop-filter:blur(8px)}
+#revUse{background:var(--gold);color:var(--plum)}
+.draft{display:flex;gap:12px;align-items:center;background:var(--blush);border-radius:20px;padding:10px;text-align:left;margin-bottom:4px}
+.draft[hidden]{display:none}
+.draft video{width:56px;height:84px;object-fit:cover;border-radius:12px;background:#000;flex:none}
+.draft b{display:block;font-size:15px;color:var(--plum)}.draft span{display:block;font-size:13px;color:var(--mute)}
+.draftb{display:flex;gap:8px;margin-top:8px}
+.draftb button{border:0;border-radius:999px;font:700 14px 'DM Sans',sans-serif;padding:8px 14px;background:var(--plum);color:var(--paper)}
+.draftb #draftDel{background:transparent;color:var(--plum);border:2px solid var(--line)}
+
 .chead{position:absolute;left:0;right:0;top:0;padding:calc(84px + env(safe-area-inset-top)) 22px 70px;background:linear-gradient(rgba(25,12,32,.82),rgba(25,12,32,.55) 55%,transparent);pointer-events:none;transition:opacity .3s,transform .35s cubic-bezier(.3,.7,.2,1)}
 .chtxt small{display:block;font:700 12.5px 'DM Sans',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
 .chtxt b{display:block;font:800 34px/1.06 'Bricolage Grotesque',sans-serif;margin-top:6px;color:#fff;text-wrap:balance}
@@ -306,8 +325,9 @@ a.cta[hidden]{display:none}
     </div>
     <h1>Can't be there? Be there anyway.</h1>
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
+    <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You filmed a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 32</span>
+    <span class="ver">Trial, Version 33</span>
   </div>
 </section>
 
@@ -445,6 +465,11 @@ a.cta[hidden]{display:none}
   <div class="cbot"><label class="cgal" for="pick" aria-label="Use a video you already have" id="cgal"></label><button id="shut" aria-label="Record"></button><button class="cic big" id="cFlip" aria-label="Flip camera"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9.5 13a2.5 2.5 0 0 1 4.6-1.4M14.5 13a2.5 2.5 0 0 1-4.6 1.4M14 10.5v1.3h-1.3M10 15.5v-1.3h1.3"/></svg></button></div>
   <button id="cVoice" hidden></button>
 </div>
+<div id="rev" hidden>
+  <video id="revV" playsinline loop></video>
+  <div class="revtop"><span id="revT">Watch it back</span></div>
+  <div class="revbot"><button id="revAgain">Retake</button><button id="revUse">Use this</button></div>
+</div>
 <div id="ov">
   <div class="top2"><span class="tip" id="tip">Point your phone at the floor</span></div>
   <div id="gcard" role="dialog" aria-label="Your gift">
@@ -468,6 +493,6 @@ a.cta[hidden]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=32"></script>
+<script type="module" src="./app.js?v=33"></script>
 </body>
 </html>

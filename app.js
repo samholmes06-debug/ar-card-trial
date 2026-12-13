@@ -805,7 +805,9 @@ function startRec() {
   chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
   rec.onstop = () => {
     const dur = (performance.now() - recT0) / 1000, blob = new Blob(chunks, { type: rec.mimeType });
-    rec = null; closeCam(); makeTwin(blob, dur);
+    rec = null; const mirror = facing === 'user'; closeCam();
+    saveDraft(blob, dur);
+    review(blob, dur, mirror);
   };
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   cv.requestVideoFrameCallback(paint); rec.start(500); recT0 = performance.now(); cap.classList.add('rec'); cap.classList.remove('ok');
@@ -820,6 +822,51 @@ function startRec() {
   };
   tick();
 }
+// Watch it back before using it (Instagram, TikTok, Snapchat all do this): a fluffed
+// take is redone straight away instead of after waiting for the cut-out.
+let revBlob = null, revDur = 0;
+function review(blob, dur, mirror) {
+  revBlob = blob; revDur = dur;
+  const r = $('rev'), v = $('revV');
+  r.className = mirror ? 'mirror' : ''; r.hidden = false;
+  if (v.src) URL.revokeObjectURL(v.src);
+  v.src = URL.createObjectURL(blob); v.muted = false; v.currentTime = 0;
+  v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+  $('revT').textContent = filmLabel()[1];
+}
+function closeReview() { const v = $('revV'); v.pause(); $('rev').hidden = true; }
+$('revAgain').onclick = () => { buzz(8); closeReview(); openFilm(); };
+$('revUse').onclick = () => { buzz(8); closeReview(); makeTwin(revBlob, revDur); };
+
+// Never lose a take: the last recording is kept on the phone (IndexedDB) until the card
+// has been seen, so a phone call or a closed app doesn't throw it away. Like TikTok drafts.
+const draftDB = () => new Promise((ok, no) => { const r = indexedDB.open('arcard', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function kv(op, val) {
+  try {
+    const db = await draftDB();
+    return await new Promise((ok, no) => {
+      const tx = db.transaction('kv', op === 'get' ? 'readonly' : 'readwrite'), os = tx.objectStore('kv');
+      const r = op === 'get' ? os.get('draft') : op === 'del' ? os.delete('draft') : os.put(val, 'draft');
+      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+    });
+  } catch { return null; }
+}
+function saveDraft(blob, dur) { kv('put', { blob, dur, t: Date.now(), occ: st.occ, who: $('who').value, gift: st.gift, amt: st.amt, note: $('gnote').value }); }
+const clearDraft = () => kv('del');
+(async () => {
+  const d = await kv('get');
+  if (!d || !d.blob || Date.now() - d.t > 7 * 864e5) { if (d) clearDraft(); return; }
+  const mins = Math.round((Date.now() - d.t) / 60000);
+  $('draftS').textContent = (d.who ? `For ${d.who}, ` : '') + (mins < 60 ? `${Math.max(1, mins)} min ago` : mins < 1440 ? `${Math.round(mins / 60)} hours ago` : `${Math.round(mins / 1440)} days ago`);
+  const v = $('draftV'); v.src = URL.createObjectURL(d.blob); v.currentTime = 0.5;
+  $('draft').hidden = false;
+  $('draftUse').onclick = () => {
+    st.occ = d.occ || st.occ; $('who').value = d.who || ''; st.gift = d.gift || st.gift; st.amt = d.amt || st.amt; $('gnote').value = d.note || '';
+    document.querySelectorAll('#occ [data-k]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === st.occ));
+    $('draft').hidden = true; filmMode = 'helper'; makeTwin(d.blob, d.dur);
+  };
+  $('draftDel').onclick = () => { clearDraft(); $('draft').hidden = true; };
+})();
 function stopRec() { if (rec && rec.state === 'recording') rec.stop(); }
 
 // ---------- AR ----------
@@ -1586,7 +1633,7 @@ function place(auto) {
     if (d < 1.3 || d > 2.6) world.position.set(cp.x + fwd.x * 1.6, world.position.y, cp.z + fwd.z * 1.6);
   }
   propsRoot.rotation.y = Math.atan2(cp.x - world.position.x, cp.z - world.position.z);
-  world.visible = true; reticle.visible = false; placed = true; confettiReset();
+  world.visible = true; reticle.visible = false; placed = true; confettiReset(); clearDraft();
   tip.textContent = 'Walk round. They\'re really here.';
   setTimeout(() => { if (placed) tip.parentElement.style.display = 'none'; }, 2500);
   playMessage();
