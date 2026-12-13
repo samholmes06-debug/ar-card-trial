@@ -86,6 +86,8 @@ chips($('hu'), { cm: 'cm', ft: 'feet & inches' }, k => unit === k, k => {
 
 // ---------- video + cut-out ----------
 const MS = 256;               // mask size
+let pro = false; // true when the video is a full-quality cut-out from the Colab tool: colour on the left, mask on the right
+const vW = () => pro ? video.videoWidth / 2 : video.videoWidth;
 let thumbs = [], peaks = null, peaksDur = 1, srcFile = null, video = null, frames = [], stats = null, ready = false, trim = { tin: 0, tout: 30 };
 const msg = t => $('msg').textContent = t || '';
 const startBtn = $('start'), nextBtn = $('next4');
@@ -145,6 +147,7 @@ function findTalk() {
 }
 function openEditor() {
   guess = guess || { ...trim };
+  $('edvw').classList.toggle('pro', pro);
   edV.src = video.src; edV.muted = false; edV.playsInline = true; edV.loop = false;
   ed.classList.add('on'); document.body.style.overflow = 'hidden';
   requestAnimationFrame(() => requestAnimationFrame(() => { ed.classList.add('up'); drawTimeline(); placeHandles(); }));
@@ -171,6 +174,13 @@ function edTick() {
     if (loopMode === 'loop') edV.currentTime = trim.tin; else { edV.pause(); edV.currentTime = trim.tout; }
   }
   if (!dragging) placeHead(edV.currentTime);
+  if (pro && edV.videoWidth) {
+    // full-quality file: show just the colour half
+    const c = $('edc'), r = devicePixelRatio, W = c.clientWidth * r, H = c.clientHeight * r;
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    const vw = edV.videoWidth / 2, vh = edV.videoHeight, k = Math.min(W / vw, H / vh), x = c.getContext('2d');
+    x.clearRect(0, 0, W, H); x.drawImage(edV, 0, 0, vw, vh, (W - vw * k) / 2, (H - vh * k) / 2, vw * k, vh * k);
+  }
 }
 function xOf(t) { return t / video.dur * 100 + '%'; }
 function drawTimeline() {
@@ -296,9 +306,10 @@ function getSegmenter() {
   return segmenterP;
 }
 
-for (const id of ['pick']) $(id).addEventListener('change', e => { const f = e.target.files[0]; if (f) prepare(f); e.target.value = ''; });
+for (const id of ['pick', 'proPick']) $(id).addEventListener('change', e => { const f = e.target.files[0]; if (f) prepare(f, 0, id === 'proPick'); e.target.value = ''; });
 
-async function prepare(file, knownDur) {
+async function prepare(file, knownDur, isPro) {
+  pro = !!isPro || /_cutout/i.test(file.name || '');
   msg(''); ready = false; frames = []; stats = null; thumbs = []; peaks = null; talk = null; guess = null; srcFile = file;
   nextBtn.disabled = true; nextBtn.textContent = 'Getting your twin ready…';
   $('prev').style.display = 'grid'; $('pst').textContent = 'Getting ready…'; $('pb').style.width = '0';
@@ -308,9 +319,10 @@ async function prepare(file, knownDur) {
   Object.assign(video, { src: URL.createObjectURL(file), muted: true, playsInline: true, loop: false, crossOrigin: 'anonymous' });
   video.setAttribute('playsinline', '');
   try {
-    const [seg] = await Promise.all([getSegmenter(), new Promise((ok, no) => { video.onloadeddata = ok; video.onerror = () => no(new Error('video')); })]);
+    const [seg] = await Promise.all([pro ? null : getSegmenter(), new Promise((ok, no) => { video.onloadeddata = ok; video.onerror = () => no(new Error('video')); })]);
     video.dur = isFinite(video.duration) ? video.duration : (knownDur || 30);
     if (video.dur > 40) throw new Error('long');
+    $('saveRec').style.display = pro ? 'none' : 'block'; $('saveRec').href = video.src; $('saveRec').download = 'my-message.' + (/mp4/.test(file.type) ? 'mp4' : 'webm');
     await cutOut(seg);
     scanFrames();
     if (frames.filter(f => f.box).length < frames.length * 0.3) throw new Error('noperson');
@@ -338,14 +350,25 @@ function cutOut(seg) {
     const pc = $('pc'), px = pc.getContext('2d');
     const mc = document.createElement('canvas'); mc.width = mc.height = MS;
     const mx = mc.getContext('2d'), img = mx.createImageData(MS, MS);
-    pc.height = Math.round(pc.width * video.videoHeight / video.videoWidth);
+    pc.height = Math.round(pc.width * video.videoHeight / vW());
+    const vw = vW(), vh = video.videoHeight;
     let last = -1, lastTs = 0, finished = false;
     const onFrame = (now, meta) => {
       if (finished) return;
       const t = meta.mediaTime;
       if (t - last >= 0.045) {
         last = t;
-        if (!thumbs.length || t - thumbs[thumbs.length - 1].t >= 0.25) { const c = document.createElement('canvas'); c.height = 120; c.width = Math.round(120 * video.videoWidth / video.videoHeight); c.getContext('2d').drawImage(video, 0, 0, c.width, c.height); thumbs.push({ t, c }); }
+        if (!thumbs.length || t - thumbs[thumbs.length - 1].t >= 0.25) { const c = document.createElement('canvas'); c.height = 120; c.width = Math.round(120 * vw / vh); c.getContext('2d').drawImage(video, 0, 0, vw, vh, 0, 0, c.width, c.height); thumbs.push({ t, c }); }
+        if (pro) {
+          // the mask is already in the video (right half): just read it
+          mx.globalCompositeOperation = 'copy'; mx.drawImage(video, vw, 0, vw, vh, 0, 0, MS, MS);
+          const d = mx.getImageData(0, 0, MS, MS).data, m = new Uint8Array(MS * MS);
+          for (let i = 0; i < m.length; i++) { m[i] = d[i * 4]; img.data[i * 4 + 3] = d[i * 4]; }
+          frames.push({ t, m });
+          mx.putImageData(img, 0, 0);
+          px.globalCompositeOperation = 'copy'; px.drawImage(mc, 0, 0, pc.width, pc.height);
+          px.globalCompositeOperation = 'source-in'; px.drawImage(video, 0, 0, vw, vh, 0, 0, pc.width, pc.height);
+        } else {
         lastTs = segTs = Math.max(segTs + 1, Math.round(performance.now()));
         segFrame(seg, video, lastTs, pp => {
           const m = new Uint8Array(MS * MS);
@@ -359,7 +382,8 @@ function cutOut(seg) {
           px.globalCompositeOperation = 'copy'; px.drawImage(mc, 0, 0, pc.width, pc.height);
           px.globalCompositeOperation = 'source-in'; px.drawImage(video, 0, 0, pc.width, pc.height);
         });
-        $('pst').textContent = 'Cutting out the person…';
+        }
+        $('pst').textContent = pro ? 'Loading your full-quality cut-out…' : 'Cutting out the person…';
         $('pb').style.width = Math.min(99, 100 * t / video.dur) + '%';
       }
       if (!video.ended && !finished) video.requestVideoFrameCallback(onFrame);
@@ -670,6 +694,10 @@ function buildWorld() {
     // real edges in the video instead of showing the mask's blocky steps.
     fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform vec2 tx; uniform vec3 tint; varying vec2 vUv;
       void main(){
+        #ifdef PRO
+        vec3 c0 = texture2D(map, vec2(vUv.x * 0.5, vUv.y)).rgb;
+        float a = smoothstep(0.08, 0.92, texture2D(map, vec2(0.5 + vUv.x * 0.5, vUv.y)).r);
+        #else
         vec3 c0 = texture2D(map, vUv).rgb;
         float s = 0.0, w = 0.0;
         for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) {
@@ -679,14 +707,15 @@ function buildWorld() {
           s += k * texture2D(mask, vec2(uv.x, 1.0 - uv.y)).r; w += k;
         }
         float a = smoothstep(0.42, 0.68, s / w);
+        #endif
         if (a < 0.02) discard;
         gl_FragColor = vec4(c0 * tint, a);
         #include <colorspace_fragment>
       }`,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: pro ? { PRO: '' } : {},
   });
   const s = stats, f = s.bot - s.top;
-  const H = st.height / f, W = H * video.videoWidth / video.videoHeight;
+  const H = st.height / f, W = H * vW() / video.videoHeight;
   person = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
   person.position.set((0.5 - s.cx) * W, H / 2 - (1 - s.bot) * H, 0);
   person.renderOrder = 2;
