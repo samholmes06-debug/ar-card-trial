@@ -3,7 +3,7 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=47';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=48';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -115,7 +115,7 @@ $('gnext').onclick = () => { if (editFromGo && ready) { editFromGo = false; go('
 const FILM_T = { birthday: ['Say happy birthday to', 'Happy birthday to'], wedding: ['Say congratulations to', 'Congratulations to'], newbaby: ['Welcome the new baby with', 'Welcome baby, from'], newhome: ['Wish a happy new home to', 'Happy new home to'], christmas: ['Wish a merry Christmas to', 'Merry Christmas to'], congrats: ['Say congratulations to', 'Congratulations to'], thanks: ['Say thank you to', 'Thank you to'], justbecause: ['Say hello to', 'Hello to'] };
 const FILM_W = { birthday: 'birthday ', wedding: 'wedding ', newbaby: 'new baby ', newhome: 'new home ', christmas: 'Christmas ', congrats: 'congratulations ', thanks: 'thank-you ', justbecause: '' };
 const filmLabel = () => { const w = $('who').value.trim(), t = FILM_T[st.occ] || FILM_T.justbecause; return w ? [t[0] + ' ' + w, t[1] + ' ' + w] : ['Film your ' + (FILM_W[st.occ] || '') + 'message', 'Your message']; };
-function openFilm() { $('chT').textContent = filmLabel()[0]; filmIntro = true; go('s-you'); $('prev').classList.remove('done'); $('pst').textContent = ''; $('pnote').textContent = ''; $('pb').style.width = '0'; $('mkerr').hidden = true; setMode(filmMode === 'self' ? 'self' : 'helper'); }
+function openFilm() { fstop($('chT'), filmLabel()[0]); filmIntro = true; go('s-you'); $('prev').classList.remove('done'); $('pst').textContent = ''; $('pnote').textContent = ''; $('pb').style.width = '0'; $('mkerr').hidden = true; setMode(filmMode === 'self' ? 'self' : 'helper'); }
 $('mkAgain').onclick = () => openFilm();
 const HEAD = { birthday: 'Happy birthday', wedding: 'Congratulations', newbaby: 'Welcome, little one', newhome: 'Happy new home', christmas: 'Merry Christmas', congrats: 'Congratulations', thanks: 'Thank you', justbecause: 'Hello' };
 let coverURL = '', editFromGo = false;
@@ -1735,7 +1735,7 @@ function tapEnvelope(t) {
   giftOpen = true; envelope.userData.open(performance.now() / 1000); tip.parentElement.style.display = 'none';
   const who = $('who').value.trim();
   $('gFor').textContent = who ? `A gift for ${who}` : 'A gift for you';
-  $('gAmt').textContent = AMTS[st.amt]; $('gWhat').textContent = `${GIFTS[st.gift].name} gift card`;
+  $('gAmt').textContent = AMTS[st.amt]; $('gWhat').innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${GIC[st.gift] || ''}</svg>`; $('gWhat').append(`${GIFTS[st.gift].name} gift card`); $('gcDot').innerHTML = dSvg(DOTG.gift); fstop($('gFor'), $('gFor').textContent.replace(/\.$/, ''));
   $('gNote').textContent = $('gnote').value.trim();
   $('gCode').textContent = giftCode;
   $('gClaim').textContent = 'Claim my gift'; $('gClaim').disabled = false;

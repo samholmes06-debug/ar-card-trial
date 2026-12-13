@@ -482,6 +482,52 @@ a.cta[hidden]{display:none}
 .scr.enter .gcard2:nth-child(2){animation-delay:.05s}.scr.enter .gcard2:nth-child(3){animation-delay:.1s}.scr.enter .gcard2:nth-child(4){animation-delay:.15s}.scr.enter .gcard2:nth-child(5){animation-delay:.2s}
 #s-gift.enter .ghero{animation:none}
 @media (prefers-reduced-motion:reduce){.ghero svg,.ghero .eyes,.ghero .pres,.gcard2 svg,.gval b{animation:none!important}}
+/* ---- restyle pass 2 (v48) ---- */
+.err{color:var(--plum);background:#FDECEF;border-radius:18px;padding:12px 14px;font-weight:600;font-size:14.5px;line-height:1.4}
+#s-you .err{background:rgba(255,255,255,.1);color:var(--paper)}
+.gchips button{border:0;background:#F6EFF2;border-radius:20px;padding:10px 12px;transition:transform .16s cubic-bezier(.2,.8,.2,1)}
+.gchips button:active{transform:scale(.97)}
+.gchips button[data-edit=scene]{background:#FDECEF}.gchips button[data-edit=props]{background:#E6F4FB}.gchips button[data-edit=gift]{background:#FFF3D6}.gchips button[data-edit=height]{background:#EFE7F7}
+.gchips em{width:38px;height:38px;background:rgba(255,255,255,.75);border-radius:12px}
+.gchips em svg{width:30px!important;height:30px!important;stroke:none!important}
+.gthx{border-radius:20px}
+.gttl{font:800 18px 'Bricolage Grotesque',sans-serif!important;letter-spacing:-.02em}
+.scr.enter .gchips button{animation:tilein .48s cubic-bezier(.2,.8,.2,1) both}
+.scr.enter .gchips button:nth-child(2){animation-delay:.05s}.scr.enter .gchips button:nth-child(3){animation-delay:.1s}.scr.enter .gchips button:nth-child(4){animation-delay:.15s}
+#s-go.enter .gcard{animation:cardin .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes cardin{from{opacity:0;transform:translateY(24px) rotate(-6deg) scale(.94)}to{opacity:1}}
+/* camera */
+#cap #shut{background:#F5476A}
+/* out-of-shot card */
+.oos{background:#FDECEF;border:0;border-radius:22px;padding:16px;color:var(--plum)}
+.oos b{font:800 18px 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em}
+.oosb button{border:0;background:#fff;min-height:46px}
+.oosb #oosAgain{background:var(--gold);color:var(--plum)}
+.oos.done{background:#F6EFF2}
+/* decorate */
+.dtray button{border:0;background:#F6EFF2;border-radius:20px;box-shadow:inset 0 0 0 0 var(--plum);transition:box-shadow .2s,transform .16s cubic-bezier(.2,.8,.2,1)}
+.dtray button[aria-pressed=true]{background:#FFF3D6;box-shadow:inset 0 0 0 3px var(--plum)}
+.dtray button:active{transform:scale(.96)}
+.dtray button img{border-radius:14px}
+.dview{border-radius:28px}
+.dhint{background:rgba(45,24,56,.72)!important;backdrop-filter:blur(8px)}
+.dnum input{border:0;background:#F6EFF2}
+.hpres button{border:0;background:#F6EFF2;border-radius:20px;box-shadow:inset 0 0 0 0 var(--plum);transition:box-shadow .2s}
+.hpres button[aria-pressed=true]{background:#EFE7F7;box-shadow:inset 0 0 0 3px var(--plum)}
+.hsheet .hh b{font-size:22px}
+/* sheets */
+.tsprev span{border:0;background:#F6EFF2}
+.more{border:0;background:#F6EFF2;border-radius:18px}
+#tsT{font:800 24px 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em;margin:0}
+/* gift reveal in the room */
+.gc{border-top:0;padding-top:8px;border-radius:30px}
+.gcdot{width:120px;height:120px;margin:-70px auto -4px}
+.gcdot svg{width:100%;height:100%;overflow:visible;transform-origin:50% 90%;animation:dland .9s .1s cubic-bezier(.2,.8,.2,1) both}
+.gfor{font:800 22px 'Bricolage Grotesque',sans-serif!important;color:var(--plum)!important;letter-spacing:-.02em}
+.gcode{background:#FFF3D6!important;border-radius:16px!important}
+#ov .gc .gclose{border:0!important;background:var(--blush)!important}
+.gwhat{display:flex;align-items:center;gap:6px;justify-content:center}
+.gwhat svg{width:34px;height:34px}
 /* ---- board polish (v43) ---- */
 #s-welcome{background:var(--paper);color:var(--plum)}
 #s-welcome .inner{text-align:center;gap:14px}
@@ -526,7 +572,7 @@ h1{letter-spacing:-.025em}
     <p>Film a message. They see you life-size in their room.</p>
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You filmed a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ">Make a card</button>
-    <span class="ver">Trial, Version 47</span>
+    <span class="ver">Trial, Version 48</span>
   </div>
 </section>
 
@@ -605,10 +651,10 @@ h1{letter-spacing:-.025em}
   <div class="top gtop"><button class="back" data-go="s-deco" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="gttl">Your card</span><span style="width:44px"></span></div>
   <button class="gcard" id="gcover" aria-label="Watch it back"><span class="gplay"><i></i>Watch it back</span><span class="gct"><b id="gHead">Happy birthday, Mum</b><span id="gFrom">from you</span></span></button>
   <div class="gchips">
-    <button data-edit="scene"><em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11a8 8 0 0 1 16 0v9"/><path d="M8 20v-8a4 4 0 0 1 8 0v8"/></svg></em><span>Scene<b id="cScene"></b></span></button>
-    <button data-edit="props"><em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l6 15H6z"/><path d="M4 18h16"/><circle cx="12" cy="3" r="1.2"/></svg></em><span>Props<b id="cProps"></b></span></button>
-    <button data-edit="gift"><em><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11"/><path d="M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6 1 6-1.5S14 5 12 9z"/></svg></em><span>Gift<b id="cGift"></b></span></button>
-    <button data-edit="height"><em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M8 6l4-3 4 3M8 18l4 3 4-3"/></svg></em><span>Height<b id="cHeight"></b></span></button>
+    <button data-edit="scene"><em><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M3 9 Q20 20 37 9" stroke="#C9A9B8" stroke-width="2" fill="none"/><path d="M7 11 l4 12 l5 -10z" fill="#F5476A"/><path d="M16 14 l4 12 l4 -12z" fill="#FFB82E"/><path d="M25 13 l4 11 l4 -13z" fill="#9ED8F5"/></svg></em><span>Scene<b id="cScene"></b></span></button>
+    <button data-edit="props"><em><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5 L31 33 Q20 37 9 33z" fill="#6FB8DE" transform="translate(1 1)"/><path d="M20 5 L31 33 Q20 37 9 33z" fill="#9ED8F5"/><path d="M15 19 h10 l2 6 h-14z" fill="#FFB82E"/><circle cx="20" cy="5" r="4.5" fill="#F5476A"/></svg></em><span>Props<b id="cProps"></b></span></button>
+    <button data-edit="gift"><em><svg viewBox="0 0 40 40" aria-hidden="true" id="cGiftIc"><rect x="7" y="16" width="26" height="19" rx="4" fill="#D93358"/><rect x="7" y="14" width="26" height="19" rx="4" fill="#F5476A"/><rect x="17.5" y="14" width="5" height="19" fill="#FFB82E"/><rect x="5" y="11" width="30" height="7" rx="3" fill="#FF7A8E"/><path d="M20 11 q-9 -11 -11 -2 q2 4 11 2 q9 2 11 -2 q-2 -9 -11 2z" fill="#FFB82E"/></svg></em><span>Gift<b id="cGift"></b></span></button>
+    <button data-edit="height"><em><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="13" y="4" width="14" height="33" rx="4" fill="#E0961A" transform="translate(1 1)"/><rect x="13" y="4" width="14" height="33" rx="4" fill="#FFB82E"/><path d="M13 10h6M13 16h4M13 22h6M13 28h4" stroke="#2D1838" stroke-width="2" stroke-linecap="round"/></svg></em><span>Height<b id="cHeight"></b></span></button>
   </div>
   <button class="gthx" id="gthx"><em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg></em><span><b id="thxT">Let them say thanks</b><span id="thxS">Add your number</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
   <p class="err" id="msg2"></p>
@@ -701,7 +747,7 @@ h1{letter-spacing:-.025em}
   <div class="top2"><span class="tip" id="tip">Point your phone at the floor</span></div>
   <div id="gcard" role="dialog" aria-label="Your gift">
     <div class="gc">
-      <svg width="34" height="34" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 46V22a16 16 0 0 1 32 0v24z" fill="#FFB82E"/><circle cx="24" cy="21" r="5" fill="#2D1838"/><path d="M15.5 46v-9a8.5 8.5 0 0 1 17 0v9z" fill="#2D1838"/><circle cx="41" cy="7" r="3.2" fill="#FF5A4E"/></svg>
+      <div class="gcdot" id="gcDot" aria-hidden="true"></div>
       <p class="gfor" id="gFor">A gift for you</p>
       <p class="gamt" id="gAmt">£20</p>
       <p class="gwhat" id="gWhat">Coffee gift card</p>
@@ -722,6 +768,6 @@ h1{letter-spacing:-.025em}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=47"></script>
+<script type="module" src="./app.js?v=48"></script>
 </body>
 </html>
