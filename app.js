@@ -491,12 +491,14 @@ function autoTrim() {
   const hs = frames.filter(f => f.box).map(f => f.box.bot - f.box.top);
   if (!hs.length) return null;
   const hm = med(hs);
-  const good = frames.map(f => f.box && f.box.top > 1 && f.box.bot < MS - 2 && Math.abs((f.box.bot - f.box.top) - hm) / hm < 0.12);
-  // longest run of good frames, forgiving gaps shorter than half a second
+  // Filmed like a normal video, so keep the whole time someone is in shot (people,
+  // especially kids, move about). Only trim empty bits at the start and end.
+  const good = frames.map(f => !!f.box);
+  // longest run of frames with someone in shot, forgiving gaps shorter than a second
   let best = null, start = -1, lastGood = -1;
   for (let i = 0; i <= frames.length; i++) {
     const g = i < frames.length && good[i];
-    if (g) { if (start < 0 || frames[i].t - frames[lastGood].t > 0.5) { if (start >= 0) consider(start, lastGood); start = i; } lastGood = i; }
+    if (g) { if (start < 0 || frames[i].t - frames[lastGood].t > 1) { if (start >= 0) consider(start, lastGood); start = i; } lastGood = i; }
   }
   if (start >= 0) consider(start, lastGood);
   function consider(a, b) { if (!best || frames[b].t - frames[a].t > frames[best[1]].t - frames[best[0]].t) best = [a, b]; }
@@ -526,9 +528,9 @@ $('filmSelf').addEventListener('click', () => { filmMode = 'self'; facing = 'use
 const TIPS = {
   self: {
     start: 'Prop your phone upright, then step back until we can see you head to toe',
-    none: 'Step in front of the camera, head to toe', feet: 'Step back until we can see your feet',
+    none: 'Prop your phone up and step back so we can see you head to toe', feet: 'Step back until we can see your feet',
     head: 'Step back a little, we can\'t see your head', side: 'Move towards the middle', small: 'Come a little closer',
-    good: 'Lovely, hold still', dark: 'It\'s a bit dark. Turn on a light or face a window',
+    ready: 'Tap record when you\'re ready. You get 10 seconds to get in place', dark: 'It\'s a bit dark. Turn on a light or face a window',
     backlit: 'The light is behind you. Turn so you face the window or lamp', many: 'We can see more than one person. Just you in shot works best',
     shake: '',
   },
@@ -536,7 +538,7 @@ const TIPS = {
     start: 'Point the camera at them and step back until you can see them head to toe',
     none: 'Point the camera at them, head to toe', feet: 'Step back or tilt down, their feet are cut off',
     head: 'Step back or tilt up, their head is cut off', side: 'Keep them in the middle', small: 'Get a little closer',
-    good: 'Perfect. Tap record when they\'re ready', dark: 'It\'s a bit dark. Turn on a light, or have them face a window',
+    ready: 'Tap record when they\'re ready', dark: 'It\'s a bit dark. Turn on a light, or have them face a window',
     backlit: 'The light is behind them. Swap sides so the light is behind you', many: 'There\'s more than one person in shot. Just them works best',
     shake: 'Hold the phone steady, or rest your elbows on something',
   },
@@ -546,7 +548,8 @@ $('cClose').onclick = closeCam;
 $('cVoice').onclick = () => { voiceOn = !voiceOn; $('cVoice').textContent = voiceOn ? 'Voice on' : 'Voice off'; if (!voiceOn && 'speechSynthesis' in window) speechSynthesis.cancel(); lastSaid = ''; };
 $('cLens').onclick = () => { if (rec || !backCams.length) return; lensIdx = (lensIdx + 1) % backCams.length; openCam(); };
 $('cFlip').onclick = () => { if (rec) return; facing = facing === 'user' ? 'environment' : 'user'; lensIdx = 0; openCam(); };
-$('shut').onclick = () => rec ? stopRec() : counting ? (counting = false, ctip.textContent = 'Cancelled. Tap record when you\'re ready') : countdown(filmMode === 'helper' ? 3 : 10);
+// A friend filming: records straight away, like the normal camera. Filming yourself: 10 seconds to get in place.
+$('shut').onclick = () => rec ? stopRec() : counting ? (counting = false, ctip.textContent = 'Cancelled. Tap record when you\'re ready') : filmMode === 'helper' ? startRec() : countdown(10);
 addEventListener('resize', () => cap.style.display === 'block' && drawGuide());
 
 // Chrome on Android reads width/height in the camera sensor's own (landscape) terms,
@@ -632,9 +635,7 @@ function tiltTip() {
   if (tilt > 110) return 'Your phone is leaning forward. Tilt it back a little';
   return '';
 }
-// Live outline: a smooth line traced round your own shape, drawn over the camera.
-// White while we're still lining you up, green when we can see all of you.
-// Nothing is drawn over you, so you can see yourself clearly. Hidden while recording.
+// Who's in shot: a smoothed copy of the cut-out mask, split into separate people.
 const smM = new Float32Array(MS * MS), tmpM = new Float32Array(MS * MS), lab = new Int32Array(MS * MS);
 let haveSm = false;
 function smoothMask(pp) {
@@ -663,33 +664,6 @@ function blobs(m) {
   out.sort((a, b) => b.n - a.n);
   return out;
 }
-function drawBody(m, keep, state) {
-  const cvs = $('bodyv'), out = cvs.getContext('2d'), r = devicePixelRatio || 1;
-  const W = Math.round(innerWidth * r), H = Math.round(innerHeight * r);
-  if (cvs.width !== W || cvs.height !== H) { cvs.width = W; cvs.height = H; }
-  out.clearRect(0, 0, W, H);
-  cap.classList.toggle('found', state !== 'none');
-  if (state === 'none') return;
-  // marching squares: trace where the mask crosses 0.5, with the crossing point
-  // interpolated between pixels so the line is smooth, not stepped
-  const sx = W / MS, sy = H / MS, T = 0.5;
-  const v = (x, y) => { const k = y * MS + x; return keep.has(lab[k]) || m[k] < T ? m[k] : 0.49; };
-  out.beginPath();
-  const lerp = (a, b) => (T - a) / (b - a);
-  for (let y = 0; y < MS - 1; y++) for (let x = 0; x < MS - 1; x++) {
-    const a = v(x, y), b = v(x + 1, y), c = v(x + 1, y + 1), d = v(x, y + 1);
-    const idx = (a > T) | ((b > T) << 1) | ((c > T) << 2) | ((d > T) << 3);
-    if (idx === 0 || idx === 15) continue;
-    const P = [[x + lerp(a, b), y], [x + 1, y + lerp(b, c)], [x + lerp(d, c), y + 1], [x, y + lerp(a, d)]]; // top, right, bottom, left
-    const segs = { 1: [[3, 0]], 2: [[0, 1]], 3: [[3, 1]], 4: [[1, 2]], 5: [[3, 0], [1, 2]], 6: [[0, 2]], 7: [[3, 2]], 8: [[2, 3]], 9: [[0, 2]], 10: [[0, 1], [2, 3]], 11: [[1, 2]], 12: [[1, 3]], 13: [[0, 1]], 14: [[0, 3]] }[idx];
-    for (const [i, j] of segs) { out.moveTo((P[i][0] + 0.5) * sx, (P[i][1] + 0.5) * sy); out.lineTo((P[j][0] + 0.5) * sx, (P[j][1] + 0.5) * sy); }
-  }
-  const col = state === 'ok' ? '#3ddc84' : '#FFFCF8';
-  out.lineCap = out.lineJoin = 'round';
-  out.shadowColor = state === 'ok' ? 'rgba(61,220,132,.9)' : 'rgba(0,0,0,.55)'; out.shadowBlur = 14 * r;
-  out.strokeStyle = col; out.lineWidth = 3.5 * r; out.stroke();
-  out.shadowBlur = 0; out.lineWidth = 2.5 * r; out.stroke();
-}
 function warn(t) { const w = $('cwarn'); w.hidden = !t; w.textContent = t || ''; }
 // light: how bright you are compared with what's behind you
 const lumC = document.createElement('canvas'); lumC.width = lumC.height = 48;
@@ -712,44 +686,41 @@ function lightCheck(m, r) {
 let shake = 0;
 addEventListener('devicemotion', e => { const r = e.rotationRate; if (r && r.alpha != null) shake = shake * 0.9 + 0.1 * Math.hypot(r.alpha, r.beta, r.gamma); });
 let lightBad = '', lightSince = 0;
+// Film like a normal camera. In the background we keep an eye on who's in shot and
+// only speak up (a small flag at the top) if someone's head or feet go out of the frame.
+// Any number of people is fine: the cut-out keeps everyone.
+let flagSince = 0, flagText = '';
 function check(seg) {
   if (!camStream || cv.readyState < 2) return;
-  if (rec) { warn(''); return; }
   segTs = Math.max(segTs + 1, Math.round(performance.now()));
   const crop = cropRect();
   segFrame(seg, cv, segTs, pp => {
-    const m = smoothMask(pp), bl = blobs(m), me = bl[0];
-    const keep = new Set(); if (me) { keep.add(me.id); for (const o of bl) if (o.n > me.n * 0.08 && o.n > 40) keep.add(o.id); }
-    const others = me ? bl.filter(o => o !== me && o.n > Math.max(500, me.n * 0.3)).length : 0;
-    let top = -1, bot = -1, l = MS, r = -1, n = 0;
-    for (let y = 0; y < MS; y++) { let c = 0; for (let x = 0; x < MS; x++) { const k = y * MS + x; if (m[k] > 0.5 && keep.has(lab[k])) { c++; n++; if (x < l) l = x; if (x > r) r = x; } } if (c > 2) { if (top < 0) top = y; bot = y; } }
-    let tipText, ok = false;
-    const lean = filmMode === 'self' ? tiltTip() : '';
-    if (n < 200) tipText = lean || tipT('none');
-    else {
-      const t = top / MS, b = (bot + 1) / MS;
-      if (b > 0.985) tipText = tipT('feet');
-      else if (t < 0.01) tipText = lean && lean.includes('forward') ? lean : tipT('head');
-      else if (l <= 1 || r >= MS - 2) tipText = tipT('side');
-      else if (b - t < 0.35) tipText = tipT('small');
-      else { ok = true; tipText = tipT('good'); }
-    }
-    drawBody(m, keep, n < 200 ? 'none' : ok ? 'ok' : 'bad');
-    // gentle tips that don't stop you filming: light, other people, wobbly hands
-    let w = '';
+    const m = smoothMask(pp), bl = blobs(m);
+    // everyone big enough to be a person (ignores specks)
+    const keep = new Set(bl.filter(o => o.n > 150).map(o => o.id));
+    let top = MS, bot = -1, l = MS, r = -1, n = 0;
+    for (let y = 0; y < MS; y++) for (let x = 0; x < MS; x++) { const k = y * MS + x; if (m[k] > 0.5 && keep.has(lab[k])) { n++; if (y < top) top = y; if (y > bot) bot = y; if (x < l) l = x; if (x > r) r = x; } }
+    const them = filmMode === 'helper';
+    let f = '';
     if (n >= 200) {
+      if ((bot + 1) / MS > 0.985) f = them ? 'Feet out of shot. Step back or tilt down' : 'Your feet are out of shot. Step back';
+      else if (top / MS < 0.01) f = them ? 'Head out of shot. Step back or tilt up' : 'Your head is out of shot. Step back';
+      else if (l <= 1 || r >= MS - 2) f = them ? 'Someone\'s at the edge of the shot' : 'You\'re at the edge of the shot';
+    }
+    // only show a flag once it's lasted a moment, so quick movements don't flash it
+    if (f !== flagText) { flagText = f; flagSince = performance.now(); }
+    const flag = flagText && performance.now() - flagSince > 600 ? flagText : '';
+    let w = flag;
+    if (!w && !rec && n >= 200) {
       const lb = lightCheck(m, crop);
       if (lb !== lightBad) { lightBad = lb; lightSince = performance.now(); }
       if (lightBad && performance.now() - lightSince > 900) w = tipT(lightBad);
-      else if (others) w = tipT('many');
-      else if (filmMode === 'helper' && shake > 40) w = tipT('shake');
+      else if (them && shake > 40) w = tipT('shake');
     }
     warn(w);
-    if (counting) return;
-    cap.classList.toggle('ok', ok); ctip.textContent = tipText; say(ok && w ? w : tipText);
-    if (filmMode === 'helper') return;          // the friend decides when to start
-    if (ok) { if (!goodSince) goodSince = performance.now(); else if (performance.now() - goodSince > 1200) countdown(); }
-    else goodSince = 0;
+    cap.classList.toggle('flag', !!flag);
+    if (w && filmMode === 'self') say(w);
+    if (!rec && !counting) ctip.textContent = n < 200 ? tipT('none') : tipT('ready');
   }, crop);
 }
 
