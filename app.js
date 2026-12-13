@@ -1,0 +1,552 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from './vendor/RoomEnvironment.js';
+
+const $ = id => document.getElementById(id);
+
+// ---------- choices ----------
+const OCC = {
+  birthday:    { name: 'Birthday',     acc: '#ff3d7f', cols: [0xff3d7f, 0xffd23f, 0x2ec4ff, 0x8b5cf6, 0x22c55e], snow: false },
+  anniversary: { name: 'Anniversary',  acc: '#d0153f', cols: [0xd0153f, 0xff8fab, 0xffffff, 0xf2c14e], snow: false },
+  christmas:   { name: 'Christmas',    acc: '#0f7a3d', cols: [0xc8102e, 0x0f7a3d, 0xf2c14e, 0xffffff], snow: true },
+  congrats:    { name: 'Congrats',     acc: '#e8a400', cols: [0xf2c14e, 0x111111, 0xffffff, 0xe8a400], snow: false },
+  thanks:      { name: 'Thank you',    acc: '#0a84ff', cols: [0x0a84ff, 0x7dd3fc, 0xffffff, 0xffd23f], snow: false },
+};
+const SCN = { arch: 'Balloon arch', spot: 'Spotlight', lights: 'Fairy-light ring', none: 'Nothing' };
+const PRP = { balloons: 'Balloons', confetti: 'Confetti', cake: 'Cake', hat: 'Party hat' };
+
+const st = { occ: 'birthday', scn: 'arch', props: new Set(['balloons', 'confetti', 'cake', 'hat']), height: 1.7 };
+
+function chips(el, map, isOn, onTap) {
+  const draw = () => {
+    el.innerHTML = Object.entries(map).map(([k, v]) =>
+      `<button class="chip" data-k="${k}" aria-pressed="${isOn(k)}">${typeof v === 'string' ? v : v.name}</button>`).join('');
+  };
+  el.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) { onTap(b.dataset.k); draw(); } });
+  draw();
+}
+chips($('occ'), OCC, k => st.occ === k, k => { st.occ = k; $('hd').style.background = OCC[k].acc; propLabels(); });
+chips($('scn'), SCN, k => st.scn === k, k => { st.scn = k; });
+const prpEl = $('prp');
+chips(prpEl, PRP, k => st.props.has(k), k => { st.props.has(k) ? st.props.delete(k) : st.props.add(k); });
+function propLabels() { // Christmas swaps the look of some props
+  const x = st.occ === 'christmas';
+  PRP.confetti = x ? 'Snow' : 'Confetti'; PRP.cake = x ? 'Presents' : 'Cake'; PRP.hat = x ? 'Santa hat' : 'Party hat';
+  prpEl.querySelectorAll('.chip').forEach(b => b.textContent = PRP[b.dataset.k]);
+}
+// height: typed in cm or feet and inches, kept in metres
+let unit = 'cm';
+const cmIn = $('hcm'), ftIn = $('hft'), inIn = $('hin');
+function setHeight(m, from) {
+  st.height = Math.min(2.3, Math.max(0.5, m));
+  const tin = st.height * 100 / 2.54;
+  if (from !== 'cm') cmIn.value = Math.round(st.height * 100);
+  if (from !== 'ft') { ftIn.value = Math.floor(Math.round(tin) / 12); inIn.value = Math.round(tin) % 12; }
+  try { localStorage.setItem('arcard-h', st.height); } catch {}
+}
+cmIn.oninput = () => { const v = +cmIn.value; if (v >= 50 && v <= 230) setHeight(v / 100, 'cm'); };
+ftIn.oninput = inIn.oninput = () => { const v = (+ftIn.value * 12 + +inIn.value) * 2.54 / 100; if (v >= 0.5) setHeight(v, 'ft'); };
+chips($('hu'), { cm: 'cm', ft: 'feet & inches' }, k => unit === k, k => {
+  unit = k; $('hcmw').style.display = k === 'cm' ? '' : 'none'; $('hftw').style.display = k === 'ft' ? '' : 'none';
+});
+{ let h = 1.7; try { h = +localStorage.getItem('arcard-h') || 1.7; } catch {} setHeight(h); }
+
+// ---------- video + cut-out ----------
+const MS = 256;               // mask size
+let video = null, frames = [], stats = null, ready = false;
+const msg = t => $('msg').textContent = t || '';
+const startBtn = $('start');
+
+let segmenterP = null;
+function getSegmenter() {
+  if (!segmenterP) segmenterP = (async () => {
+    const { FilesetResolver, ImageSegmenter } = await import('./vendor/vision_bundle.mjs');
+    const fs = await FilesetResolver.forVisionTasks(new URL('./vendor/wasm', location.href).href);
+    const opts = d => ({
+      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite', delegate: d },
+      runningMode: 'VIDEO', outputConfidenceMasks: true, outputCategoryMask: false,
+    });
+    try { return await ImageSegmenter.createFromOptions(fs, opts('GPU')); }
+    catch { return await ImageSegmenter.createFromOptions(fs, opts('CPU')); }
+  })();
+  return segmenterP;
+}
+
+for (const id of ['pick']) $(id).addEventListener('change', e => { const f = e.target.files[0]; if (f) prepare(f); e.target.value = ''; });
+
+async function prepare(file, knownDur) {
+  msg(''); ready = false; frames = []; stats = null;
+  startBtn.disabled = true; startBtn.textContent = 'Cutting out the person…';
+  $('prev').style.display = 'grid'; $('pst').textContent = 'Loading the cut-out tool…'; $('pb').style.width = '0';
+  $('pnote').textContent = 'Keep this screen open. It takes about as long as the video.';
+  if (video) { video.pause(); URL.revokeObjectURL(video.src); }
+  video = document.createElement('video');
+  Object.assign(video, { src: URL.createObjectURL(file), muted: true, playsInline: true, loop: false, crossOrigin: 'anonymous' });
+  video.setAttribute('playsinline', '');
+  try {
+    const [seg] = await Promise.all([getSegmenter(), new Promise((ok, no) => { video.onloadeddata = ok; video.onerror = () => no(new Error('video')); })]);
+    video.dur = isFinite(video.duration) ? video.duration : (knownDur || 30);
+    if (video.dur > 40) throw new Error('long');
+    await cutOut(seg);
+    stats = measure();
+    if (!stats) throw new Error('noperson');
+    video.loop = true; video.muted = false; video.currentTime = 0; video.pause();
+    ready = true;
+    $('pst').textContent = 'Ready'; $('pb').style.width = '100%';
+    $('pnote').textContent = stats.cropped ? 'Tip: their feet look cut off, so the height may be off. Filming head to toe works best.' : 'Looks good.';
+    startBtn.disabled = false; startBtn.textContent = 'Place them in my room';
+  } catch (err) {
+    console.error(err);
+    $('pst').textContent = 'That didn\'t work';
+    startBtn.textContent = 'Choose a video first';
+    msg({ long: 'Please use a video under 40 seconds.', noperson: 'I couldn\'t find a person in that video. Try one where they stand clearly in view.', video: 'That video format couldn\'t be opened. Try another one.' }[err.message]
+      || 'The cut-out tool failed to load. Check your internet connection and try again.');
+  }
+}
+
+function cutOut(seg) {
+  return new Promise((done, fail) => {
+    const pc = $('pc'), px = pc.getContext('2d');
+    const mc = document.createElement('canvas'); mc.width = mc.height = MS;
+    const mx = mc.getContext('2d'), img = mx.createImageData(MS, MS);
+    pc.height = Math.round(pc.width * video.videoHeight / video.videoWidth);
+    let last = -1, lastTs = 0;
+    const onFrame = (now, meta) => {
+      const t = meta.mediaTime;
+      if (t - last >= 0.045) {
+        last = t;
+        lastTs = Math.max(lastTs + 1, Math.round(performance.now()));
+        seg.segmentForVideo(video, lastTs, res => {
+          const bg = res.confidenceMasks[0].getAsFloat32Array();
+          const m = new Uint8Array(MS * MS);
+          for (let i = 0; i < m.length; i++) { const a = 255 - Math.round(bg[i] * 255); m[i] = a; img.data[i * 4 + 3] = a; }
+          frames.push({ t, m });
+          // preview: video drawn only where the person is
+          mx.putImageData(img, 0, 0);
+          px.globalCompositeOperation = 'copy'; px.drawImage(mc, 0, 0, pc.width, pc.height);
+          px.globalCompositeOperation = 'source-in'; px.drawImage(video, 0, 0, pc.width, pc.height);
+        });
+        $('pst').textContent = 'Cutting out the person…';
+        $('pb').style.width = Math.min(99, 100 * t / video.dur) + '%';
+      }
+      if (!video.ended) video.requestVideoFrameCallback(onFrame);
+    };
+    video.onended = () => { frames.sort((a, b) => a.t - b.t); frames.length ? done() : fail(new Error('noperson')); };
+    if (!('requestVideoFrameCallback' in video)) return fail(new Error('old'));
+    video.requestVideoFrameCallback(onFrame);
+    video.play().catch(fail);
+  });
+}
+
+// where the person is in the frame, so we can stand them on the floor at the right size
+function measure() {
+  const tops = [], bots = [], cx = [], heads = [];
+  for (const f of frames) {
+    let top = -1, bot = -1, sx = 0, n = 0;
+    for (let y = 0; y < MS; y++) {
+      let c = 0;
+      for (let x = 0; x < MS; x++) { if (f.m[y * MS + x] > 128) { c++; sx += x; n++; } }
+      if (c > 2) { if (top < 0) top = y; bot = y; }
+    }
+    if (top < 0) { f.head = null; continue; }
+    tops.push(top); bots.push(bot); cx.push(sx / n);
+    // head centre: average x across the top 6% of the body
+    const hEnd = top + Math.max(4, Math.round((bot - top) * 0.06));
+    let hx = 0, hn = 0;
+    for (let y = top; y <= hEnd; y++) for (let x = 0; x < MS; x++) if (f.m[y * MS + x] > 128) { hx += x; hn++; }
+    f.head = { x: hx / hn / MS, y: top / MS };
+    heads.push(f.head);
+  }
+  if (tops.length < frames.length * 0.3) return null;
+  const med = a => { const s = [...a].sort((p, q) => p - q); return s[s.length >> 1]; };
+  let lastHead = heads[0];
+  for (const f of frames) { if (f.head) lastHead = f.head; else f.head = lastHead; }
+  const top = med(tops) / MS, bot = (med(bots) + 1) / MS;
+  return { top, bot, cx: med(cx) / MS, cropped: med(bots) >= MS - 3 };
+}
+
+
+// ---------- guided filming: full-body outline ----------
+const cap = $('cap'), cv = $('cv'), sil = $('sil'), ctip = $('ctip'), cnum = $('cnum'), ctime = $('ctime');
+const BODY = 'M45 31 C40 33 33 34 29 38 C25 42 24 50 23.5 60 L21 100 L21.5 118 L27 118 L29 100 L31 72 L33 110 L32 128 L34 190 L36 246 L29 251 L30 254 L46 254 L47 246 L48.5 140 L50 135 L51.5 140 L53 246 L54 254 L70 254 L71 251 L64 246 L66 190 L68 128 L67 110 L69 72 L71 100 L73 118 L78.5 118 L79 100 L76.5 60 C76 50 75 42 71 38 C67 34 60 33 55 31 Z';
+const GUIDE = { top: 0.06, bot: 0.95 };   // where head and feet should be, as a share of the frame height
+let camStream = null, facing = 'user', rec = null, chunks = [], recT0 = 0, checkTimer = 0, goodSince = 0, counting = false;
+
+$('film').addEventListener('click', openCam);
+$('cClose').onclick = closeCam;
+$('cFlip').onclick = () => { if (rec) return; facing = facing === 'user' ? 'environment' : 'user'; openCam(); };
+$('shut').onclick = () => rec ? stopRec() : countdown();
+addEventListener('resize', () => cap.style.display === 'block' && drawGuide());
+
+async function openCam() {
+  stopStream();
+  cap.style.display = 'block'; cap.className = facing === 'user' ? 'mirror' : '';
+  ctip.textContent = 'Starting camera…'; cnum.textContent = ''; ctime.textContent = '';
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: facing, width: { ideal: 1080 }, height: { ideal: 1920 } }, audio: true });
+  } catch (e) { closeCam(); msg('I need the camera and microphone to film. Allow them in Chrome and try again.'); return; }
+  cv.srcObject = camStream; await cv.play().catch(() => {});
+  await new Promise(r => cv.videoWidth ? r() : cv.onloadedmetadata = r);
+  drawGuide();
+  ctip.textContent = 'Stand back so your whole body fits the outline';
+  getSegmenter().then(seg => { clearInterval(checkTimer); checkTimer = setInterval(() => check(seg), 200); }).catch(() => {});
+}
+function stopStream() { clearInterval(checkTimer); if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+function closeCam() { if (rec) { rec.onstop = null; rec.stop(); rec = null; } counting = false; stopStream(); cap.style.display = 'none'; }
+
+// the outline sits over the exact area the camera records
+function videoRect() {
+  const W = innerWidth, H = innerHeight, va = cv.videoWidth / cv.videoHeight;
+  const w = Math.min(W, H * va), h = w / va;
+  return { x: (W - w) / 2, y: (H - h) / 2, w, h };
+}
+function drawGuide() {
+  cv.style.objectFit = 'contain';
+  const r = videoRect(), W = innerWidth, H = innerHeight;
+  sil.setAttribute('viewBox', `0 0 ${W} ${H}`); sil.setAttribute('preserveAspectRatio', 'none');
+  const bh = (GUIDE.bot - GUIDE.top) * r.h, k = bh / 254, bx = r.x + r.w / 2 - 50 * k, by = r.y + GUIDE.top * r.h;
+  sil.innerHTML = `<g transform="translate(${bx} ${by}) scale(${k})">
+    <path d="M39.5 16 a10.5 13.5 0 1 0 21 0 a10.5 13.5 0 1 0 -21 0" style="stroke-width:${3 / k}px;stroke-dasharray:${10 / k} ${7 / k}"/>
+    <path d="${BODY}" style="stroke-width:${3 / k}px;stroke-dasharray:${10 / k} ${7 / k}"/></g>`;
+}
+
+function check(seg) {
+  if (!camStream || rec || cv.readyState < 2) return;
+  seg.segmentForVideo(cv, performance.now(), res => {
+    const bg = res.confidenceMasks[0].getAsFloat32Array();
+    let top = -1, bot = -1, sx = 0, n = 0;
+    for (let y = 0; y < MS; y++) { let c = 0; for (let x = 0; x < MS; x++) if (bg[y * MS + x] < 0.5) { c++; sx += x; n++; } if (c > 2) { if (top < 0) top = y; bot = y; } }
+    let tipText, ok = false;
+    if (n < 200) tipText = 'Stand in the outline, head to toe';
+    else {
+      const t = top / MS, b = (bot + 1) / MS, cx = sx / n / MS, dx = (facing === 'user' ? 1 - cx : cx) - 0.5;
+      if (b > 0.985) tipText = 'Step back, I can\'t see your feet';
+      else if (t < 0.01) tipText = 'Step back, your head is cut off';
+      else if (b - t < (GUIDE.bot - GUIDE.top) - 0.1) tipText = 'Come a little closer';
+      else if (Math.abs(dx) > 0.08) tipText = facing === 'user' ? (dx < 0 ? 'Step to your right' : 'Step to your left') : 'Centre them in the outline';
+      else { ok = true; tipText = 'Perfect, hold still'; }
+    }
+    if (counting) return;
+    cap.classList.toggle('ok', ok); ctip.textContent = tipText;
+    if (ok) { if (!goodSince) goodSince = performance.now(); else if (performance.now() - goodSince > 1200) countdown(); }
+    else goodSince = 0;
+  });
+}
+
+async function countdown() {
+  if (counting || rec || !camStream) return;
+  counting = true; ctip.textContent = 'Get ready to say your message';
+  for (const n of [3, 2, 1]) { cnum.textContent = n; await new Promise(r => setTimeout(r, 900)); if (!counting) { cnum.textContent = ''; return; } }
+  cnum.textContent = ''; counting = false; startRec();
+}
+function startRec() {
+  const type = ['video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+    .find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+  try { rec = new MediaRecorder(camStream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : {}); }
+  catch { msg('This phone can\'t record here. Use "Choose a video" instead.'); return closeCam(); }
+  chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = () => {
+    const dur = (performance.now() - recT0) / 1000, blob = new Blob(chunks, { type: rec.mimeType });
+    rec = null; closeCam(); prepare(blob, dur);
+  };
+  rec.start(500); recT0 = performance.now(); cap.classList.add('rec'); cap.classList.remove('ok');
+  ctip.textContent = 'Recording… tap the button when you\'re done';
+  const tick = () => { if (!rec) return; const s = (performance.now() - recT0) / 1000; ctime.textContent = `${Math.floor(s)}s of 30s`; if (s >= 30) stopRec(); else requestAnimationFrame(tick); };
+  tick();
+}
+function stopRec() { if (rec && rec.state === 'recording') rec.stop(); }
+
+// ---------- AR ----------
+let xrOK = false;
+if (navigator.xr) navigator.xr.isSessionSupported('immersive-ar').then(s => { xrOK = s; if (!s) noAR(); }).catch(noAR);
+else noAR();
+function noAR() {
+  msg('This browser can\'t do AR. Open this link in Chrome on an Android phone that supports Google Play Services for AR.');
+}
+
+startBtn.addEventListener('click', async () => {
+  if (!ready) return;
+  if (!xrOK) return noAR();
+  // unlock sound while we still have the tap
+  try { await video.play(); video.pause(); video.currentTime = 0; } catch { video.muted = true; }
+  startAR().catch(e => { console.error(e); msg('AR could not start: ' + e.message); });
+});
+
+let renderer, scene, camera, reticle, hitSrc, world, personPivot, person, hatObj, maskTex, propsRoot, anim = [];
+let placed = false, session = null;
+
+function initThree() {
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.xr.enabled = true;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  document.body.appendChild(renderer.domElement);
+  renderer.domElement.style.display = 'none';
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 50);
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.2));
+  const d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(1, 3, 2); scene.add(d);
+
+  reticle = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.15, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
+}
+
+function buildWorld() {
+  if (world) scene.remove(world);
+  anim = [];
+  world = new THREE.Group(); world.visible = false; scene.add(world);
+  propsRoot = new THREE.Group(); world.add(propsRoot);
+  const occ = OCC[st.occ];
+
+  // --- the person: video on a card that always turns to face you ---
+  const vt = new THREE.VideoTexture(video); vt.colorSpace = THREE.SRGBColorSpace;
+  maskTex = new THREE.DataTexture(new Uint8Array(MS * MS), MS, MS, THREE.RedFormat, THREE.UnsignedByteType);
+  maskTex.magFilter = maskTex.minFilter = THREE.LinearFilter; maskTex.needsUpdate = true;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: vt }, mask: { value: maskTex } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; varying vec2 vUv;
+      void main(){
+        float a = smoothstep(0.35, 0.7, texture2D(mask, vec2(vUv.x, 1.0 - vUv.y)).r);
+        if (a < 0.02) discard;
+        gl_FragColor = vec4(texture2D(map, vUv).rgb, a);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const s = stats, f = s.bot - s.top;
+  const H = st.height / f, W = H * video.videoWidth / video.videoHeight;
+  person = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
+  person.position.set((0.5 - s.cx) * W, H / 2 - (1 - s.bot) * H, 0);
+  person.renderOrder = 2;
+  personPivot = new THREE.Group(); personPivot.add(person); world.add(personPivot);
+  personPivot.userData = { W, H };
+
+  // soft shadow on the floor
+  const sc = document.createElement('canvas'); sc.width = sc.height = 128;
+  const sx = sc.getContext('2d'), g = sx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); sx.fillStyle = g; sx.fillRect(0, 0, 128, 128);
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.5).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
+  sh.position.y = 0.003; world.add(sh);
+
+  const P = st.props, xmas = occ.snow;
+  if (st.scn === 'arch') arch(occ.cols);
+  if (st.scn === 'spot') spot(occ.cols[0]);
+  if (st.scn === 'lights') fairy();
+  if (P.has('balloons')) balloons(occ.cols);
+  if (P.has('confetti')) confetti(occ.cols, xmas);
+  if (P.has('cake')) xmas ? presents(occ.cols) : cake(occ.cols);
+  hatObj = null;
+  if (P.has('hat')) { hatObj = hat(occ.cols, xmas); person.add(hatObj); }
+}
+
+const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.05, ...o });
+
+function balloon(col, r = 0.14) {
+  const b = new THREE.Group();
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), std(col, { roughness: 0.18, metalness: 0.15 }));
+  m.scale.y = 1.18; b.add(m);
+  const k = new THREE.Mesh(new THREE.ConeGeometry(r * 0.15, r * 0.2, 8), std(col)); k.position.y = -r * 1.2; b.add(k);
+  return b;
+}
+function balloons(cols) {
+  for (const side of [-1, 1]) {
+    const base = new THREE.Vector3(side * 0.62, 0, 0.05);
+    const weight = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.06, 16), std(0xcccccc, { metalness: 0.8 }));
+    weight.position.copy(base).setY(0.03); propsRoot.add(weight);
+    for (let i = 0; i < 3; i++) {
+      const b = balloon(cols[(i + (side > 0 ? 1 : 0)) % cols.length]);
+      const top = new THREE.Vector3(base.x + side * (i - 1) * 0.16, 1.55 + i * 0.14 + (side > 0 ? 0.08 : 0), base.z + (i - 1) * 0.1);
+      b.position.copy(top); propsRoot.add(b);
+      const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(base.x, 0.06, base.z), top.clone().setY(top.y - 0.19)]);
+      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }));
+      propsRoot.add(line);
+      const ph = Math.random() * 6;
+      anim.push(t => { const dy = Math.sin(t * 1.3 + ph) * 0.025, dx = Math.sin(t * 0.9 + ph) * 0.02;
+        b.position.set(top.x + dx, top.y + dy, top.z); b.rotation.z = dx * 2;
+        const a = geo.attributes.position; a.setXYZ(1, top.x + dx, top.y + dy - 0.19, top.z); a.needsUpdate = true; });
+    }
+  }
+}
+function arch(cols) {
+  const R = 1.05, n = 46;
+  for (let i = 0; i <= n; i++) {
+    const a = Math.PI * i / n;
+    for (let j = 0; j < 2; j++) {
+      const b = balloon(cols[(i + j) % cols.length], 0.1 + Math.random() * 0.03);
+      const rr = R + (j ? 0.08 : -0.05);
+      b.position.set(Math.cos(a) * rr, 0.08 + Math.sin(a) * rr * 2.0, -0.35 + (j ? -0.06 : 0.05));
+      b.rotation.set(Math.random(), Math.random(), Math.random());
+      propsRoot.add(b);
+    }
+  }
+}
+function spot(col) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 20, 128, 128, 128);
+  g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(0.75, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  const disc = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  disc.position.y = 0.002; propsRoot.add(disc);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.8, 3, 40, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xfff6dd, transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  beam.position.y = 1.5; propsRoot.add(beam);
+  anim.push(t => { disc.material.opacity = 0.85 + Math.sin(t * 2) * 0.15; });
+}
+function fairy() {
+  const n = 44, geo = new THREE.SphereGeometry(0.018, 10, 8);
+  for (let i = 0; i < n; i++) {
+    const a = 2 * Math.PI * i / n, m = new THREE.MeshBasicMaterial({ color: 0xffd98a });
+    const s = new THREE.Mesh(geo, m); s.position.set(Math.cos(a) * 0.85, 0.02, Math.sin(a) * 0.85); propsRoot.add(s);
+    const ph = Math.random() * 6, base = new THREE.Color(0xffd98a); anim.push(t => m.color.copy(base).multiplyScalar(0.55 + 0.45 * Math.sin(t * 3 + ph)));
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.004, 6, 80).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x333333 }));
+  ring.position.y = 0.02; propsRoot.add(ring);
+  const pl = new THREE.PointLight(0xffc870, 0.8, 2.5); pl.position.y = 0.2; propsRoot.add(pl);
+}
+function confetti(cols, snow) {
+  const N = snow ? 260 : 320;
+  const geo = snow ? new THREE.SphereGeometry(0.012, 6, 4) : new THREE.PlaneGeometry(0.025, 0.014);
+  const mat = snow ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.5, metalness: 0.3 });
+  const im = new THREE.InstancedMesh(geo, mat, N);
+  const ps = [], o = new THREE.Object3D(), c = new THREE.Color();
+  for (let i = 0; i < N; i++) {
+    ps.push({ x: (Math.random() - 0.5) * 2.4, z: (Math.random() - 0.5) * 2.0, y: Math.random() * 2.6, v: (snow ? 0.18 : 0.35) + Math.random() * 0.25, r: Math.random() * 6, s: 1 + Math.random() * 3 });
+    if (!snow) im.setColorAt(i, c.setHex(cols[i % cols.length]));
+  }
+  let lt = 0;
+  anim.push(t => {
+    const dt = Math.min(0.05, t - lt); lt = t;
+    for (let i = 0; i < N; i++) {
+      const p = ps[i]; p.y -= p.v * dt; if (p.y < 0) p.y = 2.6;
+      o.position.set(p.x + Math.sin(t * 1.5 + p.r) * 0.05, p.y, p.z);
+      o.rotation.set(t * p.s + p.r, t * p.s * 0.7, p.r); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+    }
+    im.instanceMatrix.needsUpdate = true;
+  });
+  propsRoot.add(im);
+}
+function cake(cols) {
+  const g = new THREE.Group(); g.position.set(0.78, 0, 0.15); propsRoot.add(g);
+  const wood = std(0xffffff, { roughness: 0.5 });
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.72, 16), wood); leg.position.y = 0.36; g.add(leg);
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.02, 32), wood); foot.position.y = 0.01; g.add(foot);
+  const topT = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.025, 40), wood); topT.position.y = 0.73; g.add(topT);
+  const t1 = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 40), std(0xfff3e6, { roughness: 0.7 })); t1.position.y = 0.8; g.add(t1);
+  const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.1, 40), std(cols[0], { roughness: 0.6 })); t2.position.y = 0.91; g.add(t2);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.172, 0.012, 8, 48).rotateX(Math.PI / 2), std(cols[1])); band.position.y = 0.76; g.add(band);
+  const flames = [];
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * Math.PI * 2, x = Math.cos(a) * 0.07, z = Math.sin(a) * 0.07;
+    const cd = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.07, 8), std(cols[(i + 2) % cols.length])); cd.position.set(x, 0.995, z); g.add(cd);
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffb030 })); fl.scale.y = 1.8; fl.position.set(x, 1.045, z); g.add(fl); flames.push(fl);
+  }
+  const pl = new THREE.PointLight(0xffa040, 0.6, 1.2); pl.position.y = 1.1; g.add(pl);
+  anim.push(t => { flames.forEach((f, i) => f.scale.set(1, 1.6 + Math.sin(t * 17 + i * 2) * 0.3, 1)); pl.intensity = 0.5 + Math.sin(t * 13) * 0.12; });
+}
+function presents(cols) {
+  const g = new THREE.Group(); g.position.set(0.72, 0, 0.2); propsRoot.add(g);
+  [[0, 0.32, 0.26, 0.28, 0], [0.05, 0.2, 0.18, 0.2, 0.28], [-0.3, 0.22, 0.2, 0.24, 0]].forEach(([x, w, h, d, y], i) => {
+    const b = new THREE.Group(); b.position.set(x, y + h / 2, i === 2 ? 0.12 : 0); b.rotation.y = i * 0.5; g.add(b);
+    b.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), std(cols[i % 2 ? 1 : 0], { roughness: 0.6 })));
+    const rib = std(cols[2], { metalness: 0.6, roughness: 0.3 });
+    b.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.004, h + 0.004, 0.03), rib));
+    b.add(new THREE.Mesh(new THREE.BoxGeometry(0.03, h + 0.004, d + 0.004), rib));
+    const bow = new THREE.Mesh(new THREE.TorusKnotGeometry(0.03, 0.01, 40, 6, 2, 3), rib); bow.position.y = h / 2 + 0.02; b.add(bow);
+  });
+}
+function hat(cols, santa) {
+  const h = new THREE.Group();
+  if (santa) {
+    const c = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.24, 24), std(0xc8102e, { roughness: 0.9 })); c.position.y = 0.13; c.rotation.z = -0.35; h.add(c);
+    const trim = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 10, 30).rotateX(Math.PI / 2), std(0xffffff, { roughness: 1 })); trim.position.y = 0.02; h.add(trim);
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), std(0xffffff, { roughness: 1 })); pom.position.set(0.08, 0.22, 0); h.add(pom);
+  } else {
+    const cc = document.createElement('canvas'); cc.width = 64; cc.height = 64; const x = cc.getContext('2d');
+    for (let i = 0; i < 8; i++) { x.fillStyle = '#' + cols[i % cols.length].toString(16).padStart(6, '0'); x.fillRect(0, i * 8, 64, 8); }
+    const c = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.24, 24), std(0xffffff, { map: new THREE.CanvasTexture(cc), roughness: 0.6 })); c.position.y = 0.12; h.add(c);
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), std(cols[1])); pom.position.y = 0.25; h.add(pom);
+  }
+  h.rotation.z = 0.12;
+  return h;
+}
+
+// ---------- session ----------
+const ov = $('ov'), tip = $('tip');
+ov.addEventListener('beforexrselect', e => e.preventDefault());
+
+async function startAR() {
+  if (!renderer) initThree();
+  buildWorld();
+  placed = false;
+  session = await navigator.xr.requestSession('immersive-ar', {
+    requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay'], domOverlay: { root: ov },
+  });
+  ov.style.display = 'block'; tip.parentElement.style.display = ''; tip.textContent = 'Point at the floor and move your phone slowly';
+  renderer.xr.setReferenceSpaceType('local');
+  await renderer.xr.setSession(session);
+  const viewer = await session.requestReferenceSpace('viewer');
+  hitSrc = await session.requestHitTestSource({ space: viewer });
+  session.addEventListener('select', place);
+  session.addEventListener('end', () => {
+    ov.style.display = 'none'; video.pause(); hitSrc = null; session = null; renderer.setAnimationLoop(null);
+  });
+  renderer.setAnimationLoop(render);
+}
+
+function place() {
+  if (placed || !reticle.visible) return;
+  world.position.setFromMatrixPosition(reticle.matrix);
+  const cam = renderer.xr.getCamera();
+  const cp = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
+  propsRoot.rotation.y = Math.atan2(cp.x - world.position.x, cp.z - world.position.z);
+  world.visible = true; reticle.visible = false; placed = true;
+  tip.textContent = 'Walk around them!';
+  setTimeout(() => { if (placed) tip.parentElement.style.display = 'none'; }, 2500);
+  video.currentTime = 0; video.play().catch(() => { video.muted = true; video.play(); syncSound(); });
+}
+
+$('bMove').onclick = () => { placed = false; world.visible = false; tip.parentElement.style.display = ''; tip.textContent = 'Tap the floor where they should stand'; video.pause(); };
+$('bAgain').onclick = () => { video.currentTime = 0; video.play().catch(() => {}); };
+$('bSound').onclick = () => { video.muted = !video.muted; syncSound(); };
+$('bExit').onclick = () => session && session.end();
+function syncSound() { $('bSound').textContent = video.muted ? 'Sound on' : 'Sound off'; }
+
+let lastFrame = null;
+const camPos = new THREE.Vector3(), wp = new THREE.Vector3();
+function render(t, frame) {
+  t /= 1000;
+  if (frame && hitSrc && !placed) {
+    const hits = frame.getHitTestResults(hitSrc);
+    if (hits.length) {
+      const pose = hits[0].getPose(renderer.xr.getReferenceSpace());
+      reticle.visible = true; reticle.matrix.fromArray(pose.transform.matrix);
+      tip.textContent = 'Tap the floor where they should stand';
+    } else reticle.visible = false;
+  }
+  if (placed) {
+    // match the cut-out to the current video frame
+    const vt = video.currentTime;
+    let lo = 0, hi = frames.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (frames[m].t <= vt + 0.02) lo = m; else hi = m - 1; }
+    const f = frames[lo];
+    if (f !== lastFrame) {
+      lastFrame = f; maskTex.image.data.set(f.m); maskTex.needsUpdate = true;
+      if (hatObj) {
+        const { W, H } = personPivot.userData;
+        hatObj.position.set((f.head.x - 0.5) * W, (0.5 - f.head.y) * H - 0.035, 0.04);
+      }
+    }
+    // turn the person to face the phone
+    (renderer.xr.isPresenting?renderer.xr.getCamera():camera).getWorldPosition(camPos);
+    world.getWorldPosition(wp);
+    personPivot.rotation.y = Math.atan2(camPos.x - wp.x, camPos.z - wp.z);
+    for (const a of anim) a(t);
+  }
+  renderer.render(scene, camera);
+}
