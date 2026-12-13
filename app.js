@@ -86,7 +86,7 @@ chips($('hu'), { cm: 'cm', ft: 'feet & inches' }, k => unit === k, k => {
 
 // ---------- video + cut-out ----------
 const MS = 256;               // mask size
-let video = null, frames = [], stats = null, ready = false, trim = { tin: 0, tout: 30 };
+let thumbs = [], peaks = null, srcFile = null, video = null, frames = [], stats = null, ready = false, trim = { tin: 0, tout: 30 };
 const msg = t => $('msg').textContent = t || '';
 const startBtn = $('start'), nextBtn = $('next4');
 function go(id) {
@@ -104,52 +104,93 @@ function summary() {
   $('sum').querySelectorAll('b').forEach((el, i) => el.textContent = rows[i][1]);
 }
 
-// ---------- trim ----------
+// ---------- trim editor ----------
+// A full-screen editor: big preview with sound, a strip of frames and the sound wave,
+// and two handles to drag. Dragging a handle shows that exact moment.
 const fmt = t => (Math.round(t * 10) / 10).toFixed(1) + 's';
+const ed = $('edit'), edV = $('edv'), tl = $('tl'), strip = $('strip'), wave = $('wave');
 function showTrim() {
-  const d = video.dur, a = $('tin'), b = $('tout');
-  for (const el of [a, b]) { el.min = 0; el.max = d.toFixed(2); el.step = 0.1; }
-  a.value = trim.tin; b.value = trim.tout;
-  $('trim').hidden = false; trimLabel(); previewAt(trim.tin);
-  const cut = trim.tin > 0.3 || trim.tout < d - 0.3;
-  $('trimNote').textContent = cut ? 'We trimmed the walking in and out for you. Drag to adjust.' : 'Drag to trim the start or end.';
+  $('trim').hidden = false; trimLabel();
+  const cut = trim.tin > 0.3 || trim.tout < video.dur - 0.3;
+  $('trimNote').textContent = cut ? 'We guessed where your message starts and ends. Check it and drag to adjust.' : 'Check the start and end of your message.';
+  loadPeaks();
+  openEditor();
 }
-function trimLabel() {
+function trimLabel() { $('tlen').textContent = `Keeping ${fmt(trim.tin)} to ${fmt(trim.tout)} (${fmt(trim.tout - trim.tin)})`; }
+$('topen').onclick = () => openEditor();
+async function loadPeaks() {
+  try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const buf = await ac.decodeAudioData(await srcFile.arrayBuffer());
+    const ch = buf.getChannelData(0), n = 400, step = Math.floor(ch.length / n), pk = new Float32Array(n);
+    let mx = 1e-6;
+    for (let i = 0; i < n; i++) { let m = 0; for (let j = i * step; j < (i + 1) * step; j += 16) { const v = Math.abs(ch[j]); if (v > m) m = v; } pk[i] = m; if (m > mx) mx = m; }
+    for (let i = 0; i < n; i++) pk[i] /= mx;
+    peaks = pk; ac.close(); if (ed.classList.contains('on')) drawTimeline();
+  } catch (e) { peaks = null; }
+}
+function openEditor() {
+  edV.src = video.src; edV.muted = false; edV.playsInline = true;
+  ed.classList.add('on'); document.body.style.overflow = 'hidden';
+  edV.onloadedmetadata = () => { edV.currentTime = trim.tin; };
+  requestAnimationFrame(() => { drawTimeline(); placeHandles(); });
+}
+function closeEditor() { edV.pause(); ed.classList.remove('on'); document.body.style.overflow = ''; stats = measure(trim.tin, trim.tout) || stats; trimLabel(); }
+$('edDone').onclick = closeEditor;
+function drawTimeline() {
+  const W = strip.clientWidth, H = strip.clientHeight, d = video.dur;
+  strip.width = W * devicePixelRatio; strip.height = H * devicePixelRatio;
+  const x = strip.getContext('2d'); x.scale(devicePixelRatio, devicePixelRatio);
+  if (thumbs.length) {
+    const tw = H * thumbs[0].c.width / thumbs[0].c.height, n = Math.ceil(W / tw);
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n * d; let best = thumbs[0];
+      for (const th of thumbs) if (Math.abs(th.t - t) < Math.abs(best.t - t)) best = th;
+      x.drawImage(best.c, i * tw, 0, tw, H);
+    }
+  }
+  wave.width = W * devicePixelRatio; wave.height = wave.clientHeight * devicePixelRatio;
+  const wx = wave.getContext('2d'), WH = wave.height; wx.clearRect(0, 0, wave.width, WH);
+  if (peaks) {
+    wx.fillStyle = '#2D1838';
+    const bw = wave.width / peaks.length;
+    for (let i = 0; i < peaks.length; i++) { const h = Math.max(2, peaks[i] * WH * 0.95); wx.fillRect(i * bw, (WH - h) / 2, Math.max(1, bw - 1), h); }
+  } else { wx.fillStyle = '#6B5A72'; wx.font = `${13 * devicePixelRatio}px DM Sans, sans-serif`; wx.fillText('Sound wave not available on this phone', 8, WH / 2 + 4); }
+}
+function placeHandles() {
   const d = video.dur;
-  $('tinL').textContent = fmt(trim.tin); $('toutL').textContent = fmt(trim.tout);
-  $('tsel').style.left = (trim.tin / d * 100) + '%'; $('tsel').style.right = (100 - trim.tout / d * 100) + '%';
-  $('tlen').textContent = `Your message: ${fmt(trim.tout - trim.tin)}`;
+  $('hIn').style.left = (trim.tin / d * 100) + '%'; $('hOut').style.left = (trim.tout / d * 100) + '%';
+  $('dimL').style.width = (trim.tin / d * 100) + '%'; $('dimR').style.left = (trim.tout / d * 100) + '%';
+  $('edIn').textContent = fmt(trim.tin); $('edOut').textContent = fmt(trim.tout); $('edLen').textContent = fmt(trim.tout - trim.tin);
 }
-function setTrim(which) {
-  let a = +$('tin').value, b = +$('tout').value;
-  if (b - a < 1) { if (which === 'in') a = b - 1; else b = a + 1; }
-  trim = { tin: Math.max(0, a), tout: Math.min(video.dur, b) };
-  $('tin').value = trim.tin; $('tout').value = trim.tout;
-  stats = measure(trim.tin, trim.tout) || stats; trimLabel();
-  if (!video.paused) return; previewAt(which === 'in' ? trim.tin : trim.tout);
+function placeHead() { $('phead').style.left = (edV.currentTime / video.dur * 100) + '%'; $('edNow').textContent = fmt(edV.currentTime); }
+edV.ontimeupdate = () => { placeHead(); if (!edV.paused && edV.currentTime >= trim.tout) { edV.pause(); edV.currentTime = trim.tout; $('edPlay').textContent = 'Play'; } };
+let dragging = null;
+tl.addEventListener('pointerdown', e => {
+  const r = tl.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * video.dur;
+  const target = e.target.closest('.hdl');
+  dragging = target ? target.id : (Math.abs(t - trim.tin) < Math.abs(t - trim.tout) ? 'hIn' : 'hOut');
+  if (!target) { dragging = 'scrub'; }
+  tl.setPointerCapture(e.pointerId); edV.pause(); $('edPlay').textContent = 'Play'; move(e);
+});
+tl.addEventListener('pointermove', e => dragging && move(e));
+tl.addEventListener('pointerup', () => dragging = null);
+tl.addEventListener('pointercancel', () => dragging = null);
+function move(e) {
+  const r = tl.getBoundingClientRect(), d = video.dur;
+  const t = Math.min(d, Math.max(0, (e.clientX - r.left) / r.width * d));
+  if (dragging === 'hIn') trim.tin = Math.min(t, trim.tout - 1);
+  else if (dragging === 'hOut') trim.tout = Math.max(t, trim.tin + 1);
+  edV.currentTime = dragging === 'hIn' ? trim.tin : dragging === 'hOut' ? trim.tout : t;
+  placeHandles(); placeHead();
 }
-$('tin').addEventListener('input', () => setTrim('in'));
-$('tout').addEventListener('input', () => setTrim('out'));
-// draw the cut-out preview for any moment of the video
-const pvC = document.createElement('canvas'); pvC.width = pvC.height = 256;
-const pvX = pvC.getContext('2d'), pvImg = pvX.createImageData(256, 256);
-function frameAt(t) { let lo = 0, hi = frames.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (frames[m].t <= t + 0.02) lo = m; else hi = m - 1; } return frames[lo]; }
-function drawPreview() {
-  const pc = $('pc'), px = pc.getContext('2d'), f = frameAt(video.currentTime);
-  for (let i = 0; i < f.m.length; i++) pvImg.data[i * 4 + 3] = f.m[i];
-  pvX.putImageData(pvImg, 0, 0);
-  px.globalCompositeOperation = 'copy'; px.drawImage(pvC, 0, 0, pc.width, pc.height);
-  px.globalCompositeOperation = 'source-in'; px.drawImage(video, 0, 0, pc.width, pc.height);
-}
-function previewAt(t) { video.currentTime = t; video.addEventListener('seeked', drawPreview, { once: true }); }
-let pvLoop = 0;
-$('tplay').onclick = async () => {
-  if (!video.paused) { video.pause(); $('tplay').textContent = 'Play'; return; }
-  video.currentTime = trim.tin; try { await video.play(); } catch { video.muted = true; await video.play(); }
-  $('tplay').textContent = 'Pause';
-  const tick = () => { if (video.paused) return; if (video.currentTime >= trim.tout) { video.pause(); $('tplay').textContent = 'Play'; return; } drawPreview(); pvLoop = requestAnimationFrame(tick); };
-  tick();
+$('edPlay').onclick = async () => {
+  if (!edV.paused) { edV.pause(); $('edPlay').textContent = 'Play'; return; }
+  if (edV.currentTime >= trim.tout - 0.05 || edV.currentTime < trim.tin) edV.currentTime = trim.tin;
+  try { await edV.play(); $('edPlay').textContent = 'Pause'; } catch {}
 };
+$('edEnd').onclick = async () => { edV.currentTime = Math.max(trim.tin, trim.tout - 3); try { await edV.play(); $('edPlay').textContent = 'Pause'; } catch {} };
+addEventListener('resize', () => ed.classList.contains('on') && drawTimeline());
 
 let segmenterP = null;
 // The model returns a mask the size of its input, so feed it a small MS x MS copy of the frame.
@@ -202,7 +243,7 @@ function getSegmenter() {
 for (const id of ['pick']) $(id).addEventListener('change', e => { const f = e.target.files[0]; if (f) prepare(f); e.target.value = ''; });
 
 async function prepare(file, knownDur) {
-  msg(''); ready = false; frames = []; stats = null;
+  msg(''); ready = false; frames = []; stats = null; thumbs = []; peaks = null; srcFile = file;
   nextBtn.disabled = true; nextBtn.textContent = 'Getting your twin ready…';
   $('prev').style.display = 'grid'; $('pst').textContent = 'Getting ready…'; $('pb').style.width = '0';
   $('pnote').textContent = 'Keep this screen open. It takes about as long as your video.';
@@ -248,6 +289,7 @@ function cutOut(seg) {
       const t = meta.mediaTime;
       if (t - last >= 0.045) {
         last = t;
+        if (!thumbs.length || t - thumbs[thumbs.length - 1].t >= 0.25) { const c = document.createElement('canvas'); c.height = 120; c.width = Math.round(120 * video.videoWidth / video.videoHeight); c.getContext('2d').drawImage(video, 0, 0, c.width, c.height); thumbs.push({ t, c }); }
         lastTs = segTs = Math.max(segTs + 1, Math.round(performance.now()));
         segFrame(seg, video, lastTs, pp => {
           const m = new Uint8Array(MS * MS);

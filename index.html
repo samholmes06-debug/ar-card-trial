@@ -45,6 +45,24 @@ h1{font-size:32px;line-height:1.05}
 input[type=file]{display:none}
 #prev{display:none;gap:14px;align-items:center;grid-template-columns:96px minmax(0,1fr)}
 #trim{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;border-top:2px solid #f6d6cb;padding-top:12px}
+#edit{display:none;position:fixed;inset:0;z-index:8;background:var(--paper);flex-direction:column;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+#edit.on{display:flex}
+.edtop{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.edvw{flex:1;min-height:0;position:relative;background:#000;border-radius:22px;overflow:hidden}
+.edvw video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.ednow{position:absolute;right:10px;bottom:10px;background:rgba(45,24,56,.8);color:#fff;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700}
+.edctl{display:flex;gap:8px;justify-content:center}
+.tl{position:relative;height:118px;touch-action:none;user-select:none;margin:0 14px}
+.tl canvas{display:block;width:100%}
+#strip{height:72px;border-radius:10px;background:#ddd}
+#wave{height:40px;margin-top:6px}
+.tl .dim{position:absolute;top:0;bottom:0;background:rgba(255,252,248,.78);pointer-events:none}
+#dimL{left:0}#dimR{right:0}
+#phead{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;background:var(--coral);border-radius:3px;pointer-events:none}
+.hdl{position:absolute;top:-6px;bottom:-6px;width:28px;margin-left:-14px;border-radius:10px;background:var(--gold);box-shadow:0 0 0 2px var(--plum);cursor:ew-resize}
+.hdl::after{content:'';position:absolute;left:12px;top:30%;bottom:30%;width:4px;border-radius:4px;background:var(--plum)}
+.edlbl{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+.edlbl b{color:var(--plum)}
 #trim[hidden]{display:none}
 .trow{display:flex;justify-content:space-between;align-items:center}
 .ttrack{position:relative;height:10px;border-radius:9px;background:#fff;margin:6px 0}
@@ -151,7 +169,7 @@ a.cta[hidden]{display:none}
     <h1>Can't be there? Be there anyway.</h1>
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 18</span>
+    <span class="ver">Trial, Version 19</span>
   </div>
 </section>
 
@@ -204,14 +222,9 @@ a.cta[hidden]{display:none}
   <input id="pick" type="file" accept="video/*">
   <div class="card" id="prev"><canvas id="pc" width="180" height="320"></canvas><div><b id="pst">Getting ready…</b><div class="bar"><i id="pb"></i></div><p class="sub" id="pnote" style="margin-top:8px;font-size:14px"></p></div>
     <div id="trim" hidden>
-      <div class="trow"><b>Trim</b><button class="chip" id="tplay">Play</button></div>
       <p class="sub" id="trimNote" style="font-size:14px"></p>
-      <div class="ttrack"><i id="tsel"></i></div>
-      <label class="trl" for="tin"><span>Start</span><b id="tinL"></b></label>
-      <input type="range" id="tin">
-      <label class="trl" for="tout"><span>End</span><b id="toutL"></b></label>
-      <input type="range" id="tout">
       <p class="sub" id="tlen" style="font-size:14px;font-weight:700;color:var(--plum)"></p>
+      <button class="cta ghost" id="topen" style="margin:0;min-height:48px">Edit start and end</button>
     </div>
   </div>
   <p class="lbl">How tall are you?</p>
@@ -257,6 +270,21 @@ a.cta[hidden]{display:none}
   <button class="cta" style="margin-top:0;background:transparent" data-go="s-welcome">Send a new card</button>
 </section>
 
+<div id="edit" role="dialog" aria-label="Trim your message">
+  <div class="edtop"><h1 style="font-size:24px">Trim your message</h1><button class="cta" id="edDone" style="margin:0;width:auto;min-height:44px">Done</button></div>
+  <div class="edvw"><video id="edv" playsinline></video><span class="ednow" id="edNow">0.0s</span></div>
+  <div class="edctl"><button class="chip" id="edPlay">Play</button><button class="chip" id="edEnd">Hear the last 3 seconds</button></div>
+  <div class="tl" id="tl">
+    <canvas id="strip"></canvas>
+    <canvas id="wave"></canvas>
+    <i class="dim" id="dimL"></i><i class="dim" id="dimR"></i>
+    <i id="phead"></i>
+    <span class="hdl" id="hIn" aria-label="Start"></span><span class="hdl" id="hOut" aria-label="End"></span>
+  </div>
+  <div class="edlbl"><span>Start <b id="edIn"></b></span><span>Keeping <b id="edLen"></b></span><span>End <b id="edOut"></b></span></div>
+  <p class="sub" style="font-size:14px;text-align:center">Drag the yellow handles. Tap anywhere on the strip to jump there.</p>
+</div>
+
 <div id="cap">
   <video id="cv" playsinline muted></video>
   <svg viewBox="0 0 100 100" preserveAspectRatio="none" id="sil"></svg>
@@ -291,6 +319,6 @@ a.cta[hidden]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=18"></script>
+<script type="module" src="./app.js?v=19"></script>
 </body>
 </html>
