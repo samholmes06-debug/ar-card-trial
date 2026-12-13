@@ -54,21 +54,18 @@ chips($('occ'), OCC, k => st.occ === k, k => { st.occ = k; });
   drawG();
   chips($('gamt'), AMTS, k => st.amt === +k, k => { st.amt = +k; });
 }
-// height: typed in cm or feet and inches, kept in metres
-let unit = 'cm';
-const cmIn = $('hcm'), ftIn = $('hft'), inIn = $('hin');
-function setHeight(m, from) {
-  st.height = Math.min(2.3, Math.max(0.5, m));
-  const tin = st.height * 100 / 2.54;
-  if (from !== 'cm') cmIn.value = Math.round(st.height * 100);
-  if (from !== 'ft') { ftIn.value = Math.floor(Math.round(tin) / 12); inIn.value = Math.round(tin) % 12; }
+// height lives in Decorate: three presets and a slider. We can't measure real height
+// from an ordinary video without something of known size in shot, so we ask, but only once
+// you can see the twin and the balloons change size as you drag.
+function setHeight(m) {
+  st.height = Math.min(2.1, Math.max(0.6, m));
+  const cm = Math.round(st.height * 100), tin = Math.round(cm / 2.54);
+  $('hval').innerHTML = `${cm} cm<small>${Math.floor(tin / 12)} ft ${tin % 12} in</small>`;
+  $('hslide').value = cm;
+  $('hpres').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', Math.abs(+b.dataset.h - st.height) < 0.005));
+  $('dHeight').textContent = `Height ${cm} cm`;
   try { localStorage.setItem('arcard-h', st.height); } catch {}
 }
-cmIn.oninput = () => { const v = +cmIn.value; if (v >= 50 && v <= 230) setHeight(v / 100, 'cm'); };
-ftIn.oninput = inIn.oninput = () => { const v = (+ftIn.value * 12 + +inIn.value) * 2.54 / 100; if (v >= 0.5) setHeight(v, 'ft'); };
-chips($('hu'), { cm: 'cm', ft: 'feet & inches' }, k => unit === k, k => {
-  unit = k; $('hcmw').style.display = k === 'cm' ? '' : 'none'; $('hftw').style.display = k === 'ft' ? '' : 'none';
-});
 { let h = 1.7; try { h = +localStorage.getItem('arcard-h') || 1.7; } catch {} setHeight(h); }
 
 // ---------- video + cut-out ----------
@@ -93,6 +90,9 @@ function go(id) {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 nextBtn.onclick = () => go('s-deco');
+$('gnext').onclick = () => openFilm();
+function openFilm() { go('s-you'); $('prev').classList.remove('done'); $('pst').textContent = ''; $('pnote').textContent = ''; $('pb').style.width = '0'; $('mkerr').hidden = true; setMode(filmMode === 'self' ? 'self' : 'helper'); }
+$('mkAgain').onclick = () => openFilm();
 function summary() {
   const who = $('who').value.trim() || 'Someone special', ph = [...st.items.map(i => PROPS[i.type].name), ...[...st.fx].map(() => OCC[st.occ].snow ? 'Snow' : 'Confetti')].map(n => n.toLowerCase().replace('santa', 'Santa'));
   const rows = [['For', who], ['Occasion', OCC[st.occ].name], ['Scene', SCN[st.scn].name + (st.scn === 'number' && st.num ? ' ' + st.num : '')],
@@ -111,10 +111,9 @@ function showTrim() {
   const cut = trim.tin > 0.3 || trim.tout < video.dur - 0.3;
   $('trimNote').textContent = cut ? 'We guessed where your message starts and ends. Check it and drag to adjust.' : 'Check the start and end of your message.';
   loadPeaks();
-  openEditor();
 }
 function trimLabel() { $('tlen').textContent = `Keeping ${fmt(trim.tin)} to ${fmt(trim.tout)} (${fmt(trim.tout - trim.tin)})`; }
-$('topen').onclick = () => openEditor();
+
 async function loadPeaks() {
   try {
     const ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -306,6 +305,7 @@ function getSegmenter() {
 
 for (const id of ['pick', 'proPick']) $(id).addEventListener('change', e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  closeCam();
   if (id === 'proPick' || /_cutout/i.test(f.name || '')) prepare(f, 0, 'sbs'); else makeTwin(f, 0);
 });
 
@@ -315,7 +315,7 @@ async function makeTwin(blob, knownDur) {
   if (!CUTOUT_SERVER) return prepare(blob, knownDur);
   const tok = ++twinJob; srcOriginal = null;
   ready = false; nextBtn.disabled = true; nextBtn.textContent = 'Making your twin…'; msg(''); $('trim').hidden = true;
-  $('prev').style.display = 'grid'; $('pst').textContent = 'Making your twin…'; $('pb').style.width = '0';
+  go('s-you'); $('prev').classList.remove('done'); $('prev').classList.add('busy'); $('mkerr').hidden = true; $('pst').textContent = 'Making your twin…'; $('pb').style.width = '0';
   $('pnote').textContent = 'Sending your video. Keep this screen open.';
   try {
     if (blob.size > 80 * 1024 * 1024) throw new Error('too big');
@@ -363,8 +363,8 @@ async function prepare(file, knownDur, isPro) {
   pro = isPro || false; stdy = null;
   msg(''); ready = false; frames = []; stats = null; thumbs = []; peaks = null; talk = null; guess = null; srcFile = pro === 'alpha' && srcOriginal ? srcOriginal : file;
   nextBtn.disabled = true; nextBtn.textContent = 'Getting your twin ready…';
-  $('prev').style.display = 'grid'; $('pst').textContent = 'Getting ready…'; $('pb').style.width = '0';
-  $('pnote').textContent = 'Keep this screen open. It takes about as long as your video.';
+  go('s-you'); $('prev').classList.remove('done'); $('prev').classList.add('busy'); $('mkerr').hidden = true; $('pst').textContent = 'Making your twin…'; $('pb').style.width = '0';
+  $('pnote').textContent = 'Keep this screen open. Nearly there.';
   if (video) { video.pause(); URL.revokeObjectURL(video.src); }
   video = document.createElement('video');
   Object.assign(video, { src: URL.createObjectURL(file), muted: true, playsInline: true, loop: false, crossOrigin: 'anonymous' });
@@ -386,15 +386,18 @@ async function prepare(file, knownDur, isPro) {
     video.loop = false; video.muted = false; userMuted = false; idle = null; video.currentTime = 0; video.pause();
     ready = true;
     $('pst').textContent = 'Your twin is ready'; $('pb').style.width = '100%';
-    $('pnote').textContent = 'Lovely. You can film again any time.';
+    $('pnote').textContent = '';
+    $('prev').classList.remove('busy'); $('prev').classList.add('done'); heightNudge = true;
     showOut();
+    // straight on to Decorate, unless someone went out of shot and there's a choice to make
+    if ($('oos').hidden) setTimeout(() => { if (ready && $('s-you').classList.contains('on')) go('s-deco'); }, 1100);
     nextBtn.disabled = false; nextBtn.textContent = 'Next: decorate';
   } catch (err) {
     console.error(err);
-    $('pst').textContent = 'Hmm, that didn\'t work';
+    $('pst').textContent = 'Hmm, that didn\'t work'; $('prev').classList.remove('busy'); $('mkerr').hidden = false;
     nextBtn.textContent = 'Film yourself first';
     console.error(err); $('pnote').textContent = 'Details: ' + (err && err.message || err) + (segErr ? ' / ' + segErr : '') + ` / frames ${frames.length}`;
-    msg({ long: 'Keep it under 40 seconds, short and sweet works best.', noperson: 'Hmm, we couldn\'t spot you in that video. Try again standing in the outline.', video: 'That video format couldn\'t be opened. Try another one.' }[err.message]
+    msg({ long: 'Keep it under 40 seconds, short and sweet works best.', noperson: 'We couldn\'t spot anyone in that video. Try filming them head to toe.', video: 'That video format couldn\'t be opened. Try another one.' }[err.message]
       || 'Hmm, something went wrong getting your twin ready. Check your internet and try again.');
   }
 }
@@ -510,7 +513,7 @@ function showOut() {
   $('oosS').textContent = 'For the most real-looking twin, film again. Or cut that bit out.';
   box.hidden = false; box.classList.remove('done');
 }
-$('oosKeep').onclick = () => { skips = []; $('oos').classList.add('done'); $('oosS').textContent = 'Kept as filmed.'; buzz(8); };
+$('oosKeep').onclick = () => { skips = []; $('oos').classList.add('done'); $('oosS').textContent = 'Kept as filmed.'; buzz(8); setTimeout(() => go('s-deco'), 600); };
 $('oosCut').onclick = () => {
   // trim it off if it's at the start or end; skip over it if it's in the middle
   skips = [];
@@ -521,8 +524,9 @@ $('oosCut').onclick = () => {
   }
   stats = measure(trim.tin, trim.tout) || stats; trimLabel(); buzz(8);
   $('oos').classList.add('done'); $('oosS').textContent = 'Done. That bit is cut out.';
+  setTimeout(() => go('s-deco'), 700);
 };
-$('oosAgain').onclick = () => { $('oos').hidden = true; (filmMode === 'helper' ? $('filmHelper') : $('filmSelf')).click(); };
+$('oosAgain').onclick = () => { $('oos').hidden = true; openFilm(); };
 
 function autoTrim() {
   const hs = frames.filter(f => f.box).map(f => f.box.bot - f.box.top);
@@ -560,8 +564,15 @@ let segTs = 0, camStream = null, facing = 'user', rec = null, chunks = [], recT0
 // Two ways to film: a friend holds the phone (back camera, best quality), or you prop it up
 // and film yourself (front camera so you can see the screen; spoken coaching).
 let filmMode = 'self';
-$('filmHelper').addEventListener('click', () => { filmMode = 'helper'; facing = 'environment'; lensIdx = 0; voiceOn = false; openCam(); });
-$('filmSelf').addEventListener('click', () => { filmMode = 'self'; facing = 'user'; voiceOn = true; openCam(); });
+filmMode = 'helper';
+function setMode(m) {
+  filmMode = m; facing = m === 'self' ? 'user' : 'environment'; lensIdx = 0; voiceOn = m === 'self';
+  $('cmode').classList.toggle('me', m === 'self');
+  $('cmode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
+  openCam();
+}
+$('cmode').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b && !rec && !counting && b.dataset.m !== filmMode) { buzz(8); flipBlur(); setMode(b.dataset.m); } });
+function flipBlur() { cap.classList.add('flipping'); $('cFlip').classList.toggle('spin'); setTimeout(() => cap.classList.remove('flipping'), 450); }
 // What we say depends on who's holding the phone.
 const TIPS = {
   self: {
@@ -582,10 +593,10 @@ const TIPS = {
   },
 };
 const tipT = k => TIPS[filmMode][k];
-$('cClose').onclick = closeCam;
+$('cClose').onclick = () => { closeCam(); if (!$('prev').classList.contains('busy')) go(ready ? 's-deco' : 's-gift'); };
 $('cVoice').onclick = () => { voiceOn = !voiceOn; $('cVoice').textContent = voiceOn ? 'Voice on' : 'Voice off'; if (!voiceOn && 'speechSynthesis' in window) speechSynthesis.cancel(); lastSaid = ''; };
 $('cLens').onclick = () => { if (rec || !backCams.length) return; lensIdx = (lensIdx + 1) % backCams.length; openCam(); };
-$('cFlip').onclick = () => { if (rec) return; facing = facing === 'user' ? 'environment' : 'user'; lensIdx = 0; openCam(); };
+$('cFlip').onclick = () => { if (rec || counting) return; flipBlur(); facing = facing === 'user' ? 'environment' : 'user'; lensIdx = 0; cap.className = facing === 'user' ? 'mirror' : ''; openCam(); };
 // A friend filming: records straight away, like the normal camera. Filming yourself: 10 seconds to get in place.
 $('shut').onclick = () => rec ? stopRec() : counting ? (counting = false, ctip.textContent = 'Cancelled. Tap record when you\'re ready') : filmMode === 'helper' ? startRec() : countdown(10);
 addEventListener('resize', () => cap.style.display === 'block' && drawGuide());
@@ -614,14 +625,14 @@ async function getCam(extra) {
 async function openCam() {
   stopStream();
   cap.style.display = 'block'; cap.className = facing === 'user' ? 'mirror' : '';
-  ctip.textContent = 'Starting camera…'; cnum.textContent = ''; ctime.textContent = ''; ctime.className = 'ctime';
+  ctip.textContent = ''; cnum.textContent = ''; ctime.textContent = ''; ctime.className = 'ctime'; $('cbarI').style.width = '0'; $('cbar').className = 'cbar';
   const extra = facing === 'environment' && backCams[lensIdx] ? { deviceId: { exact: backCams[lensIdx].deviceId } } : { facingMode: facing };
   try { camStream = await getCam(extra); }
   catch (e) { closeCam(); msg('We need your camera and microphone to film you. Allow them in Chrome and try again.'); return; }
   cv.srcObject = camStream; await cv.play().catch(() => {});
   await new Promise(r => cv.videoWidth ? r() : cv.onloadedmetadata = r);
   drawGuide();
-  ctip.textContent = tipT('start'); warn('');
+  ctip.textContent = ''; warn('');
   $('cVoice').textContent = voiceOn ? 'Voice on' : 'Voice off';
   lastSaid = '';
   // some phones have a wide-angle lens on the back: offer to switch to it
@@ -758,7 +769,6 @@ function check(seg) {
     warn(w);
     cap.classList.toggle('flag', !!flag);
     if (w && filmMode === 'self' && !rec) say(w);   // never talk over the recording
-    if (!rec && !counting) ctip.textContent = n < 200 ? tipT('none') : tipT('ready');
   }, crop);
 }
 
@@ -802,6 +812,7 @@ function startRec() {
     if (!rec) return; const s = (performance.now() - recT0) / 1000;
     ctime.textContent = `0:${String(Math.floor(s)).padStart(2, '0')}`;
     ctime.className = 'ctime' + (s >= 10 && s < 20 ? ' good' : s >= 25 ? ' late' : '');
+    $('cbarI').style.width = Math.min(100, s / 30 * 100) + '%'; $('cbar').className = 'cbar' + (s >= 25 ? ' late' : s >= 10 ? ' good' : '');
     if (s >= 30) stopRec(); else requestAnimationFrame(tick);
   };
   tick();
@@ -1231,7 +1242,7 @@ function makeProp(type, cols, xmas) {
 // balloon in their hand, floor things beside them
 function defaultItem(type) {
   const at = PROPS[type].at, h = st.height;
-  if (at === 'head') return { type, at, off: [0, -0.2 * headM, 0], s: headM / 0.17, rot: type === 'santa' ? 0 : 0.12 };
+  if (at === 'head') return { type, at, off: [0, -0.2 * headM, 0], s: 1, rot: type === 'santa' ? 0 : 0.12 };
   if (at === 'hand') return { type, at, off: [0.2 * h, 0.42 * h, 0.03], s: 1, rot: 0 };
   const side = st.items.filter(i => i.at === 'floor').length % 2 ? -1 : 1;
   return { type, at, off: [side * 0.6, 0, 0.12], s: 1, rot: 0 };
@@ -1241,7 +1252,7 @@ function defaultItem(type) {
 // Like the Tesla photo booth or Snapchat stickers: tap a prop to add it, drag it where you
 // want, pinch to resize and twist to turn. Props on the head or in the hand stick to the
 // person as they move; things on the floor stay put.
-let headM = 0.16, items3d = [], sceneRoot = null, pcam = null, decoOn = false, sel = null;
+let heightNudge = false, headM = 0.16, items3d = [], sceneRoot = null, pcam = null, decoOn = false, sel = null;
 function measureHead() {
   const ws = [];
   for (const f of frames) {
@@ -1269,7 +1280,7 @@ function placeItem(g) {
   if (r.at === 'head') anchorV.set(person.position.x + (f.head.x - 0.5) * W * k, person.position.y + (0.5 - f.head.y) * H * k, 0);
   else anchorV.set(person.position.x + (f.box.cx / MS - 0.5) * W * k, person.position.y + (0.5 - (f.box.bot + 1) / MS) * H * k, 0);
   g.position.set(anchorV.x + r.off[0] * k, anchorV.y + r.off[1] * k, r.off[2]);
-  g.rotation.set(0, 0, r.rot); g.scale.setScalar(r.s * k);
+  g.rotation.set(0, 0, r.rot); g.scale.setScalar(r.s * k * (r.at === 'head' ? headM / 0.17 : 1));
 }
 
 // one step of the twin: show the right cut-out frame, keep them steady, move their props,
@@ -1304,6 +1315,8 @@ async function openDeco() {
   video.muted = true; video.currentTime = trim.tin; video.play().catch(() => {});
   renderer.setAnimationLoop(decoLoop);
   drawTrays();
+  if (heightNudge) { $('dHeight').classList.remove('nudge'); void $('dHeight').offsetWidth; $('dHeight').classList.add('nudge'); heightNudge = false; }
+  $('hsheet').hidden = true; $('dsheet').hidden = false;
   dhint.classList.remove('off'); clearTimeout(openDeco.ht); openDeco.ht = setTimeout(() => dhint.classList.add('off'), 7000);
 }
 function closeDeco() {
@@ -1458,8 +1471,7 @@ dview.addEventListener('pointermove', e => {
   if (!drag) return;
   if (drag.pinch && ptrs.size === 2 && sel) {
     const [a, b] = [...ptrs.values()], r = sel.userData.rec;
-    const base = r.at === 'head' ? headM / 0.17 : 1;
-    r.s = Math.max(base * 0.4, Math.min(base * 3, drag.s0 * Math.hypot(a.x - b.x, a.y - b.y) / drag.d0));
+    r.s = Math.max(0.4, Math.min(3, drag.s0 * Math.hypot(a.x - b.x, a.y - b.y) / drag.d0));
     r.rot = drag.r0 + (r.at === 'floor' ? 1 : -1) * (Math.atan2(b.y - a.y, b.x - a.x) - drag.a0);
     placeItem(sel);
   } else if (drag.g && ptrs.size === 1) {
@@ -1474,6 +1486,13 @@ const endPtr = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2 && drag && dra
 dview.addEventListener('pointerup', endPtr); dview.addEventListener('pointercancel', endPtr);
 dview.addEventListener('wheel', e => { if (!sel) return; e.preventDefault(); const r = sel.userData.rec; r.s *= Math.exp(-e.deltaY * 0.001); placeItem(sel); }, { passive: false });
 $('dNext').onclick = () => { closeDeco(); go('s-go'); };
+$('dTrim').onclick = () => openEditor();
+$('dHeight').onclick = () => { $('dHeight').classList.remove('nudge'); $('hsheet').hidden = false; $('dsheet').hidden = true; select(null); };
+$('hDone').onclick = () => { $('hsheet').hidden = true; $('dsheet').hidden = false; };
+let hRaf = 0;
+const heightChanged = () => { cancelAnimationFrame(hRaf); hRaf = requestAnimationFrame(() => rebuild()); };
+$('hpres').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b) { buzz(8); setHeight(+b.dataset.h); heightChanged(); } });
+$('hslide').addEventListener('input', () => { setHeight(+$('hslide').value / 100); heightChanged(); });
 
 function makeEnvelope() {
   const g = new THREE.Group(); g.position.set(-0.42, 0, 0.42); g.rotation.y = 0.5; propsRoot.add(g);
@@ -1534,7 +1553,10 @@ async function startAR() {
   session = await navigator.xr.requestSession('immersive-ar', {
     requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'light-estimation'], domOverlay: { root: ov },
   });
-  ov.style.display = 'block'; tip.parentElement.style.display = ''; { const n = $('fname').value.trim(); tip.textContent = (n ? `${n}'s dropped in to see you. ` : '') + 'Point your phone at the floor and move it gently side to side'; }
+  ov.style.display = 'block'; tip.parentElement.style.display = ''; { const n = $('fname').value.trim(); tip.textContent = 'Point your phone at the floor'; }
+  floorLast = null; floorSteady = 0; autoPlace = true;
+  // say it out loud too, for people who won't read the screen
+  if ('speechSynthesis' in window) { speechSynthesis.cancel(); speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance('Point your phone at the floor'), { lang: 'en-GB' })); }
   renderer.xr.setReferenceSpaceType('local');
   await renderer.xr.setSession(session);
   const viewer = await session.requestReferenceSpace('viewer');
@@ -1547,12 +1569,19 @@ async function startAR() {
   renderer.setAnimationLoop(render);
 }
 
-function place() {
-  if (placed) { tapEnvelope(); return; }
+function place(auto) {
+  if (placed) { if (auto !== true) tapEnvelope(); return; }
   if (!reticle.visible) return;
   world.position.setFromMatrixPosition(reticle.matrix);
   const cam = renderer.xr.getCamera();
   const cp = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
+  if (auto === true) {
+    // stand them a comfortable conversation distance in front of you, on the floor we found
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(cam.matrixWorld));
+    fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1); fwd.normalize();
+    const d = Math.hypot(world.position.x - cp.x, world.position.z - cp.z);
+    if (d < 1.3 || d > 2.6) world.position.set(cp.x + fwd.x * 1.6, world.position.y, cp.z + fwd.z * 1.6);
+  }
   propsRoot.rotation.y = Math.atan2(cp.x - world.position.x, cp.z - world.position.z);
   world.visible = true; reticle.visible = false; placed = true; confettiReset();
   tip.textContent = 'Walk round. They\'re really here.';
@@ -1560,7 +1589,7 @@ function place() {
   playMessage();
 }
 
-$('bMove').onclick = () => { $('gcard').classList.remove('on'); placed = false; world.visible = false; tip.parentElement.style.display = ''; tip.textContent = 'Tap the floor where you\'ll stand'; video.pause(); };
+$('bMove').onclick = () => { $('gcard').classList.remove('on'); placed = false; world.visible = false; tip.parentElement.style.display = ''; tip.textContent = 'Tap the floor where they should stand'; autoPlace = false; video.pause(); };
 $('bAgain').onclick = playMessage;
 
 // ---------- the ending ----------
@@ -1634,6 +1663,7 @@ function syncSound() { $('bSound').textContent = userMuted ? 'Sound on' : 'Sound
 
 let lastFrame = null;
 const camPos = new THREE.Vector3(), wp = new THREE.Vector3();
+const floorP = new THREE.Vector3(); let floorLast = null, floorSteady = 0, autoPlace = true;
 function render(t, frame) {
   t /= 1000;
   if (frame && hitSrc && !placed) {
@@ -1641,7 +1671,13 @@ function render(t, frame) {
     if (hits.length) {
       const pose = hits[0].getPose(renderer.xr.getReferenceSpace());
       reticle.visible = true; reticle.matrix.fromArray(pose.transform.matrix);
-      tip.textContent = 'Tap the floor where you\'ll stand'; searchT = 0;
+      searchT = 0;
+      // Like Google's "View in your space": as soon as the floor is found and the phone is
+      // fairly still, they appear by themselves. No tapping needed (a tap still works).
+      floorP.setFromMatrixPosition(reticle.matrix);
+      if (floorLast && floorP.distanceTo(floorLast) < 0.04) floorSteady += 1; else floorSteady = 0;
+      floorLast = (floorLast || new THREE.Vector3()).copy(floorP);
+      if (autoPlace && floorSteady > 25) { floorSteady = 0; place(true); }
     } else {
       reticle.visible = false;
       if (!searchT) searchT = t; else if (t - searchT > 8) tip.textContent = 'Hmm, we can\'t see the floor. Try somewhere a bit brighter?';

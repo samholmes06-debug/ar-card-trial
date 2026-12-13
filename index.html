@@ -48,7 +48,7 @@ h1{font-size:32px;line-height:1.05}
 .dhint{position:absolute;left:12px;right:12px;bottom:10px;margin:0;z-index:2;text-align:center;font-size:13px;font-weight:700;color:var(--paper);background:rgba(45,24,56,.55);border-radius:999px;padding:6px 10px;pointer-events:none;transition:opacity .4s}
 .dhint.off{opacity:0}
 .ddel{position:absolute;z-index:3;transform:translate(-50%,-100%);border:0;border-radius:999px;background:var(--plum);color:var(--paper);font:700 13px 'DM Sans',sans-serif;padding:7px 12px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
-.dsheet{display:flex;flex-direction:column;gap:10px}
+.dsheet{display:flex;flex-direction:column;gap:10px}.dsheet[hidden]{display:none}
 .dtabs{display:flex;gap:6px;background:var(--blush);border-radius:999px;padding:4px}
 .dtabs button{flex:1;border:0;border-radius:999px;background:transparent;font:700 15px 'DM Sans',sans-serif;color:var(--plum);padding:8px}
 .dtabs button[aria-pressed=true]{background:var(--paper);box-shadow:0 1px 4px rgba(0,0,0,.12)}
@@ -60,13 +60,74 @@ h1{font-size:32px;line-height:1.05}
 .dnum{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
 .dnum input{width:80px;font:700 18px 'DM Sans',sans-serif;border:2px solid var(--line);border-radius:12px;padding:6px 10px;color:var(--plum);background:var(--paper)}
 #s-deco .cta{margin-top:0}
+/* camera-first filming, styled like the phone's own camera */
+.cbar{position:absolute;top:calc(8px + env(safe-area-inset-top));left:12px;right:12px;height:4px;border-radius:9px;background:rgba(255,255,255,.3);overflow:hidden;opacity:0;transition:opacity .2s}
+#cap.rec .cbar{opacity:1}
+.cbar i{position:absolute;left:0;top:0;bottom:0;width:0;background:#fff;border-radius:9px;transition:background .4s}
+.cbar.good i{background:#5fe39a}.cbar.late i{background:#ffc35a}
+.cbar b{position:absolute;top:0;bottom:0;width:2px;background:rgba(0,0,0,.35)}
+.ctopbar{position:absolute;top:calc(22px + env(safe-area-inset-top));left:14px;right:14px;display:flex;justify-content:space-between;align-items:center}
+.cic{width:42px;height:42px;border-radius:50%;border:0;background:rgba(0,0,0,.35);display:grid;place-items:center;backdrop-filter:blur(8px);padding:0}
+.cic svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cic.big{width:48px;height:48px}
+#cap .ctime{position:static;transform:none}
+#cap .ctop{top:calc(76px + env(safe-area-inset-top))}
+.cmode{position:absolute;left:50%;bottom:calc(128px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;background:rgba(0,0,0,.4);border-radius:999px;padding:4px;backdrop-filter:blur(8px);transition:opacity .2s}
+.cmode button{position:relative;z-index:1;border:0;background:transparent;color:#fff;font:700 14px 'DM Sans',sans-serif;padding:8px 16px;border-radius:999px;transition:color .25s}
+.cmode button[aria-pressed=true]{color:var(--plum)}
+.cmode .cmk{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);background:#fff;border-radius:999px;transition:transform .28s cubic-bezier(.3,.7,.2,1)}
+.cmode.me .cmk{transform:translateX(100%)}
+#cap.rec .cmode,#cap.rec .cgal,#cap.rec #cFlip{opacity:0;pointer-events:none}
+#cap .cbot{gap:0;justify-content:space-between;padding:0 34px}
+.cgal{width:48px;height:48px;border-radius:12px;border:2px solid #fff;background:rgba(255,255,255,.18) center/cover;display:grid;place-items:center;cursor:pointer;transition:opacity .2s}
+.cgal:empty:before{content:'';width:22px;height:22px;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='3'/%3E%3Cpath d='M3 16l5-5 4 4 3-3 6 6'/%3E%3C/svg%3E")}
+#cap #shut{transition:border-radius .25s,transform .25s,background .25s;border-radius:50%}
+#cap.rec #shut{border-radius:30%;transform:scale(.72)}
+#cFlip{transition:transform .35s}#cFlip.spin{transform:rotate(180deg)}
+#cap video{transition:filter .25s}#cap.flipping video{filter:blur(14px)}
+/* making your twin */
+#s-you{background:var(--plum);color:var(--paper);max-width:none;justify-content:center}
+.mk{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:420px;width:100%;margin:0 auto;text-align:center}
+.mkpic{position:relative;width:170px;border-radius:20px;overflow:hidden;background:rgba(255,255,255,.06);margin-bottom:10px;min-height:120px}
+#prev .mkpic canvas{display:block;width:100%!important;height:auto!important;border-radius:0}
+.scanl{position:absolute;left:0;right:0;height:60px;top:-60px;background:linear-gradient(transparent,rgba(255,184,46,.6) 50%,transparent);animation:scan 1.8s ease-in-out infinite}
+.mk.done .scanl{display:none}
+@keyframes scan{to{top:100%}}
+.mk.done .mkpic{animation:lift .6s ease-out both}
+@keyframes lift{from{transform:scale(.96)}to{transform:scale(1);box-shadow:0 18px 40px rgba(0,0,0,.4)}}
+.mk b#pst{font:800 26px 'Bricolage Grotesque',sans-serif}
+.mk #pnote{margin:0;color:#d9c9df;font-size:15px;min-height:22px}
+.mkbar{width:180px;height:4px;border-radius:9px;background:rgba(255,255,255,.15);overflow:hidden}
+.mkbar i{display:block;height:100%;width:0;background:var(--gold);transition:width .4s}
+.mk #trim{border:0;padding:0;width:100%}
+.mk .oos{color:var(--plum);text-align:left}
+.mk .err{color:#ffb4ac}
+.mkerr{display:flex;flex-direction:column;gap:10px;width:100%}.mkerr[hidden]{display:none}
+.mkerr .ghost{color:var(--paper);border-color:var(--paper)}
+/* decorate: height and trim */
+.dchips{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;z-index:2;pointer-events:none}
+.dchips button{pointer-events:auto;border:0;border-radius:999px;background:rgba(255,252,248,.92);color:var(--plum);font:700 13.5px 'DM Sans',sans-serif;padding:8px 13px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.dchips button.nudge{animation:nudge 1.6s ease-in-out 3}
+@keyframes nudge{50%{box-shadow:0 0 0 6px rgba(255,184,46,.55)}}
+.hsheet{display:flex;flex-direction:column;gap:12px}
+.hsheet[hidden]{display:none}
+.hsheet .hh{display:flex;justify-content:space-between;align-items:center}.hsheet .hh b{font:800 20px 'Bricolage Grotesque',sans-serif}
+.hsheet .hh button{border:0;background:var(--blush);border-radius:999px;font:700 14px 'DM Sans',sans-serif;padding:7px 12px;color:var(--plum)}
+.hpres{display:flex;gap:8px}
+.hpres button{flex:1;border:2px solid var(--line);border-radius:16px;background:var(--paper);padding:8px 4px 6px;font:700 13px 'DM Sans',sans-serif;color:var(--plum)}
+.hpres button[aria-pressed=true]{border-color:var(--gold);background:#fff4dc}
+.hpres svg{display:block;margin:0 auto 3px;height:36px;width:22px;fill:var(--plum)}
+.hval{font:800 30px 'Bricolage Grotesque',sans-serif;text-align:center}
+.hval small{font:700 15px 'DM Sans',sans-serif;color:var(--mute);margin-left:8px}
+#hslide{width:100%;accent-color:#2D1838;height:32px}
+
 .dtray[hidden],.dnum[hidden]{display:none!important}
 
 .ghost{background:transparent;border:2px solid var(--plum)}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .card{background:var(--blush);border-radius:22px;padding:16px}
 input[type=file]{display:none}
-#prev{display:none;gap:14px;align-items:center;grid-template-columns:96px minmax(0,1fr)}
+
 #trim{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;border-top:2px solid #f6d6cb;padding-top:12px}
 .who{display:flex;flex-direction:column;gap:10px}
 .whob{display:flex;align-items:center;gap:14px;text-align:left;border:2px solid var(--line);background:#fff;border-radius:20px;padding:14px 16px;font:inherit;color:var(--plum);cursor:pointer}
@@ -152,7 +213,7 @@ input[type=file]{display:none}
 #cap{display:none;position:fixed;inset:0;background:#000;z-index:9;color:#fff}
 #cap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #cap.mirror video{transform:scaleX(-1)}
-#cap svg,#cap #bodyv{display:none}
+#cap #sil,#cap #bodyv{display:none}
 #cdbg{position:absolute;left:12px;bottom:calc(112px + env(safe-area-inset-bottom));font-size:12px;background:rgba(45,24,56,.7);color:#fff;padding:4px 10px;border-radius:999px}
 #cap #bodyv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #cap.mirror #bodyv{transform:scaleX(-1)}
@@ -162,7 +223,7 @@ input[type=file]{display:none}
 #cap svg path{fill:none;stroke:#FFFCF8;stroke-linejoin:round;transition:stroke .2s}
 #cap.ok svg path{stroke:#3ddc84}
 #cap.flag .cwarn{background:var(--coral);color:#fff}
-.cwarn{display:block;width:max-content;max-width:100%;margin:8px auto 0;background:rgba(45,24,56,.78);color:var(--paper);padding:8px 14px;border-radius:999px;font-weight:600;font-size:14px;backdrop-filter:blur(6px)}
+.cwarn[hidden]{display:none}.cwarn{display:block;width:max-content;max-width:100%;margin:8px auto 0;background:rgba(45,24,56,.78);color:var(--paper);padding:8px 14px;border-radius:999px;font-weight:600;font-size:14px;backdrop-filter:blur(6px)}
 .ctop{position:absolute;top:calc(14px + env(safe-area-inset-top));left:12px;right:12px;text-align:center}
 .ctip{display:inline-block;background:var(--plum);color:var(--paper);padding:10px 18px;border-radius:999px;font-weight:700;font-size:17px}
 #cap .ctip{transition:background .25s}.ctip:empty{display:none}
@@ -233,7 +294,7 @@ a.cta[hidden]{display:none}
     <h1>Can't be there? Be there anyway.</h1>
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 30</span>
+    <span class="ver">Trial, Version 31</span>
   </div>
 </section>
 
@@ -259,48 +320,45 @@ a.cta[hidden]{display:none}
     <div class="field" style="margin-top:8px"><input id="gnote" placeholder="Treat yourself, love you x" maxlength="60" autocomplete="off"></div>
   </div>
   <p class="sub" style="font-size:13px">Demo only: no money changes hands in this trial.</p>
-  <button class="cta" data-go="s-you" id="gnext">Next: film yourself</button>
+  <button class="cta" id="gnext">Next: film your message</button>
 </section>
 
 <section class="scr" id="s-you">
-  <div class="top"><button class="back" data-go="s-gift" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div><span class="cnt">3 of 5</span></div>
-  <h1>Now, you</h1>
-  <p class="sub">Talk like they're right in front of you. They nearly will be.</p>
-  <p class="lbl" style="margin-bottom:-6px">Who's holding the phone?</p>
-  <div class="who">
-    <button class="whob" id="filmHelper"><i class="wico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></i><span><b>Someone else holds it <em>Best</em></b><small>Sharpest and easiest. Use this for filming children too.</small></span></button>
-    <button class="whob" id="filmSelf"><i class="wico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6" r="3"/><path d="M6 21v-3a6 6 0 0 1 12 0v3"/></svg></i><span><b>I'll film myself</b><small>Prop your phone up. We'll talk you through it.</small></span></button>
-  </div>
-  <p class="sub tip1">Film them head to toe, talking to the camera. 10 to 20 seconds is perfect.</p>
-  <label class="cta ghost" for="pick" style="margin:0">Use a video I already have</label>
-  <input id="pick" type="file" accept="video/*">
-  <label class="hq" for="proPick" hidden><b>Load full-quality cut-out</b><span>Made with the <a href="https://colab.research.google.com/github/samholmes06-debug/ar-card-trial/blob/main/cutout.ipynb" target="_blank" rel="noopener">free Colab tool</a>. File ends in _cutout.mp4</span></label>
-  <input id="proPick" type="file" accept="video/*">
-  <div class="card" id="prev"><canvas id="pc" width="180" height="320"></canvas><div><b id="pst">Getting ready…</b><div class="bar"><i id="pb"></i></div><p class="sub" id="pnote" style="margin-top:8px;font-size:14px"></p></div>
+  <div class="mk" id="prev">
+    <div class="mkpic"><canvas id="pc" width="180" height="320"></canvas><i class="scanl"></i></div>
+    <b id="pst">Making your twin…</b>
+    <p id="pnote"></p>
+    <div class="mkbar"><i id="pb"></i></div>
     <div id="trim" hidden>
       <div class="oos" id="oos" hidden>
         <b id="oosT"></b><p id="oosS"></p>
         <div class="oosb"><button id="oosAgain">Film again</button><button id="oosCut">Cut that bit</button><button id="oosKeep">Keep as is</button></div>
       </div>
-      <p class="sub" id="trimNote" style="font-size:14px"></p>
-      <p class="sub" id="tlen" style="font-size:14px;font-weight:700;color:var(--plum)"></p>
-      <button class="cta ghost" id="topen" style="margin:0;min-height:48px">Edit start and end</button>
-      <a class="sub" id="saveRec" download style="display:block;margin-top:10px;font-size:14px;font-weight:700;color:var(--plum)">Save this video for a full-quality cut-out</a>
+      <p id="trimNote" hidden></p><p id="tlen" hidden></p>
+      <a id="saveRec" download hidden>Save this video</a>
     </div>
+    <p class="err" id="msg"></p>
+    <div class="mkerr" id="mkerr" hidden><button class="cta" id="mkAgain">Film again</button><label class="cta ghost" for="pick">Use a video I already have</label></div>
+    <button id="next4" hidden disabled></button>
   </div>
-  <p class="lbl">How tall is the person in the video?</p>
-  <p class="sub" style="margin-top:-14px">So the twin stands at their real height in the room.</p>
-  <div class="chips" id="hu"></div>
-  <div class="hrow" id="hcmw"><input id="hcm" type="number" inputmode="numeric" min="50" max="230" aria-label="Height in cm"> <span>cm</span></div>
-  <div class="hrow" id="hftw" style="display:none"><input id="hft" type="number" inputmode="numeric" min="1" max="7" aria-label="Feet"> <span>ft</span> <input id="hin" type="number" inputmode="numeric" min="0" max="11" aria-label="Inches"> <span>in</span></div>
-  <p class="err" id="msg"></p>
-  <button class="cta" id="next4" disabled>Film yourself first</button>
+  <input id="pick" type="file" accept="video/*">
+  <input id="proPick" type="file" accept="video/*">
 </section>
 
 <section class="scr" id="s-deco">
   <div class="top"><button class="back" data-go="s-you" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><span class="cnt">4 of 5</span></div>
-  <div class="dview" id="dview"><p class="dhint" id="dhint">Tap a prop to add it. Drag to move, pinch to resize.</p><button class="ddel" id="dDel" hidden>Remove</button></div>
-  <div class="dsheet">
+  <div class="dview" id="dview"><div class="dchips"><button id="dHeight">Height</button><button id="dTrim">Trim</button></div><p class="dhint" id="dhint">Tap a prop to add it. Drag to move, pinch to resize.</p><button class="ddel" id="dDel" hidden>Remove</button></div>
+  <div class="hsheet" id="hsheet" hidden>
+    <div class="hh"><b>How tall are they?</b><button id="hDone">Done</button></div>
+    <div class="hpres" id="hpres">
+      <button data-h="1.7"><svg viewBox="0 0 22 36"><circle cx="11" cy="5" r="4.2"/><rect x="6" y="10.5" width="10" height="25" rx="4"/></svg>Grown-up</button>
+      <button data-h="1.2"><svg viewBox="0 0 22 36"><circle cx="11" cy="13" r="4.4"/><rect x="6.5" y="18.5" width="9" height="17" rx="4"/></svg>Child</button>
+      <button data-h="0.9"><svg viewBox="0 0 22 36"><circle cx="11" cy="19" r="4.6"/><rect x="7" y="24.5" width="8" height="11" rx="4"/></svg>Little one</button>
+    </div>
+    <div class="hval" id="hval"></div>
+    <input type="range" id="hslide" min="60" max="210" step="1" aria-label="Height in centimetres">
+  </div>
+  <div class="dsheet" id="dsheet">
     <div class="dtabs" id="dtabs"><button data-t="scene" aria-pressed="true">Scene</button><button data-t="props" aria-pressed="false">Props</button></div>
     <div class="dtray" id="dScenes"></div>
     <div class="dnum" id="dnumw" hidden><label for="dnum">Which number?</label><input id="dnum" inputmode="numeric" maxlength="3" placeholder="6" autocomplete="off"></div>
@@ -364,12 +422,14 @@ a.cta[hidden]{display:none}
   <video id="cv" playsinline muted></video>
   <svg viewBox="0 0 100 100" preserveAspectRatio="none" id="sil"></svg>
   <canvas id="bodyv"></canvas>
-  <div class="ctop"><span class="ctip" id="ctip">Starting camera…</span><span class="cwarn" id="cwarn" hidden></span></div>
-  <div class="ctime" id="ctime"></div>
-  <div id="cdbg"></div>
+  <div class="cbar" id="cbar"><i id="cbarI"></i><b style="left:33.3%"></b><b style="left:66.6%"></b></div>
+  <div class="ctopbar"><button class="cic" id="cClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="ctime" id="ctime"></div><button class="cic" id="cLens" style="display:none" aria-label="Switch lens"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+  <div class="ctop"><span class="ctip" id="ctip"></span><span class="cwarn" id="cwarn" hidden></span></div>
+  <div id="cdbg" hidden></div>
   <div class="cnum" id="cnum"></div>
-  <div class="cbot"><button id="cClose">Cancel</button><button id="shut" aria-label="Record"></button><button id="cFlip">Flip</button></div>
-  <div class="clens"><button id="cVoice">Voice on</button> <button id="cLens" style="display:none">Lens</button></div>
+  <div class="cmode" id="cmode"><i class="cmk"></i><button data-m="helper" aria-pressed="true">Film them</button><button data-m="self" aria-pressed="false">Film me</button></div>
+  <div class="cbot"><label class="cgal" for="pick" aria-label="Use a video you already have" id="cgal"></label><button id="shut" aria-label="Record"></button><button class="cic big" id="cFlip" aria-label="Flip camera"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9.5 13a2.5 2.5 0 0 1 4.6-1.4M14.5 13a2.5 2.5 0 0 1-4.6 1.4M14 10.5v1.3h-1.3M10 15.5v-1.3h1.3"/></svg></button></div>
+  <button id="cVoice" hidden></button>
 </div>
 <div id="ov">
   <div class="top2"><span class="tip" id="tip">Point your phone at the floor</span></div>
@@ -394,6 +454,6 @@ a.cta[hidden]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=30"></script>
+<script type="module" src="./app.js?v=31"></script>
 </body>
 </html>
