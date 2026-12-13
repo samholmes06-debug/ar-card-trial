@@ -203,6 +203,11 @@ h1{font-size:32px;line-height:1.05}
 #s-you{background:var(--plum);color:var(--paper);max-width:none;justify-content:center}
 .mk{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:420px;width:100%;margin:0 auto;text-align:center}
 .mkpic{position:relative;width:170px;border-radius:20px;overflow:visible;background:transparent;margin-bottom:10px;min-height:120px}
+#prev .mkpic{display:none}
+.phold{width:132px;height:132px;border-radius:32px;border:2px dashed rgba(255,255,255,.22);display:grid;place-items:center;margin-bottom:18px}
+.phold i{width:44px;height:44px;border-radius:50%;background:var(--gold);opacity:.85;animation:phold 1.6s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes phold{0%,100%{transform:scale(.82);opacity:.55}50%{transform:scale(1);opacity:.95}}
+.mk.done .phold i{animation:none;transform:scale(1);opacity:1}
 #pc{filter:drop-shadow(0 0 2px rgba(255,220,150,.9)) drop-shadow(0 0 14px rgba(255,184,46,.55))}
 #prev .mkpic canvas{display:block;width:100%!important;height:auto!important;border-radius:0}
 .scanl{position:absolute;left:0;right:0;height:60px;top:-60px;background:linear-gradient(transparent,rgba(255,184,46,.6) 50%,transparent);animation:scan 1.8s ease-in-out infinite}
@@ -410,7 +415,7 @@ a.cta[hidden]{display:none}
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You filmed a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 39</span>
+    <span class="ver">Trial, Version 40</span>
   </div>
 </section>
 
@@ -442,7 +447,8 @@ a.cta[hidden]{display:none}
 <section class="scr" id="s-you">
   <div class="mk" id="prev">
     <div class="mkpic"><canvas id="pc" width="180" height="320"></canvas><i class="scanl"></i></div>
-    <b id="pst">Making your twin…</b>
+    <div class="phold" aria-hidden="true"><i></i></div>
+    <b id="pst">Making the magic happen</b>
     <p id="pnote"></p>
     <div class="mkbar"><i id="pb"></i></div>
     <div id="trim" hidden>
@@ -463,7 +469,7 @@ a.cta[hidden]{display:none}
 
 <section class="scr" id="s-deco">
   <div class="top"><button class="back" data-go="s-you" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><span class="cnt">4 of 5</span></div>
-  <div class="dview" id="dview"><div class="bgpill" id="bgPill" hidden><b>Making your twin in full quality</b><div class="bgbar"><i id="bgB"></i></div></div><div class="bgtoast" id="bgToast" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span id="bgToastT"></span></div><div class="dchips"><button id="dHeight">Height</button><button id="dTrim">Trim</button></div><p class="dhint" id="dhint">Tap a prop to add it. Drag to move, pinch to resize.</p><button class="ddel" id="dDel" hidden>Remove</button></div>
+  <div class="dview" id="dview"><div class="bgpill" id="bgPill" hidden><b>Finishing in full quality</b><div class="bgbar"><i id="bgB"></i></div></div><div class="bgtoast" id="bgToast" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span id="bgToastT"></span></div><div class="dchips"><button id="dHeight">Height</button><button id="dTrim">Trim</button></div><p class="dhint" id="dhint">Tap a prop to add it. Drag to move, pinch to resize.</p><button class="ddel" id="dDel" hidden>Remove</button></div>
   <div class="hsheet" id="hsheet" hidden>
     <div class="hh"><b>How tall are they?</b><button id="hDone">Done</button></div>
     <div class="hpres" id="hpres">
@@ -604,6 +610,6 @@ a.cta[hidden]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=39"></script>
+<script type="module" src="./app.js?v=40"></script>
 </body>
 </html>

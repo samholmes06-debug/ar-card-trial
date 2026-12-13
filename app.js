@@ -429,7 +429,7 @@ function bgUI() {
   if (bg.state === 'done' || bg.state === 'fail') {
     if (!bg.told) {
       bg.told = true;
-      $('bgToastT').textContent = bg.state === 'done' ? 'Full-quality twin ready' : (bg.err === 'daily limit reached' ? 'Full quality is used up today, so this is the quick version' : 'Couldn’t make the full-quality twin, so this is the quick version');
+      $('bgToastT').textContent = bg.state === 'done' ? 'Full quality ready' : (bg.err === 'daily limit reached' ? 'Full quality is used up today, so this is the quick version' : 'Couldn’t finish full quality, so this is the quick version');
       $('bgToast').classList.toggle('warn', bg.state === 'fail');
       $('bgToast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('bgToast').hidden = true; }, 3200);
       if (bg.state === 'done') buzz(10);
@@ -437,7 +437,7 @@ function bgUI() {
   } else bg.told = false;
   // "See it in my room" waits for the full-quality twin
   const sb = $('start');
-  if (run) { sb.disabled = true; sb.textContent = 'Finishing your twin'; sb.style.background = `linear-gradient(90deg,var(--gold) ${pct},#FFE1A3 ${pct})`; sb.classList.add('wait'); }
+  if (run) { sb.disabled = true; sb.textContent = 'Finishing in full quality'; sb.style.background = `linear-gradient(90deg,var(--gold) ${pct},#FFE1A3 ${pct})`; sb.classList.add('wait'); }
   else { if (sb.classList.contains('wait')) { sb.disabled = false; sb.textContent = 'See it in my room'; sb.style.background = ''; sb.classList.remove('wait'); } }
 }
 let twinJob = 0, srcOriginal = null;
@@ -445,9 +445,9 @@ let twinJob = 0, srcOriginal = null;
 async function prepare(file, knownDur, isPro) {
   pro = isPro || false; stdy = null;
   msg(''); ready = false; frames = []; stats = null; thumbs = []; peaks = null; talk = null; guess = null; srcFile = pro === 'alpha' && srcOriginal ? srcOriginal : file;
-  nextBtn.disabled = true; nextBtn.textContent = 'Getting your twin ready…';
-  go('s-you'); $('prev').classList.remove('done'); $('prev').classList.add('busy'); $('mkerr').hidden = true; $('pst').textContent = 'Making your twin…'; $('pb').style.width = '0';
-  $('pnote').textContent = 'Keep this screen open. Nearly there.';
+  nextBtn.disabled = true; nextBtn.textContent = 'Getting it ready…';
+  go('s-you'); $('prev').classList.remove('done'); $('prev').classList.add('busy'); $('mkerr').hidden = true; $('pst').textContent = 'Making the magic happen'; $('pb').style.width = '0';
+  $('pnote').textContent = 'Preparing your card';
   if (video) { video.pause(); URL.revokeObjectURL(video.src); }
   video = document.createElement('video');
   Object.assign(video, { src: URL.createObjectURL(file), muted: true, playsInline: true, loop: false, crossOrigin: 'anonymous' });
@@ -482,7 +482,7 @@ async function prepare(file, knownDur, isPro) {
     nextBtn.textContent = 'Film yourself first';
     console.error(err); $('pnote').textContent = 'Details: ' + (err && err.message || err) + (segErr ? ' / ' + segErr : '') + ` / frames ${frames.length}`;
     msg({ long: 'Keep it under 40 seconds, short and sweet works best.', noperson: 'We couldn\'t spot anyone in that video. Try filming them head to toe.', video: 'That video format couldn\'t be opened. Try another one.' }[err.message]
-      || 'Hmm, something went wrong getting your twin ready. Check your internet and try again.');
+      || 'Hmm, something went wrong getting it ready. Check your internet and try again.');
   }
 }
 
@@ -531,7 +531,7 @@ function cutOut(seg) {
           px.globalCompositeOperation = 'source-in'; px.drawImage(video, 0, 0, pc.width, pc.height);
         });
         }
-        $('pst').textContent = 'Making your twin';
+        $('pst').textContent = 'Making the magic happen';
         $('pb').style.width = Math.min(99, 100 * t / video.dur) + '%';
       }
       if (!video.ended && !finished) video.requestVideoFrameCallback(onFrame);
@@ -594,7 +594,7 @@ function showOut() {
   const secs = Math.max(1, Math.round(o.reduce((s, x) => s + Math.min(x.b, trim.tout) - Math.max(x.a, trim.tin), 0)));
   const what = o.some(x => x.what.includes('head')) ? (o.some(x => x.what.includes('feet')) ? 'Head or feet' : 'Your head') : 'Feet';
   $('oosT').textContent = `${what} went out of shot for ${secs} second${secs === 1 ? '' : 's'}`;
-  $('oosS').textContent = 'For the most real-looking twin, film again. Or cut that bit out.';
+  $('oosS').textContent = 'For the most real look, film again. Or cut that bit out.';
   box.hidden = false; box.classList.remove('done');
 }
 $('oosKeep').onclick = () => { skips = []; $('oos').classList.add('done'); $('oosS').textContent = 'Kept as filmed.'; buzz(8); setTimeout(() => go('s-deco'), 600); };
