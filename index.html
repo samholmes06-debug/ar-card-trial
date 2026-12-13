@@ -444,6 +444,44 @@ a.cta[hidden]{display:none}
 .cta:active,.chip:active,.back:active{transform:scale(.97)}
 .tile:active{transform:scale(.97)}
 @media (prefers-reduced-motion:reduce){.dhero svg,.dhero:after,.dhero .eyes,.dotw .eyes,#occ .dt,#occ .dt .eyes,#dWel .armr,#dThx .bk,#dThx .armr,#dThx .eyes,.mk.err .dotw .de svg,.scr.enter>*,.scr.enter *{animation:none!important}}
+/* ---- gift screen B (v47) ---- */
+#s-gift{gap:12px}
+.ghero{width:190px;height:190px;margin:-8px auto -12px;position:relative}
+.ghero svg{position:relative;z-index:1;width:100%;height:100%;overflow:visible;transform-origin:50% 91%;animation:dbreathe 3.4s cubic-bezier(.45,0,.55,1) infinite}
+.ghero:after{content:'';position:absolute;left:50%;bottom:6.5%;width:38%;height:6%;border-radius:50%;background:#2D1838;opacity:.12;transform:translateX(-50%)}
+.ghero .eyes{transform-origin:121px 128px;animation:blink 5.6s 1s infinite}
+.ghero .pres{transform-box:fill-box;transform-origin:50% 100%;animation:pwig 3.4s 1.2s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes pwig{0%,70%,100%{transform:none}76%{transform:rotate(-6deg)}82%{transform:rotate(5deg)}88%{transform:rotate(-3deg)}94%{transform:rotate(1deg)}}
+.ghero.hop svg{animation:tilehop .62s cubic-bezier(.3,0,.3,1)}
+.gh1{text-align:center}
+.gscroll{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:4px -22px 0;padding:4px 22px 8px;scrollbar-width:none;scroll-padding:0 22px}
+.gscroll::-webkit-scrollbar{display:none}
+.gcard2{flex:0 0 116px;height:136px;scroll-snap-align:start;border:0;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:700 15px 'DM Sans',sans-serif;color:var(--plum);cursor:pointer;box-shadow:inset 0 0 0 0 var(--plum);transition:box-shadow .2s,transform .16s cubic-bezier(.2,.8,.2,1)}
+.gcard2 svg{width:72px;height:72px;transform-origin:50% 90%}
+.gcard2[aria-checked=true]{box-shadow:inset 0 0 0 3px var(--plum)}
+.gcard2[aria-checked=true] svg{animation:tilehop .62s cubic-bezier(.3,0,.3,1)}
+.gcard2:active{transform:scale(.96)}
+.gcard2[data-k=coffee]{background:#FFF3D6}.gcard2[data-k=shop]{background:#FDECEF}.gcard2[data-k=dinner]{background:#E3F3E8}.gcard2[data-k=cinema]{background:#EFE7F7}.gcard2[data-k=books]{background:#E6F4FB}
+.gbox{display:flex;flex-direction:column;align-items:center;gap:6px;transition:opacity .25s}
+.gbox.off{opacity:.35;pointer-events:none}
+.gstep{display:flex;align-items:center;justify-content:center;gap:26px;margin-top:4px}
+.gpm{width:52px;height:52px;border-radius:50%;border:0;background:var(--blush);color:var(--plum);font:700 28px/1 'DM Sans',sans-serif;cursor:pointer;transition:transform .16s cubic-bezier(.2,.8,.2,1),opacity .2s}
+.gpm:active{transform:scale(.9)}.gpm:disabled{opacity:.35}
+.gval{min-width:150px;height:72px;overflow:hidden;position:relative;text-align:center}
+.gval b{display:block;font:800 60px/72px 'Bricolage Grotesque',sans-serif;letter-spacing:-.03em}
+.gval b.up{animation:rollup .32s cubic-bezier(.2,.8,.2,1)}.gval b.down{animation:rolldown .32s cubic-bezier(.2,.8,.2,1)}
+@keyframes rollup{from{transform:translateY(60%);opacity:0}to{transform:none;opacity:1}}
+@keyframes rolldown{from{transform:translateY(-60%);opacity:0}to{transform:none;opacity:1}}
+.gwhere{margin:-6px 0 4px;color:var(--mute);font-size:15px}
+.gnote{width:100%;margin-top:4px}
+.gnone{margin:0;text-align:center;color:var(--mute);font-size:15px}
+#s-gift .cta{margin-top:auto}
+.glink{background:none;border:0;font:700 15px 'DM Sans',sans-serif;color:var(--plum);padding:6px;cursor:pointer;margin-top:-6px}
+.gdemo{margin:-6px 0 0;text-align:center;color:var(--mute);font-size:12px;opacity:.8}
+.scr.enter .gcard2{animation:tilein .48s cubic-bezier(.2,.8,.2,1) both}
+.scr.enter .gcard2:nth-child(2){animation-delay:.05s}.scr.enter .gcard2:nth-child(3){animation-delay:.1s}.scr.enter .gcard2:nth-child(4){animation-delay:.15s}.scr.enter .gcard2:nth-child(5){animation-delay:.2s}
+#s-gift.enter .ghero{animation:none}
+@media (prefers-reduced-motion:reduce){.ghero svg,.ghero .eyes,.ghero .pres,.gcard2 svg,.gval b{animation:none!important}}
 /* ---- board polish (v43) ---- */
 #s-welcome{background:var(--paper);color:var(--plum)}
 #s-welcome .inner{text-align:center;gap:14px}
@@ -488,7 +526,7 @@ h1{letter-spacing:-.025em}
     <p>Film a message. They see you life-size in their room.</p>
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You filmed a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ">Make a card</button>
-    <span class="ver">Trial, Version 46</span>
+    <span class="ver">Trial, Version 47</span>
   </div>
 </section>
 
@@ -504,17 +542,18 @@ h1{letter-spacing:-.025em}
 
 <section class="scr" id="s-gift">
   <div class="top"><button class="back" data-go="s-occ" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div><span class="cnt">2 of 5</span></div>
-  <h1>Tuck a gift inside<span class="fs">.</span></h1>
-  <p class="sub">Like slipping a voucher into a card. It waits in a wrapped envelope by your feet, and they tap it to open.</p>
-  <div class="grid" id="gft"></div>
-  <div id="gopts">
-    <p class="lbl">How much?</p>
-    <div class="chips" id="gamt"></div>
-    <label class="lbl" for="gnote" style="display:block;margin-top:14px">A little note with it</label>
-    <div class="field" style="margin-top:8px"><input id="gnote" placeholder="Treat yourself, love you x" maxlength="60" autocomplete="off"></div>
+  <div class="ghero" id="gHero" aria-hidden="true"></div>
+  <h1 class="gh1">Tuck a gift inside<span class="fs">.</span></h1>
+  <div class="gscroll" id="gft" role="radiogroup" aria-label="Gift"></div>
+  <div class="gbox" id="gopts">
+    <div class="gstep"><button class="gpm" id="gMinus" aria-label="Less">&#8722;</button><div class="gval" aria-live="polite"><b id="gVal">£20</b></div><button class="gpm" id="gPlus" aria-label="More">+</button></div>
+    <p class="gwhere" id="gWhere">to spend at cafés near them</p>
+    <div class="field gnote"><input id="gnote" placeholder="Add a note, like: treat yourself x" maxlength="60" autocomplete="off" aria-label="A little note with it"></div>
   </div>
-  <p class="sub" style="font-size:13px">Demo only: no money changes hands in this trial.</p>
-  <button class="cta" id="gnext">Next: film your message</button>
+  <p class="gnone" id="gNoneMsg" hidden>Just you, and that's plenty. Pick one above if you change your mind.</p>
+  <button class="cta" id="gnext">Add the gift</button>
+  <button class="glink" id="gSkip">No gift, just me</button>
+  <p class="gdemo">Demo only: no money changes hands in this trial.</p>
 </section>
 
 <section class="scr" id="s-you">
@@ -683,6 +722,6 @@ h1{letter-spacing:-.025em}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=46"></script>
+<script type="module" src="./app.js?v=47"></script>
 </body>
 </html>

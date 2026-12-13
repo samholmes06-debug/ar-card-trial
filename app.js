@@ -3,7 +3,7 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX } from './dot.js?v=46';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=47';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -50,14 +50,26 @@ function chips(el, map, isOn, onTap) {
 }
 chips($('occ'), OCC, k => st.occ === k, k => { st.occ = k; });
 {
-  const gEl = $('gft');
+  // gift step: Dot holds the present, gifts scroll sideways, one big amount with minus and plus
+  const gEl = $('gft'), STEPS = Object.keys(AMTS).map(Number);
+  const WHERE = { coffee: 'to spend at cafés near them', shop: 'to spend at high-street shops', dinner: 'for dinner at a restaurant near them', cinema: 'for a film night', books: 'to spend at bookshops' };
+  let lastHero = '';
+  const hero = hop => { const k = st.gift === 'none' ? 'nogift' : 'gift'; if (k !== lastHero) { $('gHero').innerHTML = dSvg(DOTG[k]); lastHero = k; } if (hop) { const h = $('gHero'); h.classList.remove('hop'); void h.offsetWidth; h.classList.add('hop'); } };
+  const drawAmt = dir => { const b = $('gVal'); b.textContent = AMTS[st.amt]; b.className = ''; if (dir) { void b.offsetWidth; b.className = dir; } const i = STEPS.indexOf(st.amt); $('gMinus').disabled = i <= 0; $('gPlus').disabled = i >= STEPS.length - 1; };
   const drawG = () => {
-    gEl.innerHTML = Object.entries(GIFTS).map(([k, v]) => `<button class="tile gtile" data-k="${k}" aria-pressed="${st.gift === k}"><svg viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${v.icon}"/></svg><span>${v.name}<small>${v.sub}</small></span></button>`).join('');
-    $('gopts').hidden = st.gift === 'none';
+    gEl.innerHTML = Object.entries(GIFTS).filter(([k]) => k !== 'none').map(([k, v]) => `<button class="gcard2" role="radio" data-k="${k}" aria-checked="${st.gift === k}"><svg viewBox="0 0 100 100" aria-hidden="true">${GIC[k]}</svg>${v.name}</button>`).join('');
+    const none = st.gift === 'none';
+    $('gopts').classList.toggle('off', none); $('gNoneMsg').hidden = !none;
+    $('gWhere').textContent = WHERE[st.gift] || '';
+    $('gnext').textContent = none ? 'Next: film your message' : 'Add the gift';
+    hero();
   };
-  gEl.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { st.gift = b.dataset.k; drawG(); } });
-  drawG();
-  chips($('gamt'), AMTS, k => st.amt === +k, k => { st.amt = +k; });
+  gEl.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === st.gift) return; st.gift = b.dataset.k; buzz(8); drawG(); hero(true); });
+  const step = d => { const i = STEPS.indexOf(st.amt), j = Math.max(0, Math.min(STEPS.length - 1, (i < 0 ? 1 : i) + d)); if (STEPS[j] === st.amt) return; st.amt = STEPS[j]; buzz(6); drawAmt(d > 0 ? 'up' : 'down'); };
+  $('gMinus').onclick = () => step(-1); $('gPlus').onclick = () => step(1);
+  $('gSkip').onclick = () => { st.gift = 'none'; drawG(); $('gnext').click(); };
+  window.drawGift = () => { drawG(); drawAmt(); };
+  drawG(); drawAmt();
 }
 // height lives in Decorate: three presets and a slider. We can't measure real height
 // from an ordinary video without something of known size in shot, so we ask, but only once
@@ -93,6 +105,7 @@ function go(id) {
   scrollTo(0, 0);
   if (id === 's-welcome') $('dWel').innerHTML = dSvg(DOTX.wave);
   if (id === 's-thanks') $('dThx').innerHTML = dSvg(DOTX.aww);
+  if (id === 's-gift' && window.drawGift) window.drawGift();
   if (id === 's-go') summary();
   if (id === 's-deco') openDeco(); else closeDeco();
 }
