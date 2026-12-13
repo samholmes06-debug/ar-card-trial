@@ -147,7 +147,7 @@ async function prepare(file, knownDur) {
     ready = true;
     $('pst').textContent = 'Your twin is ready'; $('pb').style.width = '100%';
     $('pnote').textContent = stats.cropped ? 'Your feet look cut off, so your height may be a little off. Head to toe works best.' : 'Lovely. You can film again any time.';
-    nextBtn.disabled = false; nextBtn.textContent = 'Next: pop round';
+    nextBtn.disabled = false; nextBtn.textContent = 'Next: see it in your room';
   } catch (err) {
     console.error(err);
     $('pst').textContent = 'Hmm, that didn\'t work';
@@ -351,7 +351,7 @@ let xrOK = false;
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-ar').then(s => { xrOK = s; if (!s) noAR(); }).catch(noAR);
 else noAR();
 function noAR() {
-  $('msg2').textContent = 'Hmm, this phone can\'t pop round yet. Open the link in Chrome on an Android phone.'; startBtn.disabled = true;
+  $('msg2').textContent = 'Hmm, this phone can\'t show you in the room yet. Open the link in Chrome on an Android phone.'; startBtn.disabled = true;
 }
 
 startBtn.addEventListener('click', async () => {
@@ -629,7 +629,7 @@ async function startAR() {
   session = await navigator.xr.requestSession('immersive-ar', {
     requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay'], domOverlay: { root: ov },
   });
-  ov.style.display = 'block'; tip.parentElement.style.display = ''; tip.textContent = 'Point your phone at the floor and move it gently side to side';
+  ov.style.display = 'block'; tip.parentElement.style.display = ''; { const n = $('fname').value.trim(); tip.textContent = (n ? `${n}'s dropped in to see you. ` : '') + 'Point your phone at the floor and move it gently side to side'; }
   renderer.xr.setReferenceSpaceType('local');
   await renderer.xr.setSession(session);
   const viewer = await session.requestReferenceSpace('viewer');
@@ -655,7 +655,7 @@ function place() {
   video.currentTime = 0; video.play().catch(() => { video.muted = true; video.play(); syncSound(); });
 }
 
-$('bMove').onclick = () => { $('gcard').classList.remove('on'); placed = false; world.visible = false; tip.parentElement.style.display = ''; tip.textContent = 'Tap the floor to pop round'; video.pause(); };
+$('bMove').onclick = () => { $('gcard').classList.remove('on'); placed = false; world.visible = false; tip.parentElement.style.display = ''; tip.textContent = 'Tap the floor where you\'ll stand'; video.pause(); };
 $('bAgain').onclick = () => { video.currentTime = 0; video.play().catch(() => {}); };
 $('bSound').onclick = () => { video.muted = !video.muted; syncSound(); };
 $('bExit').onclick = () => session && session.end();
@@ -668,10 +668,10 @@ function ukToIntl(n) {
 }
 function showThanks() {
   const name = $('fname').value.trim() || 'them', num = ukToIntl($('fphone').value), link = $('fcall').value.trim();
-  $('tTitle').textContent = `Say thanks to ${name}?`;
+  $('tTitle').textContent = name === 'them' ? 'Say thanks?' : `Say thanks to ${name}?`;
   const okLink = /^https:\/\/call\.whatsapp\.com\//.test(link);
   $('tVideo').hidden = !okLink; if (okLink) $('tVideo').href = link;
-  $('tWa').hidden = !num; if (num) $('tWa').href = `https://wa.me/${num}?text=${encodeURIComponent('Thank you for popping round! That was lovely x')}`;
+  $('tWa').hidden = !num; if (num) $('tWa').href = `https://wa.me/${num}?text=${encodeURIComponent('Thank you for dropping in! That was lovely x')}`;
   $('tRing').hidden = !num; if (num) { $('tRing').href = `tel:+${num}`; $('tRing').textContent = name === 'them' ? 'Ring them' : `Ring ${name}`; }
   $('tNone').hidden = okLink || !!num;
   go('s-thanks');
@@ -688,7 +688,7 @@ function render(t, frame) {
     if (hits.length) {
       const pose = hits[0].getPose(renderer.xr.getReferenceSpace());
       reticle.visible = true; reticle.matrix.fromArray(pose.transform.matrix);
-      tip.textContent = 'Tap the floor to pop round'; searchT = 0;
+      tip.textContent = 'Tap the floor where you\'ll stand'; searchT = 0;
     } else {
       reticle.visible = false;
       if (!searchT) searchT = t; else if (t - searchT > 8) tip.textContent = 'Hmm, we can\'t see the floor. Try somewhere a bit brighter?';
