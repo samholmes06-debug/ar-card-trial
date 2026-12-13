@@ -510,10 +510,10 @@ function showOut() {
   const secs = Math.max(1, Math.round(o.reduce((s, x) => s + Math.min(x.b, trim.tout) - Math.max(x.a, trim.tin), 0)));
   const what = o.some(x => x.what.includes('head')) ? (o.some(x => x.what.includes('feet')) ? 'Head or feet' : 'Your head') : 'Feet';
   $('oosT').textContent = `${what} went out of shot for ${secs} second${secs === 1 ? '' : 's'}`;
-  $('oosS').textContent = 'You can keep it (we\'ll soften the edge), cut that bit out, or film again.';
+  $('oosS').textContent = 'For the most real-looking twin, film again. Or cut that bit out.';
   box.hidden = false; box.classList.remove('done');
 }
-$('oosKeep').onclick = () => { skips = []; $('oos').classList.add('done'); $('oosS').textContent = 'Kept. We\'ll soften the edge where you went out of shot.'; buzz(8); };
+$('oosKeep').onclick = () => { skips = []; $('oos').classList.add('done'); $('oosS').textContent = 'Kept as filmed.'; buzz(8); };
 $('oosCut').onclick = () => {
   // trim it off if it's at the start or end; skip over it if it's in the middle
   skips = [];
@@ -824,7 +824,7 @@ startBtn.addEventListener('click', async () => {
 // Keep the twin the same size and standing on the floor even when the person walks
 // nearer or further from the camera, or their feet/head leave the shot for a bit.
 // Feet in shot: stand the feet on the floor. Feet out of shot: keep the last size and
-// hold the head where it was, and softly fade the cut edge instead of a hard line.
+// hold the head where it was.
 let stdy = null;
 function steady(f) {
   if (!person || !f.box) return;
@@ -843,8 +843,6 @@ function steady(f) {
     person.scale.setScalar(k);
     person.position.set((0.5 - stats.cx) * W * k, stdy.headY - (0.5 - top) * H * k, 0);
   }
-  const u = person.material.uniforms.fade.value;
-  u.set(f.box.bot >= MS - 2 ? 0.14 : 0, f.box.top <= 1 ? 0.06 : 0);
 }
 let renderer, scene, camera, reticle, hitSrc, world, personPivot, person, hatObj, maskTex, propsRoot, anim = [];
 let roomLight = null, lightK = 1, placed = false, session = null, envelope = null, giftOpen = false, hinted = false, lastVT = 0, ctrl = null, giftCode = '', confettiReset = () => {}, searchT = 0;
@@ -892,12 +890,12 @@ function buildWorld() {
   maskTex = new THREE.DataTexture(new Uint8Array(MS * MS), MS, MS, THREE.RedFormat, THREE.UnsignedByteType);
   maskTex.magFilter = maskTex.minFilter = THREE.LinearFilter; maskTex.needsUpdate = true;
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: vt }, mask: { value: maskTex }, tx: { value: new THREE.Vector2(1 / MS, 1 / MS) }, tint: { value: new THREE.Vector3(1, 1, 1) }, fade: { value: new THREE.Vector2(0, 0) } },
+    uniforms: { map: { value: vt }, mask: { value: maskTex }, tx: { value: new THREE.Vector2(1 / MS, 1 / MS) }, tint: { value: new THREE.Vector3(1, 1, 1) } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
     // Edge-aware smoothing: the cut-out mask is low resolution, so each edge pixel looks at
     // its neighbours and trusts the ones whose colour matches its own. Edges snap to
     // real edges in the video instead of showing the mask's blocky steps.
-    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform vec2 tx; uniform vec3 tint; uniform vec2 fade; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform vec2 tx; uniform vec3 tint; varying vec2 vUv;
       void main(){
         #if defined(ALPHA)
         vec4 t0 = texture2D(map, vUv); vec3 c0 = t0.rgb;
@@ -916,9 +914,6 @@ function buildWorld() {
         }
         float a = smoothstep(0.42, 0.68, s / w);
         #endif
-        // soft edge where the video cut someone off (x: bottom, y: top)
-        if (fade.x > 0.0) a *= smoothstep(0.0, fade.x, vUv.y);
-        if (fade.y > 0.0) a *= smoothstep(0.0, fade.y, 1.0 - vUv.y);
         if (a < 0.02) discard;
         gl_FragColor = vec4(c0 * tint, a);
         #include <colorspace_fragment>

@@ -63,7 +63,7 @@ input[type=file]{display:none}
 .oos p{font-size:14px;color:var(--mute);margin:4px 0 10px}
 .oosb{display:flex;gap:6px;flex-wrap:wrap}
 .oosb button{flex:1;min-height:44px;border-radius:999px;border:2px solid var(--plum);background:#fff;color:var(--plum);font:700 14px 'DM Sans',sans-serif;padding:0 8px}
-.oosb #oosKeep{background:var(--plum);color:var(--paper)}
+.oosb #oosAgain{background:var(--plum);color:var(--paper)}
 .oos.done{border-color:var(--line)}.oos.done .oosb{display:none}
 .hq{display:flex;flex-direction:column;gap:2px;border:1.5px dashed var(--line);border-radius:16px;padding:12px 14px;font-size:15px;color:var(--plum);cursor:pointer}
 .hq span{font-size:13px;color:var(--mute)}
@@ -210,7 +210,7 @@ a.cta[hidden]{display:none}
     <h1>Can't be there? Be there anyway.</h1>
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 25</span>
+    <span class="ver">Trial, Version 26</span>
   </div>
 </section>
 
@@ -271,7 +271,7 @@ a.cta[hidden]{display:none}
     <div id="trim" hidden>
       <div class="oos" id="oos" hidden>
         <b id="oosT"></b><p id="oosS"></p>
-        <div class="oosb"><button id="oosKeep">Keep it</button><button id="oosCut">Cut that bit</button><button id="oosAgain">Film again</button></div>
+        <div class="oosb"><button id="oosAgain">Film again</button><button id="oosCut">Cut that bit</button><button id="oosKeep">Keep as is</button></div>
       </div>
       <p class="sub" id="trimNote" style="font-size:14px"></p>
       <p class="sub" id="tlen" style="font-size:14px;font-weight:700;color:var(--plum)"></p>
@@ -371,6 +371,6 @@ a.cta[hidden]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=25"></script>
+<script type="module" src="./app.js?v=26"></script>
 </body>
 </html>
