@@ -325,7 +325,7 @@ for (const id of ['pick', 'proPick']) $(id).addEventListener('change', e => {
 // If the server can't be reached, fall back to the quick cut-out on the phone.
 async function makeTwin(blob, knownDur) {
   if (!CUTOUT_SERVER) return prepare(blob, knownDur);
-  const tok = ++twinJob;
+  const tok = ++twinJob; srcOriginal = null;
   ready = false; nextBtn.disabled = true; nextBtn.textContent = 'Making your twin…'; msg(''); $('trim').hidden = true;
   $('prev').style.display = 'grid'; $('pst').textContent = 'Making your twin…'; $('pb').style.width = '0';
   $('pnote').textContent = 'Sending your video. Keep this screen open.';
@@ -1196,6 +1196,16 @@ function showThanks() {
   go('s-thanks');
 }
 $('tAgain').onclick = () => go('s-go');
+// Keep the message: the original video, with sound. Uses the phone's share sheet
+// (Save to Photos / Files / Drive) where it can, otherwise a normal download.
+$('tSave').onclick = async () => {
+  const b = srcOriginal || srcFile; if (!b) return;
+  const type = b.type || 'video/mp4', name = 'message-' + new Date().toISOString().slice(0, 10) + (/webm/.test(type) ? '.webm' : '.mp4');
+  const f = new File([b], name, { type });
+  try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Your message' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
 function syncSound() { $('bSound').textContent = video.muted ? 'Sound on' : 'Sound off'; }
 
 let lastFrame = null;
