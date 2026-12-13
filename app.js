@@ -204,6 +204,9 @@ function drawTimeline() {
     }
     x.restore();
   }
+  // coral marks where someone went out of shot
+  x.fillStyle = 'rgba(255,90,78,.9)';
+  for (const o of outs) x.fillRect(o.a / d * W, H - 5, Math.max(3, (o.b - o.a) / d * W), 5);
   wave.width = W * r; wave.height = wave.clientHeight * r;
   const wx = wave.getContext('2d'), WH = wave.height; wx.clearRect(0, 0, wave.width, WH);
   if (peaks) {
@@ -369,7 +372,7 @@ async function makeTwin(blob, knownDur) {
 let twinJob = 0, srcOriginal = null;
 
 async function prepare(file, knownDur, isPro) {
-  pro = isPro || false;
+  pro = isPro || false; stdy = null;
   msg(''); ready = false; frames = []; stats = null; thumbs = []; peaks = null; talk = null; guess = null; srcFile = pro === 'alpha' && srcOriginal ? srcOriginal : file;
   nextBtn.disabled = true; nextBtn.textContent = 'Getting your twin ready…';
   $('prev').style.display = 'grid'; $('pst').textContent = 'Getting ready…'; $('pb').style.width = '0';
@@ -388,13 +391,15 @@ async function prepare(file, knownDur, isPro) {
     scanFrames();
     if (frames.filter(f => f.box).length < frames.length * 0.3) throw new Error('noperson');
     trim = autoTrim() || { tin: 0, tout: video.dur };
+    findOut(); skips = [];
     stats = measure(trim.tin, trim.tout) || measure();
     if (!stats) throw new Error('noperson');
     showTrim();
     video.loop = true; video.muted = false; video.currentTime = 0; video.pause();
     ready = true;
     $('pst').textContent = 'Your twin is ready'; $('pb').style.width = '100%';
-    $('pnote').textContent = stats.cropped ? 'Your feet look cut off, so your height may be a little off. Head to toe works best.' : 'Lovely. You can film again any time.';
+    $('pnote').textContent = 'Lovely. You can film again any time.';
+    showOut();
     nextBtn.disabled = false; nextBtn.textContent = 'Next: see it in your room';
   } catch (err) {
     console.error(err);
@@ -487,6 +492,41 @@ function scanFrames() {
   if (first) for (const f of frames) { if (!f.head) f.head = first.head; else break; }
 }
 const med = a => { const s = [...a].sort((p, q) => p - q); return s[s.length >> 1]; };
+// Bits of the video where someone's feet or head went out of shot.
+// Each frame gets f.out ('feet' | 'head' | ''), and we group them into stretches.
+let outs = [], skips = [];
+function findOut() {
+  for (const f of frames) f.out = !f.box ? '' : f.box.bot >= MS - 2 ? 'feet' : f.box.top <= 1 ? 'head' : '';
+  outs = []; let cur = null;
+  for (const f of frames) {
+    if (f.out) { if (cur && f.t - cur.b < 0.4) { cur.b = f.t; cur.kinds.add(f.out); } else { cur = { a: f.t, b: f.t, kinds: new Set([f.out]) }; outs.push(cur); } }
+  }
+  outs = outs.filter(o => o.b - o.a >= 0.4).map(o => ({ a: Math.max(0, o.a - 0.1), b: Math.min(video.dur, o.b + 0.15), what: o.kinds.has('head') ? (o.kinds.has('feet') ? 'head and feet' : 'head') : 'feet' }));
+}
+const outsInTrim = () => outs.filter(o => o.b > trim.tin && o.a < trim.tout);
+function showOut() {
+  const o = outsInTrim(), box = $('oos');
+  if (!o.length) { box.hidden = true; return; }
+  const secs = Math.max(1, Math.round(o.reduce((s, x) => s + Math.min(x.b, trim.tout) - Math.max(x.a, trim.tin), 0)));
+  const what = o.some(x => x.what.includes('head')) ? (o.some(x => x.what.includes('feet')) ? 'Head or feet' : 'Your head') : 'Feet';
+  $('oosT').textContent = `${what} went out of shot for ${secs} second${secs === 1 ? '' : 's'}`;
+  $('oosS').textContent = 'You can keep it (we\'ll soften the edge), cut that bit out, or film again.';
+  box.hidden = false; box.classList.remove('done');
+}
+$('oosKeep').onclick = () => { skips = []; $('oos').classList.add('done'); $('oosS').textContent = 'Kept. We\'ll soften the edge where you went out of shot.'; buzz(8); };
+$('oosCut').onclick = () => {
+  // trim it off if it's at the start or end; skip over it if it's in the middle
+  skips = [];
+  for (const o of outsInTrim()) {
+    if (o.a <= trim.tin + 0.5) trim.tin = Math.min(o.b, trim.tout - 1);
+    else if (o.b >= trim.tout - 0.5) trim.tout = Math.max(o.a, trim.tin + 1);
+    else skips.push({ a: o.a, b: o.b });
+  }
+  stats = measure(trim.tin, trim.tout) || stats; trimLabel(); buzz(8);
+  $('oos').classList.add('done'); $('oosS').textContent = 'Done. That bit is cut out.';
+};
+$('oosAgain').onclick = () => { $('oos').hidden = true; (filmMode === 'helper' ? $('filmHelper') : $('filmSelf')).click(); };
+
 function autoTrim() {
   const hs = frames.filter(f => f.box).map(f => f.box.bot - f.box.top);
   if (!hs.length) return null;
@@ -506,7 +546,8 @@ function autoTrim() {
   return { tin: Math.max(0, frames[best[0]].t - 0.1), tout: Math.min(video.dur, frames[best[1]].t + 0.15) };
 }
 function measure(tin = 0, tout = 1e9) {
-  const fs = frames.filter(f => f.box && f.t >= tin && f.t <= tout);
+  const all = frames.filter(f => f.box && f.t >= tin && f.t <= tout), full = all.filter(f => !f.out);
+  const fs = full.length >= 3 ? full : all;
   if (fs.length < 3) return null;
   const bot = med(fs.map(f => f.box.bot));
   return { top: med(fs.map(f => f.box.top)) / MS, bot: (bot + 1) / MS, cx: med(fs.map(f => f.box.cx)) / MS, cropped: bot >= MS - 3 };
@@ -780,6 +821,31 @@ startBtn.addEventListener('click', async () => {
   startAR().catch(e => { console.error(e); $('msg2').textContent = 'Hmm, that didn\'t start. Try again? (' + e.message + ')'; });
 });
 
+// Keep the twin the same size and standing on the floor even when the person walks
+// nearer or further from the camera, or their feet/head leave the shot for a bit.
+// Feet in shot: stand the feet on the floor. Feet out of shot: keep the last size and
+// hold the head where it was, and softly fade the cut edge instead of a hard line.
+let stdy = null;
+function steady(f) {
+  if (!person || !f.box) return;
+  const { W, H } = personPivot.userData, base = stats.bot - stats.top;
+  const top = f.box.top / MS, bot = (f.box.bot + 1) / MS;
+  if (!stdy) stdy = { k: 1, headY: null };
+  if (!f.out) {
+    const want = Math.max(0.6, Math.min(1.6, base / Math.max(0.05, bot - top)));
+    stdy.k += (want - stdy.k) * 0.25;   // ease, so mask wobble doesn't make them pulse
+    const k = stdy.k;
+    person.scale.setScalar(k);
+    person.position.set((0.5 - stats.cx) * W * k, H * k / 2 - (1 - bot) * H * k, 0);
+    stdy.headY = person.position.y + (0.5 - top) * H * k;
+  } else if (f.out === 'feet' && stdy.headY != null) {
+    const k = stdy.k;
+    person.scale.setScalar(k);
+    person.position.set((0.5 - stats.cx) * W * k, stdy.headY - (0.5 - top) * H * k, 0);
+  }
+  const u = person.material.uniforms.fade.value;
+  u.set(f.box.bot >= MS - 2 ? 0.14 : 0, f.box.top <= 1 ? 0.06 : 0);
+}
 let renderer, scene, camera, reticle, hitSrc, world, personPivot, person, hatObj, maskTex, propsRoot, anim = [];
 let roomLight = null, lightK = 1, placed = false, session = null, envelope = null, giftOpen = false, hinted = false, lastVT = 0, ctrl = null, giftCode = '', confettiReset = () => {}, searchT = 0;
 
@@ -826,12 +892,12 @@ function buildWorld() {
   maskTex = new THREE.DataTexture(new Uint8Array(MS * MS), MS, MS, THREE.RedFormat, THREE.UnsignedByteType);
   maskTex.magFilter = maskTex.minFilter = THREE.LinearFilter; maskTex.needsUpdate = true;
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: vt }, mask: { value: maskTex }, tx: { value: new THREE.Vector2(1 / MS, 1 / MS) }, tint: { value: new THREE.Vector3(1, 1, 1) } },
+    uniforms: { map: { value: vt }, mask: { value: maskTex }, tx: { value: new THREE.Vector2(1 / MS, 1 / MS) }, tint: { value: new THREE.Vector3(1, 1, 1) }, fade: { value: new THREE.Vector2(0, 0) } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
     // Edge-aware smoothing: the cut-out mask is low resolution, so each edge pixel looks at
     // its neighbours and trusts the ones whose colour matches its own. Edges snap to
     // real edges in the video instead of showing the mask's blocky steps.
-    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform vec2 tx; uniform vec3 tint; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform vec2 tx; uniform vec3 tint; uniform vec2 fade; varying vec2 vUv;
       void main(){
         #if defined(ALPHA)
         vec4 t0 = texture2D(map, vUv); vec3 c0 = t0.rgb;
@@ -850,6 +916,9 @@ function buildWorld() {
         }
         float a = smoothstep(0.42, 0.68, s / w);
         #endif
+        // soft edge where the video cut someone off (x: bottom, y: top)
+        if (fade.x > 0.0) a *= smoothstep(0.0, fade.x, vUv.y);
+        if (fade.y > 0.0) a *= smoothstep(0.0, fade.y, 1.0 - vUv.y);
         if (a < 0.02) discard;
         gl_FragColor = vec4(c0 * tint, a);
         #include <colorspace_fragment>
@@ -1152,15 +1221,18 @@ function render(t, frame) {
   if (placed) {
     // match the cut-out to the current video frame
     if (video.currentTime > trim.tout || video.currentTime < trim.tin - 0.2) video.currentTime = trim.tin;
+    for (const k of skips) if (video.currentTime > k.a && video.currentTime < k.b) video.currentTime = k.b;
     const vt = video.currentTime;
     let lo = 0, hi = frames.length - 1;
     while (lo < hi) { const m = (lo + hi + 1) >> 1; if (frames[m].t <= vt + 0.02) lo = m; else hi = m - 1; }
     const f = frames[lo];
     if (f !== lastFrame) {
       lastFrame = f; maskTex.image.data.set(f.m); maskTex.needsUpdate = true;
+      steady(f);
       if (hatObj) {
         const { W, H } = personPivot.userData;
-        hatObj.position.set((f.head.x - 0.5) * W, (0.5 - f.head.y) * H - 0.06, 0.04);
+        const k = person.scale.x;
+        hatObj.position.set(person.position.x + (f.head.x - 0.5) * W * k, person.position.y + (0.5 - f.head.y) * H * k - 0.06, 0.04);
       }
     }
     // turn the person to face the phone
