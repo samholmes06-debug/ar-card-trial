@@ -3,7 +3,7 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX } from './dot.js?v=43';
+import { DOT, DOTX } from './dot.js?v=44';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -691,7 +691,7 @@ $('cVoice').onclick = () => { voiceOn = !voiceOn; $('cVoice').textContent = voic
 $('cLens').onclick = () => { if (rec || !backCams.length) return; lensIdx = (lensIdx + 1) % backCams.length; openCam(); };
 $('cFlip').onclick = () => { if (rec || counting) return; flipBlur(); facing = facing === 'user' ? 'environment' : 'user'; lensIdx = 0; cap.className = facing === 'user' ? 'mirror' : ''; openCam(); };
 // A friend filming: records straight away, like the normal camera. Filming yourself: 10 seconds to get in place.
-$('shut').onclick = () => rec ? stopRec() : counting ? (counting = false, cap.classList.remove('cnt'), ctip.textContent = 'Cancelled. Tap record when you\'re ready') : filmMode === 'helper' ? startRec() : countdown(10);
+$('shut').onclick = () => (buzz(15), 0) || rec ? stopRec() : counting ? (counting = false, cap.classList.remove('cnt'), ctip.textContent = 'Cancelled. Tap record when you\'re ready') : filmMode === 'helper' ? startRec() : countdown(10);
 addEventListener('resize', () => cap.style.display === 'block' && drawGuide());
 
 // Chrome on Android reads width/height in the camera sensor's own (landscape) terms,
@@ -876,6 +876,7 @@ async function countdown(secs = 3) {
   for (let n = secs; n > 0; n--) {
     cnum.textContent = n;
     if (n <= 3 || (n === 5 && secs > 5)) speak(String(n));
+    if (n <= 3) buzz(6);
     await new Promise(r => setTimeout(r, 1000));
     if (!counting) { cnum.textContent = ''; return; }
   }
@@ -900,7 +901,7 @@ function startRec() {
     review(blob, dur, mirror);
   };
   if ('speechSynthesis' in window) speechSynthesis.cancel();
-  cv.requestVideoFrameCallback(paint); rec.start(500); recT0 = performance.now(); cap.classList.add('rec'); cap.classList.remove('ok');
+  cv.requestVideoFrameCallback(paint); rec.start(500); buzz(20); recT0 = performance.now(); cap.classList.add('rec'); cap.classList.remove('ok');
   ctip.textContent = '';
   // a quiet timer: turns green once it's a good length (10 to 20 seconds), amber near the end
   const tick = () => {
@@ -957,7 +958,7 @@ const clearDraft = () => kv('del');
   };
   $('draftDel').onclick = () => { clearDraft(); $('draft').hidden = true; };
 })();
-function stopRec() { if (rec && rec.state === 'recording') rec.stop(); }
+function stopRec() { if (rec && rec.state === 'recording') { buzz([12, 60, 12]); rec.stop(); } }
 
 // ---------- AR ----------
 let xrOK = false;
