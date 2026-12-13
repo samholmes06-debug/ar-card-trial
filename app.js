@@ -57,12 +57,23 @@ const msg = t => $('msg').textContent = t || '';
 const startBtn = $('start');
 
 let segmenterP = null;
+// The model returns a mask the size of its input, so feed it a small MS x MS copy of the frame.
+const segC = document.createElement('canvas'); segC.width = segC.height = MS;
+const segX = segC.getContext('2d', { willReadFrequently: true });
+function segFrame(seg, src, ts, cb) {
+  segX.drawImage(src, 0, 0, MS, MS);
+  seg.segmentForVideo(segC, ts, res => {
+    const m = res.confidenceMasks[0];
+    if (m.width !== MS || m.height !== MS) return;
+    cb(m.getAsFloat32Array()); // chance each pixel is the person
+  });
+}
 function getSegmenter() {
   if (!segmenterP) segmenterP = (async () => {
     const { FilesetResolver, ImageSegmenter } = await import('./vendor/vision_bundle.mjs');
     const fs = await FilesetResolver.forVisionTasks(new URL('./vendor/wasm', location.href).href);
     const opts = d => ({
-      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite', delegate: d },
+      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite', delegate: d },
       runningMode: 'VIDEO', outputConfidenceMasks: true, outputCategoryMask: false,
     });
     try { return await ImageSegmenter.createFromOptions(fs, opts('GPU')); }
@@ -109,16 +120,16 @@ function cutOut(seg) {
     const mc = document.createElement('canvas'); mc.width = mc.height = MS;
     const mx = mc.getContext('2d'), img = mx.createImageData(MS, MS);
     pc.height = Math.round(pc.width * video.videoHeight / video.videoWidth);
-    let last = -1, lastTs = 0;
+    let last = -1, lastTs = 0, finished = false;
     const onFrame = (now, meta) => {
+      if (finished) return;
       const t = meta.mediaTime;
       if (t - last >= 0.045) {
         last = t;
-        lastTs = Math.max(lastTs + 1, Math.round(performance.now()));
-        seg.segmentForVideo(video, lastTs, res => {
-          const bg = res.confidenceMasks[0].getAsFloat32Array();
+        lastTs = segTs = Math.max(segTs + 1, Math.round(performance.now()));
+        segFrame(seg, video, lastTs, pp => {
           const m = new Uint8Array(MS * MS);
-          for (let i = 0; i < m.length; i++) { const a = 255 - Math.round(bg[i] * 255); m[i] = a; img.data[i * 4 + 3] = a; }
+          for (let i = 0; i < m.length; i++) { const a = Math.round(pp[i] * 255); m[i] = a; img.data[i * 4 + 3] = a; }
           frames.push({ t, m });
           // preview: video drawn only where the person is
           mx.putImageData(img, 0, 0);
@@ -128,9 +139,9 @@ function cutOut(seg) {
         $('pst').textContent = 'Cutting out the person…';
         $('pb').style.width = Math.min(99, 100 * t / video.dur) + '%';
       }
-      if (!video.ended) video.requestVideoFrameCallback(onFrame);
+      if (!video.ended && !finished) video.requestVideoFrameCallback(onFrame);
     };
-    video.onended = () => { frames.sort((a, b) => a.t - b.t); frames.length ? done() : fail(new Error('noperson')); };
+    video.onended = () => { finished = true; video.onended = null; frames.sort((a, b) => a.t - b.t); frames.length ? done() : fail(new Error('noperson')); };
     if (!('requestVideoFrameCallback' in video)) return fail(new Error('old'));
     video.requestVideoFrameCallback(onFrame);
     video.play().catch(fail);
@@ -169,7 +180,7 @@ function measure() {
 const cap = $('cap'), cv = $('cv'), sil = $('sil'), ctip = $('ctip'), cnum = $('cnum'), ctime = $('ctime');
 const BODY = 'M45 31 C40 33 33 34 29 38 C25 42 24 50 23.5 60 L21 100 L21.5 118 L27 118 L29 100 L31 72 L33 110 L32 128 L34 190 L36 246 L29 251 L30 254 L46 254 L47 246 L48.5 140 L50 135 L51.5 140 L53 246 L54 254 L70 254 L71 251 L64 246 L66 190 L68 128 L67 110 L69 72 L71 100 L73 118 L78.5 118 L79 100 L76.5 60 C76 50 75 42 71 38 C67 34 60 33 55 31 Z';
 const GUIDE = { top: 0.06, bot: 0.95 };   // where head and feet should be, as a share of the frame height
-let camStream = null, facing = 'user', rec = null, chunks = [], recT0 = 0, checkTimer = 0, goodSince = 0, counting = false;
+let segTs = 0, camStream = null, facing = 'user', rec = null, chunks = [], recT0 = 0, checkTimer = 0, goodSince = 0, counting = false;
 
 $('film').addEventListener('click', openCam);
 $('cClose').onclick = closeCam;
@@ -212,10 +223,10 @@ function drawGuide() {
 
 function check(seg) {
   if (!camStream || rec || cv.readyState < 2) return;
-  seg.segmentForVideo(cv, performance.now(), res => {
-    const bg = res.confidenceMasks[0].getAsFloat32Array();
+  segTs = Math.max(segTs + 1, Math.round(performance.now()));
+  segFrame(seg, cv, segTs, pp => {
     let top = -1, bot = -1, sx = 0, n = 0;
-    for (let y = 0; y < MS; y++) { let c = 0; for (let x = 0; x < MS; x++) if (bg[y * MS + x] < 0.5) { c++; sx += x; n++; } if (c > 2) { if (top < 0) top = y; bot = y; } }
+    for (let y = 0; y < MS; y++) { let c = 0; for (let x = 0; x < MS; x++) if (pp[y * MS + x] > 0.5) { c++; sx += x; n++; } if (c > 2) { if (top < 0) top = y; bot = y; } }
     let tipText, ok = false;
     if (n < 200) tipText = 'Stand in the outline, head to toe';
     else {
@@ -539,7 +550,7 @@ function render(t, frame) {
       lastFrame = f; maskTex.image.data.set(f.m); maskTex.needsUpdate = true;
       if (hatObj) {
         const { W, H } = personPivot.userData;
-        hatObj.position.set((f.head.x - 0.5) * W, (0.5 - f.head.y) * H - 0.035, 0.04);
+        hatObj.position.set((f.head.x - 0.5) * W, (0.5 - f.head.y) * H - 0.06, 0.04);
       }
     }
     // turn the person to face the phone
