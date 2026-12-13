@@ -217,6 +217,17 @@ h1{font-size:32px;line-height:1.05}
 @keyframes dgr{0%{opacity:1}22%{opacity:0}74%{opacity:1}}
 .dotw .dj{animation-timing-function:ease-in-out}
 @media (prefers-reduced-motion:reduce){.mk.busy .dj,.mk.busy .dsh,.mk.busy .da,.mk.busy .dg{animation:none}}
+.fs{color:#F5476A}
+.dhero{width:230px;height:230px;margin:0 auto;position:relative}.dhero.sm{width:170px;height:170px}
+.dhero svg{position:relative;z-index:1;width:100%;height:100%;overflow:visible;animation:dbob 2.4s ease-in-out infinite;transform-origin:50% 92%}
+.dhero:after{content:'';position:absolute;left:50%;bottom:6%;width:36%;height:6%;border-radius:50%;background:#000;opacity:.22;transform:translateX(-50%);animation:dbsh 2.4s ease-in-out infinite}
+@keyframes dbob{0%,100%{transform:translateY(0) scale(1,1)}45%{transform:translateY(-8px) scale(.98,1.02)}90%{transform:translateY(0) scale(1.03,.97)}}
+@keyframes dbsh{0%,100%{transform:translateX(-50%) scale(1)}45%{transform:translateX(-50%) scale(.85)}}
+.tile .dt{width:64px;height:64px;overflow:visible;margin:-6px 0 -4px -6px}
+.tile[aria-pressed=true] .dt{animation:dpop .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes dpop{0%{transform:scale(.8,1.15)}55%{transform:scale(1.12,.9)}100%{transform:scale(1)}}
+.mk.err .dotw .dg{opacity:0}.mk.err .dotw .da{opacity:0}.dotw .de{display:none}.mk.err .dotw .de{display:block}
+@media (prefers-reduced-motion:reduce){.dhero svg,.dhero:after,.tile[aria-pressed=true] .dt{animation:none}}
 #pc{filter:drop-shadow(0 0 2px rgba(255,220,150,.9)) drop-shadow(0 0 14px rgba(255,184,46,.55))}
 #prev .mkpic canvas{display:block;width:100%!important;height:auto!important;border-radius:0}
 .scanl{position:absolute;left:0;right:0;height:60px;top:-60px;background:linear-gradient(transparent,rgba(255,184,46,.6) 50%,transparent);animation:scan 1.8s ease-in-out infinite}
@@ -402,29 +413,14 @@ a.cta[hidden]{display:none}
 <section class="scr on" id="s-welcome">
   <div class="inner">
     <div class="logo">
-      <svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 46V22a16 16 0 0 1 32 0v24z" fill="#FFB82E"/><circle cx="24" cy="21" r="5" fill="#2D1838"/><path d="M15.5 46v-9a8.5 8.5 0 0 1 17 0v9z" fill="#2D1838"/><circle cx="41" cy="7" r="3.2" fill="#FF5A4E"/></svg>
-      <span class="wm" data-brand>name tbc</span>
+      <span class="wm"><span data-brand>name tbc</span><span class="fs">.</span></span>
     </div>
-    <div class="hero">
-      <svg viewBox="0 0 320 300" aria-hidden="true">
-        <rect x="0" y="262" width="320" height="38" rx="6" fill="#3E2A4B"/>
-        <path d="M90 270V120a70 70 0 0 1 140 0v150z" fill="#FFB82E"/>
-        <circle cx="160" cy="118" r="20" fill="#2D1838"/>
-        <path d="M124 270v-90a36 36 0 0 1 72 0v90z" fill="#2D1838"/>
-        <path d="M262 150c-14 0-24-12-24-28s10-30 24-30 24 14 24 30-10 28-24 28z" fill="#FF5A4E"/>
-        <path d="M262 150q-6 30 4 60t-2 60" stroke="#E9DDEE" stroke-width="2" fill="none"/>
-        <path d="M40 120c-11 0-19-9-19-22s8-23 19-23 19 10 19 23-8 22-19 22z" fill="#FFE9E1"/>
-        <path d="M40 120q8 40-4 80t6 70" stroke="#E9DDEE" stroke-width="2" fill="none"/>
-        <g fill="#FFB82E"><rect x="58" y="40" width="8" height="5" rx="1" transform="rotate(30 62 42)"/><rect x="246" y="60" width="8" height="5" rx="1" transform="rotate(-20 250 62)"/></g>
-        <g fill="#FF5A4E"><rect x="110" y="24" width="8" height="5" rx="1" transform="rotate(-35 114 26)"/><rect x="290" y="200" width="8" height="5" rx="1" transform="rotate(15 294 202)"/></g>
-        <g fill="#FFE9E1"><rect x="214" y="22" width="8" height="5" rx="1" transform="rotate(40 218 24)"/><rect x="18" y="196" width="8" height="5" rx="1"/></g>
-      </svg>
-    </div>
-    <h1>Can't be there? Be there anyway.</h1>
+    <div class="hero"><div class="dhero" id="dWel" aria-hidden="true"></div></div>
+    <h1>Can't be there? Be there anyway<span class="fs">.</span></h1>
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You filmed a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 41</span>
+    <span class="ver">Trial, Version 42</span>
   </div>
 </section>
 
@@ -545,7 +541,7 @@ a.cta[hidden]{display:none}
 </section>
 <section class="scr" id="s-thanks">
   <div class="top"><span></span></div>
-  <div class="hero" style="flex:none;min-height:0"><svg viewBox="0 0 120 120" style="width:96px;height:96px" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#2D1838"/><path d="M32 104V58a28 28 0 0 1 56 0v46z" fill="#FFB82E"/><circle cx="60" cy="56" r="9" fill="#2D1838"/><path d="M45 104V88a15 15 0 0 1 30 0v16z" fill="#2D1838"/><circle cx="92" cy="26" r="6" fill="#FF5A4E"/></svg></div>
+  <div class="dhero sm" id="dThx" aria-hidden="true"></div>
   <h1 id="tTitle" style="text-align:center">Say thanks to Sam?</h1>
   <p class="sub" style="text-align:center">They'd love to hear from you. One tap and you're through.</p>
   <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
@@ -619,6 +615,6 @@ a.cta[hidden]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=41"></script>
+<script type="module" src="./app.js?v=42"></script>
 </body>
 </html>

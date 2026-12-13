@@ -3,7 +3,7 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT } from './dot.js?v=41';
+import { DOT, DOTX } from './dot.js?v=42';
 
 const $ = id => document.getElementById(id);
 
@@ -39,7 +39,7 @@ function chips(el, map, isOn, onTap) {
   const draw = () => {
     el.innerHTML = Object.entries(map).map(([k, v]) => typeof v === 'string'
       ? `<button class="chip" data-k="${k}" aria-pressed="${isOn(k)}">${v}</button>`
-      : `<button class="tile" data-k="${k}" aria-pressed="${isOn(k)}"><svg viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${v.icon}"/></svg>${v.name}</button>`).join('');
+      : `<button class="tile" data-k="${k}" aria-pressed="${isOn(k)}">${DOT[k] ? `<svg class="dt" viewBox="-10 -10 260 260" aria-hidden="true">${DOT[k][0]}</svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${v.icon}"/></svg>`}${v.name}</button>`).join('');
   };
   el.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { onTap(b.dataset.k); draw(); } });
   draw();
@@ -443,7 +443,9 @@ function bgUI() {
 }
 let twinJob = 0, srcOriginal = null;
 
-function drawDot() { const d = DOT[st.occ] || DOT.justbecause, v = '-10 -10 260 260', g = x => `<svg viewBox="${v}">${x}</svg>`; $('dotw').innerHTML = `<i class="dsh"></i><div class="dj"><div class="dg">${g(d[0])}</div><div class="da">${g(d[1])}</div></div>`; }
+function drawDot() { const d = DOT[st.occ] || DOT.justbecause, v = '-10 -10 260 260', g = x => `<svg viewBox="${v}">${x}</svg>`; $('dotw').innerHTML = `<i class="dsh"></i><div class="dj"><div class="dg">${g(d[0])}</div><div class="da">${g(d[1])}</div><div class="de">${g(DOTX.err)}</div></div>`; $('prev').classList.remove('err'); }
+const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
+$('dWel').innerHTML = dSvg(DOTX.wave); $('dThx').innerHTML = dSvg(DOTX.aww);
 async function prepare(file, knownDur, isPro) {
   pro = isPro || false; stdy = null;
   msg(''); ready = false; frames = []; stats = null; thumbs = []; peaks = null; talk = null; guess = null; srcFile = pro === 'alpha' && srcOriginal ? srcOriginal : file;
@@ -480,7 +482,7 @@ async function prepare(file, knownDur, isPro) {
     trySwap();
   } catch (err) {
     console.error(err);
-    $('pst').textContent = 'Hmm, that didn\'t work'; $('prev').classList.remove('busy'); $('mkerr').hidden = false;
+    $('pst').textContent = 'Hmm, that didn\'t work'; $('prev').classList.remove('busy'); $('prev').classList.add('err'); $('mkerr').hidden = false;
     nextBtn.textContent = 'Film yourself first';
     console.error(err); $('pnote').textContent = 'Details: ' + (err && err.message || err) + (segErr ? ' / ' + segErr : '') + ` / frames ${frames.length}`;
     msg({ long: 'Keep it under 40 seconds, short and sweet works best.', noperson: 'We couldn\'t spot anyone in that video. Try filming them head to toe.', video: 'That video format couldn\'t be opened. Try another one.' }[err.message]
