@@ -29,9 +29,14 @@ export default {
       let m = p.match(/^\/cutout\/([a-z0-9-]{20,})$/);
       if (req.method === 'GET' && m) return await checkCutout(m[1], env, url, cors);
       m = p.match(/^\/f\/((?:in|out)\/[a-z0-9-]{20,}\.(?:mp4|webm|mov))$/);
-      if ((req.method === 'GET' || req.method === 'HEAD') && m) return await serveFile(req, env, m[1], cors);
+      if ((req.method === 'GET' || req.method === 'HEAD') && m) {
+        const r = await serveFile(req, env, m[1], cors);
+        if (env.DEBUG) await env.BUCKET.put('meta/last-file-request.json', JSON.stringify({ at: new Date().toISOString(), method: req.method, path: p, headers: Object.fromEntries(req.headers), status: r.status, out: Object.fromEntries(r.headers) }));
+        return r;
+      }
       m = p.match(/^\/hook\/([a-z0-9-]{20,})$/);
       if (req.method === 'POST' && m) return await falHook(req, m[1], env, url, cors);
+      if (env.DEBUG && p.startsWith('/f/')) await env.BUCKET.put('meta/last-miss.json', JSON.stringify({ at: new Date().toISOString(), method: req.method, path: p, headers: Object.fromEntries(req.headers) }));
       if (p === '/') return json({ ok: true, service: 'twin-cutout' }, 200, cors);
       return json({ error: 'not found' }, 404, cors);
     } catch (e) {
@@ -123,6 +128,11 @@ async function checkCutout(id, env, url, cors) {
 }
 
 async function falHook(req, id, env, url, cors) {
+  try { return await falHook2(req, id, env, url, cors); }
+  catch (e) { if (env.DEBUG) await env.BUCKET.put('meta/hook-error.json', JSON.stringify({ at: new Date().toISOString(), id, error: String(e && e.stack || e) })); throw e; }
+}
+async function falHook2(req, id, env, url, cors) {
+  if (env.DEBUG) await env.BUCKET.put('meta/hook-seen.json', JSON.stringify({ at: new Date().toISOString(), id }));
   const o = await env.BUCKET.get(`jobs/${id}.json`);
   if (!o) return json({ error: 'not found' }, 404, cors);
   const job = await o.json();
@@ -140,9 +150,11 @@ async function finish(job, out, env) {
     job.status = 'failed'; job.error = 'no video came back: ' + JSON.stringify(out).slice(0, 400);
   } else {
     const v = await fetch(file.url);
-    const ext = /webm/.test(file.content_type || file.url) ? 'webm' : /quicktime|\.mov/.test(file.content_type || file.url) ? 'mov' : 'mp4';
+    const kind = (file.content_type || '') + ' ' + (file.file_name || '') + ' ' + file.url;
+    const ext = /webm/.test(kind) ? 'webm' : /quicktime|\.mov/.test(kind) ? 'mov' : 'mp4';
     job.outKey = `out/${job.id}.${ext}`;
-    await env.BUCKET.put(job.outKey, v.body, { httpMetadata: { contentType: file.content_type || `video/${ext}` } });
+    if (!v.ok) throw new Error("download " + v.status);
+    await env.BUCKET.put(job.outKey, await v.arrayBuffer(), { httpMetadata: { contentType: /^video\//.test(file.content_type || '') ? file.content_type : `video/${ext}` } });
     job.status = 'done'; job.raw = out; job.done = Date.now();
     // Best effort: remove fal's copies (needs an admin key; otherwise they expire in an hour).
     await fetch(`https://api.fal.ai/v1/models/requests/${job.fal.id}/payloads`, { method: 'DELETE', headers: { Authorization: `Key ${env.FAL_KEY}` } }).then(r => { job.falDelete = r.status; }).catch(() => {});

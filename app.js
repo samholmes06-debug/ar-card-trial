@@ -92,7 +92,7 @@ let pro = false;
 const vW = () => pro === 'sbs' ? video.videoWidth / 2 : video.videoWidth;
 
 // Full-quality cut-out server (Cloudflare Worker -> fal.ai). Empty = cut out on the phone only.
-const CUTOUT_SERVER = '';
+const CUTOUT_SERVER = 'https://twin-cutout.twintrial.workers.dev';
 // Add ?model=bria or ?model=birefnet to the page address to try another cut-out model.
 const CUTOUT_MODEL = new URLSearchParams(location.search).get('model') || '';
 let thumbs = [], peaks = null, peaksDur = 1, srcFile = null, video = null, frames = [], stats = null, ready = false, trim = { tin: 0, tout: 30 };
