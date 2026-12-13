@@ -91,7 +91,10 @@ function go(id) {
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 nextBtn.onclick = () => go('s-deco');
 $('gnext').onclick = () => openFilm();
-function openFilm() { go('s-you'); $('prev').classList.remove('done'); $('pst').textContent = ''; $('pnote').textContent = ''; $('pb').style.width = '0'; $('mkerr').hidden = true; setMode(filmMode === 'self' ? 'self' : 'helper'); }
+const FILM_T = { birthday: ['Say happy birthday to', 'Happy birthday to'], anniversary: ['Wish a happy anniversary to', 'Happy anniversary to'], christmas: ['Wish a merry Christmas to', 'Merry Christmas to'], congrats: ['Say congratulations to', 'Congratulations to'], thanks: ['Say thank you to', 'Thank you to'], justbecause: ['Say hello to', 'Hello to'] };
+const FILM_W = { birthday: 'birthday ', anniversary: 'anniversary ', christmas: 'Christmas ', congrats: 'congratulations ', thanks: 'thank-you ', justbecause: '' };
+const filmLabel = () => { const w = $('who').value.trim(), t = FILM_T[st.occ] || FILM_T.justbecause; return w ? [t[0] + ' ' + w, t[1] + ' ' + w] : ['Film your ' + (FILM_W[st.occ] || '') + 'message', 'Your message']; };
+function openFilm() { $('chT').textContent = filmLabel()[0]; filmIntro = true; go('s-you'); $('prev').classList.remove('done'); $('pst').textContent = ''; $('pnote').textContent = ''; $('pb').style.width = '0'; $('mkerr').hidden = true; setMode(filmMode === 'self' ? 'self' : 'helper'); }
 $('mkAgain').onclick = () => openFilm();
 function summary() {
   const who = $('who').value.trim() || 'Someone special', ph = [...st.items.map(i => PROPS[i.type].name), ...[...st.fx].map(() => OCC[st.occ].snow ? 'Snow' : 'Confetti')].map(n => n.toLowerCase().replace('santa', 'Santa'));
@@ -564,7 +567,7 @@ let segTs = 0, camStream = null, facing = 'user', rec = null, chunks = [], recT0
 // Two ways to film: a friend holds the phone (back camera, best quality), or you prop it up
 // and film yourself (front camera so you can see the screen; spoken coaching).
 let filmMode = 'self';
-filmMode = 'helper';
+filmMode = 'helper'; let filmIntro = false;
 function setMode(m) {
   filmMode = m; facing = m === 'self' ? 'user' : 'environment'; lensIdx = 0; voiceOn = m === 'self';
   $('cmode').classList.toggle('me', m === 'self');
@@ -598,7 +601,7 @@ $('cVoice').onclick = () => { voiceOn = !voiceOn; $('cVoice').textContent = voic
 $('cLens').onclick = () => { if (rec || !backCams.length) return; lensIdx = (lensIdx + 1) % backCams.length; openCam(); };
 $('cFlip').onclick = () => { if (rec || counting) return; flipBlur(); facing = facing === 'user' ? 'environment' : 'user'; lensIdx = 0; cap.className = facing === 'user' ? 'mirror' : ''; openCam(); };
 // A friend filming: records straight away, like the normal camera. Filming yourself: 10 seconds to get in place.
-$('shut').onclick = () => rec ? stopRec() : counting ? (counting = false, ctip.textContent = 'Cancelled. Tap record when you\'re ready') : filmMode === 'helper' ? startRec() : countdown(10);
+$('shut').onclick = () => rec ? stopRec() : counting ? (counting = false, cap.classList.remove('cnt'), ctip.textContent = 'Cancelled. Tap record when you\'re ready') : filmMode === 'helper' ? startRec() : countdown(10);
 addEventListener('resize', () => cap.style.display === 'block' && drawGuide());
 
 // Chrome on Android reads width/height in the camera sensor's own (landscape) terms,
@@ -624,7 +627,7 @@ async function getCam(extra) {
 }
 async function openCam() {
   stopStream();
-  cap.style.display = 'block'; cap.className = facing === 'user' ? 'mirror' : '';
+  cap.style.display = 'block'; cap.className = (facing === 'user' ? 'mirror' : '') + (filmIntro ? ' intro' : ''); filmIntro = false;
   ctip.textContent = ''; cnum.textContent = ''; ctime.textContent = ''; ctime.className = 'ctime'; $('cbarI').style.width = '0'; $('cbar').className = 'cbar';
   const extra = facing === 'environment' && backCams[lensIdx] ? { deviceId: { exact: backCams[lensIdx].deviceId } } : { facingMode: facing };
   try { camStream = await getCam(extra); }
@@ -777,7 +780,7 @@ function check(seg) {
 function speak(t) { if (voiceOn && 'speechSynthesis' in window) { speechSynthesis.cancel(); speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(t), { lang: 'en-GB' })); } }
 async function countdown(secs = 3) {
   if (counting || rec || !camStream) return;
-  counting = true;
+  counting = true; cap.classList.add('cnt');
   ctip.textContent = secs > 3 ? 'Walk into place. Recording starts in…' : 'Get ready…';
   if (secs > 3) speak(`${secs} seconds. Walk into place`);
   for (let n = secs; n > 0; n--) {
@@ -786,7 +789,7 @@ async function countdown(secs = 3) {
     await new Promise(r => setTimeout(r, 1000));
     if (!counting) { cnum.textContent = ''; return; }
   }
-  cnum.textContent = ''; counting = false; startRec();
+  cnum.textContent = ''; counting = false; cap.classList.remove('cnt'); startRec();
 }
 function startRec() {
   const type = ['video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
@@ -810,7 +813,7 @@ function startRec() {
   // a quiet timer: turns green once it's a good length (10 to 20 seconds), amber near the end
   const tick = () => {
     if (!rec) return; const s = (performance.now() - recT0) / 1000;
-    ctime.textContent = `0:${String(Math.floor(s)).padStart(2, '0')}`;
+    ctime.innerHTML = ''; ctime.append(Object.assign(document.createElement('span'), { className: 'cl', textContent: filmLabel()[1] }), `\u00a0· 0:${String(Math.floor(s)).padStart(2, "0")}`);
     ctime.className = 'ctime' + (s >= 10 && s < 20 ? ' good' : s >= 25 ? ' late' : '');
     $('cbarI').style.width = Math.min(100, s / 30 * 100) + '%'; $('cbar').className = 'cbar' + (s >= 25 ? ' late' : s >= 10 ? ' good' : '');
     if (s >= 30) stopRec(); else requestAnimationFrame(tick);

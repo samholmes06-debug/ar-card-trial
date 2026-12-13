@@ -60,6 +60,19 @@ h1{font-size:32px;line-height:1.05}
 .dnum{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
 .dnum input{width:80px;font:700 18px 'DM Sans',sans-serif;border:2px solid var(--line);border-radius:12px;padding:6px 10px;color:var(--plum);background:var(--paper)}
 #s-deco .cta{margin-top:0}
+.chead{position:absolute;left:0;right:0;top:0;padding:calc(84px + env(safe-area-inset-top)) 22px 70px;background:linear-gradient(rgba(25,12,32,.82),rgba(25,12,32,.55) 55%,transparent);pointer-events:none;transition:opacity .3s,transform .35s cubic-bezier(.3,.7,.2,1)}
+.chtxt small{display:block;font:700 12.5px 'DM Sans',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.chtxt b{display:block;font:800 34px/1.06 'Bricolage Grotesque',sans-serif;margin-top:6px;color:#fff;text-wrap:balance}
+.chtxt span{display:block;font-size:15.5px;margin-top:8px;color:rgba(255,255,255,.9)}
+#cap.rec .chead,#cap.cnt .chead{opacity:0;transform:translateY(-24px)}
+#cap.intro .chead{animation:chin .55s cubic-bezier(.3,.7,.2,1) both}
+@keyframes chin{from{opacity:0;transform:translateY(22px)}}
+#cap.intro video{animation:camin .5s ease-out both}
+@keyframes camin{from{opacity:0}}
+#cap:not(.rec) .ctop{top:calc(250px + env(safe-area-inset-top))}
+#cap .ctime{display:flex;white-space:nowrap;max-width:70vw}#cap .ctime .cl{overflow:hidden;text-overflow:ellipsis;min-width:0}#cap .ctime:empty{display:none}
+#cap .cbot .cic{background:rgba(0,0,0,.35);min-height:0;padding:0}
+
 /* camera-first filming, styled like the phone's own camera */
 .cbar{position:absolute;top:calc(8px + env(safe-area-inset-top));left:12px;right:12px;height:4px;border-radius:9px;background:rgba(255,255,255,.3);overflow:hidden;opacity:0;transition:opacity .2s}
 #cap.rec .cbar{opacity:1}
@@ -294,7 +307,7 @@ a.cta[hidden]{display:none}
     <h1>Can't be there? Be there anyway.</h1>
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 31</span>
+    <span class="ver">Trial, Version 32</span>
   </div>
 </section>
 
@@ -422,6 +435,7 @@ a.cta[hidden]{display:none}
   <video id="cv" playsinline muted></video>
   <svg viewBox="0 0 100 100" preserveAspectRatio="none" id="sil"></svg>
   <canvas id="bodyv"></canvas>
+  <div class="chead" id="chead"><div class="chtxt"><small>Step 3 · Your message</small><b id="chT">Film your message</b><span>Head to toe, talking to the camera. 10 to 20 seconds.</span></div></div>
   <div class="cbar" id="cbar"><i id="cbarI"></i><b style="left:33.3%"></b><b style="left:66.6%"></b></div>
   <div class="ctopbar"><button class="cic" id="cClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="ctime" id="ctime"></div><button class="cic" id="cLens" style="display:none" aria-label="Switch lens"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></button></div>
   <div class="ctop"><span class="ctip" id="ctip"></span><span class="cwarn" id="cwarn" hidden></span></div>
@@ -454,6 +468,6 @@ a.cta[hidden]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=31"></script>
+<script type="module" src="./app.js?v=32"></script>
 </body>
 </html>
