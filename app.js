@@ -127,13 +127,13 @@ function segFrame(seg, src, ts, cb, r) {
         const row = Math.min(mh - 1, Math.floor((dy + (y + 0.5) / MS * dh) / MS * mh)) * mw;
         for (let x = 0; x < MS; x++) segOut[y * MS + x] = pp[row + Math.min(mw - 1, Math.floor((dx + (x + 0.5) / MS * dw) / MS * mw))];
       }
-      segRuns++; segStat('');
+      segRuns++; { let mx = 0; for (let i = 0; i < pp.length; i += 7) if (pp[i] > mx) mx = pp[i]; segMax = mx; } segStat('');
       cb(segOut);
     });
   } catch (e) { segStat('error: ' + (e && e.message || e)); throw e; }
 }
-let segRuns = 0, segErr = '';
-function segStat(e) { if (e) segErr = e; const el = $('cdbg'); if (el) el.textContent = `cut-out: ${segErr || (segRuns ? 'running (' + segRuns + ')' : 'starting')}`; }
+let segRuns = 0, segErr = '', segMode = '', segMax = 0;
+function segStat(e) { if (e) segErr = e; const el = $('cdbg'); if (el) el.textContent = `cut-out ${segMode}: ${segErr || (segRuns ? 'running (' + segRuns + '), seen ' + Math.round(segMax * 100) + '%' : 'starting')}`; }
 function getSegmenter() {
   if (!segmenterP) segmenterP = (async () => {
     const { FilesetResolver, ImageSegmenter } = await import('./vendor/vision_bundle.mjs');
@@ -143,8 +143,10 @@ function getSegmenter() {
       runningMode: 'VIDEO', outputConfidenceMasks: true, outputCategoryMask: false,
     });
     const make = async d => { const sg = await ImageSegmenter.createFromOptions(fs, opts(d)); const t = document.createElement('canvas'); t.width = t.height = MS; t.getContext('2d').fillRect(0, 0, MS, MS); let ok = false; sg.segmentForVideo(t, 1, r => { ok = !!(r && r.confidenceMasks && r.confidenceMasks[0] && r.confidenceMasks[0].getAsFloat32Array().length); }); if (!ok) throw new Error(d + ' gave no mask'); segTs = Math.max(segTs, 2); return sg; };
-    try { return await make('GPU'); }
-    catch (e) { segStat('GPU failed, using CPU'); segErr = ''; return await make('CPU'); }
+    // The phone's graphics chip path can hand back blank masks on some Android phones
+    // (it ran, but never saw anyone), so use the processor: slower, but dependable.
+    try { segMode = 'CPU'; return await make('CPU'); }
+    catch (e) { segMode = 'GPU'; return await make('GPU'); }
   })();
   return segmenterP;
 }
