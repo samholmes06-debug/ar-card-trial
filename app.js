@@ -362,51 +362,83 @@ for (const id of ['pick', 'proPick']) $(id).addEventListener('change', e => {
 
 // Send the video to our server for a full-quality cut-out, then load it.
 // If the server can't be reached, fall back to the quick cut-out on the phone.
+// The full-quality cut-out runs on the server in the background. Meanwhile the quick
+// on-phone cut-out gets you straight into Decorate, and the full one swaps in when it lands.
+const bg = { tok: 0, state: 'idle', p: 0, file: null };
 async function makeTwin(blob, knownDur) {
-  if (!CUTOUT_SERVER) return prepare(blob, knownDur);
-  const tok = ++twinJob; srcOriginal = null;
-  ready = false; nextBtn.disabled = true; nextBtn.textContent = 'Making your twin…'; msg(''); $('trim').hidden = true;
-  go('s-you'); $('prev').classList.remove('done'); $('prev').classList.add('busy'); $('mkerr').hidden = true; $('pst').textContent = 'Making your twin…'; $('pb').style.width = '0';
-  $('pnote').textContent = 'Sending your video. Keep this screen open.';
+  const tok = ++twinJob; srcOriginal = null; bg.file = null;
+  if (CUTOUT_SERVER) bgCutout(blob, tok); else bgUI('idle');
+  await prepare(blob, knownDur);
+}
+async function bgCutout(blob, tok) {
+  bg.tok = tok; bg.state = 'run'; bg.p = 0.03; bgUI();
   try {
     if (blob.size > 80 * 1024 * 1024) throw new Error('too big');
     const id = await new Promise((ok, no) => {
       const x = new XMLHttpRequest();
       x.open('POST', CUTOUT_SERVER + '/cutout' + (CUTOUT_MODEL ? '?model=' + encodeURIComponent(CUTOUT_MODEL) : ''));
       x.setRequestHeader('Content-Type', blob.type || 'video/mp4');
-      x.upload.onprogress = e => { if (e.lengthComputable && tok === twinJob) $('pb').style.width = Math.round(30 * e.loaded / e.total) + '%'; };
+      x.upload.onprogress = e => { if (e.lengthComputable && tok === twinJob) { bg.p = 0.03 + 0.25 * e.loaded / e.total; bgUI(); } };
       x.onload = () => { let r = {}; try { r = JSON.parse(x.responseText); } catch {} x.status === 200 && r.id ? ok(r.id) : no(new Error(r.error || 'server ' + x.status)); };
       x.onerror = () => no(new Error('network'));
       x.send(blob);
     });
-    $('pnote').textContent = 'Cutting you out in full quality. This usually takes about a minute.';
-    const t0 = Date.now();
-    let res;
+    const t0 = Date.now(); let res;
     for (;;) {
       if (tok !== twinJob) return;
       await new Promise(r => setTimeout(r, 3000));
       res = await (await fetch(CUTOUT_SERVER + '/cutout/' + id)).json();
       const el = (Date.now() - t0) / 1000;
-      $('pb').style.width = Math.min(90, 30 + el / 1.5) + '%';
+      // most take about a minute: ease towards 90% so it never looks stuck at the end
+      bg.p = 0.28 + 0.62 * (1 - Math.exp(-el / 45)); bgUI();
       if (res.status === 'done') break;
       if (res.status === 'failed') throw new Error(res.error || 'failed');
       if (res.error) throw new Error(res.error);
-      if (res.queue === 'IN_QUEUE') $('pnote').textContent = 'Waiting for a free spot… ' + (res.position != null ? '(' + (res.position + 1) + ' ahead)' : '');
-      else $('pnote').textContent = 'Cutting you out in full quality. This usually takes about a minute.';
       if (el > 600) throw new Error('timeout');
     }
-    $('pnote').textContent = 'Downloading your twin…';
     const v = await (await fetch(res.url)).blob();
     if (tok !== twinJob) return;
-    srcOriginal = blob;
-    await prepare(new File([v], 'twin.' + (/webm/.test(v.type) ? 'webm' : 'mp4'), { type: v.type || 'video/webm' }), knownDur, 'alpha');
+    bg.p = 0.97; bgUI();
+    bg.file = new File([v], 'twin.' + (/webm/.test(v.type) ? 'webm' : 'mp4'), { type: v.type || 'video/webm' });
+    trySwap();
   } catch (e) {
     if (tok !== twinJob) return;
-    console.error(e);
-    msg(e.message === 'daily limit reached' ? 'Today\'s full-quality twins are used up, so we\'re using the quick version.' : 'Couldn\'t make the full-quality twin (' + (e.message || e) + '), so we\'re using the quick version.');
-    srcOriginal = null;
-    prepare(blob, knownDur);
+    console.error(e); bg.state = 'fail'; bg.err = e.message; bgUI();
   }
+}
+// swap the full-quality twin in, keeping the trim, scene and props exactly as they are
+async function trySwap() {
+  if (!bg.file || !ready || session) return;
+  const f = bg.file, tok = bg.tok; bg.file = null;
+  const v = document.createElement('video');
+  Object.assign(v, { src: URL.createObjectURL(f), muted: true, playsInline: true, loop: false, crossOrigin: 'anonymous' }); v.setAttribute('playsinline', '');
+  try { await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('video')); }); }
+  catch (e) { console.error(e); bg.state = 'fail'; bg.err = 'video'; bgUI(); return; }
+  if (tok !== twinJob || session) { if (tok === twinJob) bg.file = f; return; }
+  const old = video, t = old.currentTime, playing = !old.paused;
+  v.dur = isFinite(v.duration) ? Math.min(v.duration, old.dur + 0.5) : old.dur;
+  srcOriginal = srcFile; video = v; pro = 'alpha';
+  v.muted = old.muted; v.currentTime = Math.min(t, v.dur - 0.05); old.pause();
+  if (decoOn) { rebuild(); if (playing) v.play().catch(() => {}); }
+  bg.state = 'done'; bg.p = 1; bgUI();
+}
+let toastT = 0;
+function bgUI() {
+  const run = bg.state === 'run', pct = Math.round(bg.p * 100) + '%';
+  $('bgPill').hidden = !run; $('bgB').style.width = pct;
+  if (bg.state === 'done' || bg.state === 'fail') {
+    if (!bg.told) {
+      bg.told = true;
+      $('bgToastT').textContent = bg.state === 'done' ? 'Full-quality twin ready' : (bg.err === 'daily limit reached' ? 'Full quality is used up today, so this is the quick version' : 'Couldn’t make the full-quality twin, so this is the quick version');
+      $('bgToast').classList.toggle('warn', bg.state === 'fail');
+      $('bgToast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('bgToast').hidden = true; }, 3200);
+      if (bg.state === 'done') buzz(10);
+    }
+  } else bg.told = false;
+  // "See it in my room" waits for the full-quality twin
+  const sb = $('start');
+  if (run) { sb.disabled = true; sb.textContent = 'Finishing your twin'; sb.style.background = `linear-gradient(90deg,var(--gold) ${pct},#FFE1A3 ${pct})`; sb.classList.add('wait'); }
+  else { if (sb.classList.contains('wait')) { sb.disabled = false; sb.textContent = 'See it in my room'; sb.style.background = ''; sb.classList.remove('wait'); } }
 }
 let twinJob = 0, srcOriginal = null;
 
@@ -436,13 +468,14 @@ async function prepare(file, knownDur, isPro) {
     showTrim();
     video.loop = false; video.muted = false; userMuted = false; idle = null; video.currentTime = 0; video.pause();
     ready = true;
-    $('pst').textContent = 'Your twin is ready'; $('pb').style.width = '100%';
+    $('pst').textContent = 'Got you'; $('pb').style.width = '100%';
     $('pnote').textContent = '';
     $('prev').classList.remove('busy'); $('prev').classList.add('done'); heightNudge = true;
     showOut();
     // straight on to Decorate, unless someone went out of shot and there's a choice to make
     if ($('oos').hidden) setTimeout(() => { if (ready && $('s-you').classList.contains('on')) go('s-deco'); }, 1100);
     nextBtn.disabled = false; nextBtn.textContent = 'Next: decorate';
+    trySwap();
   } catch (err) {
     console.error(err);
     $('pst').textContent = 'Hmm, that didn\'t work'; $('prev').classList.remove('busy'); $('mkerr').hidden = false;
@@ -498,7 +531,7 @@ function cutOut(seg) {
           px.globalCompositeOperation = 'source-in'; px.drawImage(video, 0, 0, pc.width, pc.height);
         });
         }
-        $('pst').textContent = pro ? 'Loading your full-quality cut-out…' : 'Cutting out the person…';
+        $('pst').textContent = 'Making your twin';
         $('pb').style.width = Math.min(99, 100 * t / video.dur) + '%';
       }
       if (!video.ended && !finished) video.requestVideoFrameCallback(onFrame);
@@ -1711,6 +1744,7 @@ async function startAR() {
   session.addEventListener('end', () => {
     stopARRec(); ov.style.display = 'none'; video.pause(); hitSrc = null; session = null; renderer.setAnimationLoop(null);
     $('gcard').classList.remove('on'); if (placed) showThanks(); else go('s-go');
+    setTimeout(trySwap, 300);
   });
   renderer.setAnimationLoop(render);
 }

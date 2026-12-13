@@ -117,6 +117,14 @@ h1{font-size:32px;line-height:1.05}
 .envl:active:not(.go){transform:scale(.975);transition:transform .12s}
 .opill{margin:0 0 18px;background:rgba(255,255,255,.1);border-radius:999px;padding:8px 15px;font-weight:700;font-size:14px;will-change:opacity,transform}
 .obloom{position:absolute;inset:0;pointer-events:none;opacity:0;background:#140b1a;z-index:5}
+.bgpill{position:absolute;left:12px;right:12px;top:58px;z-index:6;background:rgba(45,24,56,.9);color:#fff;border-radius:16px;padding:10px 14px;display:flex;flex-direction:column;gap:7px;font-size:13.5px;box-shadow:0 6px 18px rgba(0,0,0,.22);animation:pin .35s cubic-bezier(.22,1,.36,1) both;pointer-events:none}
+.bgpill[hidden],.bgtoast[hidden]{display:none}
+.bgbar{height:4px;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden}.bgbar i{display:block;height:100%;width:0;background:var(--gold);border-radius:9px;transition:width .8s cubic-bezier(.22,1,.36,1)}
+.bgtoast{position:absolute;left:12px;right:12px;top:58px;z-index:7;background:#E3F4E8;color:var(--plum);border-radius:16px;padding:11px 14px;font-weight:700;font-size:14px;display:flex;align-items:center;gap:9px;box-shadow:0 6px 18px rgba(0,0,0,.18);animation:pin .35s cubic-bezier(.22,1,.36,1) both;pointer-events:none}
+.bgtoast.warn{background:#FFF1D6}
+.bgtoast svg{width:18px;height:18px;fill:none;stroke:#2e9e5b;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;flex:none}.bgtoast.warn svg{display:none}
+@keyframes pin{from{opacity:0;transform:translateY(-8px)}}
+#start.wait{opacity:1;color:var(--plum);transition:background .8s}
 .watch{position:fixed;inset:0;z-index:45;background:#120a17;display:grid;place-items:center}.watch[hidden]{display:none}
 .watch video{max-width:100%;max-height:100%}
 .watch button{position:absolute;top:calc(16px + env(safe-area-inset-top));right:16px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:20px}
@@ -194,7 +202,8 @@ h1{font-size:32px;line-height:1.05}
 /* making your twin */
 #s-you{background:var(--plum);color:var(--paper);max-width:none;justify-content:center}
 .mk{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:420px;width:100%;margin:0 auto;text-align:center}
-.mkpic{position:relative;width:170px;border-radius:20px;overflow:hidden;background:rgba(255,255,255,.06);margin-bottom:10px;min-height:120px}
+.mkpic{position:relative;width:170px;border-radius:20px;overflow:visible;background:transparent;margin-bottom:10px;min-height:120px}
+#pc{filter:drop-shadow(0 0 2px rgba(255,220,150,.9)) drop-shadow(0 0 14px rgba(255,184,46,.55))}
 #prev .mkpic canvas{display:block;width:100%!important;height:auto!important;border-radius:0}
 .scanl{position:absolute;left:0;right:0;height:60px;top:-60px;background:linear-gradient(transparent,rgba(255,184,46,.6) 50%,transparent);animation:scan 1.8s ease-in-out infinite}
 .mk.done .scanl{display:none}
@@ -296,7 +305,7 @@ input[type=file]{display:none}
 .ttrack i{position:absolute;top:0;bottom:0;background:var(--gold);border-radius:9px}
 .trl{display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-top:4px}
 #trim input[type=range]{width:100%;accent-color:#2D1838;height:32px}
-#prev canvas{width:96px;border-radius:14px;background:repeating-conic-gradient(#f3e9e4 0 25%,#fff 0 50%) 0 0/14px 14px}
+#prev canvas{width:96px;border-radius:14px;background:transparent}
 .bar{height:8px;background:#fff;border-radius:9px;overflow:hidden;margin-top:8px}
 .bar i{display:block;height:100%;width:0;background:var(--coral)}
 .hrow{display:flex;align-items:center;gap:8px;font-weight:600}
@@ -401,7 +410,7 @@ a.cta[hidden]{display:none}
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You filmed a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 37</span>
+    <span class="ver">Trial, Version 38</span>
   </div>
 </section>
 
@@ -454,7 +463,7 @@ a.cta[hidden]{display:none}
 
 <section class="scr" id="s-deco">
   <div class="top"><button class="back" data-go="s-you" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><span class="cnt">4 of 5</span></div>
-  <div class="dview" id="dview"><div class="dchips"><button id="dHeight">Height</button><button id="dTrim">Trim</button></div><p class="dhint" id="dhint">Tap a prop to add it. Drag to move, pinch to resize.</p><button class="ddel" id="dDel" hidden>Remove</button></div>
+  <div class="dview" id="dview"><div class="bgpill" id="bgPill" hidden><b>Making your twin in full quality</b><div class="bgbar"><i id="bgB"></i></div></div><div class="bgtoast" id="bgToast" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span id="bgToastT"></span></div><div class="dchips"><button id="dHeight">Height</button><button id="dTrim">Trim</button></div><p class="dhint" id="dhint">Tap a prop to add it. Drag to move, pinch to resize.</p><button class="ddel" id="dDel" hidden>Remove</button></div>
   <div class="hsheet" id="hsheet" hidden>
     <div class="hh"><b>How tall are they?</b><button id="hDone">Done</button></div>
     <div class="hpres" id="hpres">
@@ -595,6 +604,6 @@ a.cta[hidden]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=37"></script>
+<script type="module" src="./app.js?v=38"></script>
 </body>
 </html>
