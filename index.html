@@ -68,6 +68,7 @@ input[type=file]{display:none}
 #cap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #cap.mirror video{transform:scaleX(-1)}
 #cap svg{position:absolute;inset:0;width:100%;height:100%;transition:opacity .3s}
+#cdbg{position:absolute;left:12px;bottom:calc(112px + env(safe-area-inset-bottom));font-size:12px;background:rgba(45,24,56,.7);color:#fff;padding:4px 10px;border-radius:999px}
 #cap #bodyv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #cap.mirror #bodyv{transform:scaleX(-1)}
 #cap.found svg{opacity:.25}
@@ -143,7 +144,7 @@ a.cta[hidden]{display:none}
     <h1>Can't be there? Be there anyway.</h1>
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 14</span>
+    <span class="ver">Trial, Version 15</span>
   </div>
 </section>
 
@@ -244,6 +245,7 @@ a.cta[hidden]{display:none}
   <canvas id="bodyv"></canvas>
   <div class="ctop"><span class="ctip" id="ctip">Starting camera…</span></div>
   <div class="ctime" id="ctime"></div>
+  <div id="cdbg"></div>
   <div class="cnum" id="cnum"></div>
   <div class="cbot"><button id="cClose">Cancel</button><button id="shut" aria-label="Record"></button><button id="cFlip">Flip</button></div>
   <div class="clens"><button id="cVoice">Voice on</button> <button id="cLens" style="display:none">Lens</button></div>
@@ -270,6 +272,6 @@ a.cta[hidden]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=14"></script>
+<script type="module" src="./app.js?v=15"></script>
 </body>
 </html>

@@ -117,17 +117,23 @@ function segFrame(seg, src, ts, cb, r) {
   const dx = (MS - dw) / 2, dy = (MS - dh) / 2;
   segX.fillStyle = '#808080'; segX.fillRect(0, 0, MS, MS);
   if (r) segX.drawImage(src, r.sx, r.sy, r.sw, r.sh, dx, dy, dw, dh); else segX.drawImage(src, dx, dy, dw, dh);
-  seg.segmentForVideo(segC, ts, res => {
-    const m = res.confidenceMasks[0];
-    if (m.width !== MS || m.height !== MS) return;
-    const pp = m.getAsFloat32Array(); // chance each pixel is the person
-    for (let y = 0; y < MS; y++) {
-      const row = Math.min(MS - 1, Math.floor(dy + (y + 0.5) / MS * dh)) * MS;
-      for (let x = 0; x < MS; x++) segOut[y * MS + x] = pp[row + Math.min(MS - 1, Math.floor(dx + (x + 0.5) / MS * dw))];
-    }
-    cb(segOut);
-  });
+  try {
+    seg.segmentForVideo(segC, ts, res => {
+      const m = res && res.confidenceMasks && res.confidenceMasks[0];
+      if (!m) { segStat('no mask'); return; }
+      // the mask can come back at a different size on some phones: sample it at any size
+      const mw = m.width, mh = m.height, pp = m.getAsFloat32Array(); // chance each pixel is the person
+      for (let y = 0; y < MS; y++) {
+        const row = Math.min(mh - 1, Math.floor((dy + (y + 0.5) / MS * dh) / MS * mh)) * mw;
+        for (let x = 0; x < MS; x++) segOut[y * MS + x] = pp[row + Math.min(mw - 1, Math.floor((dx + (x + 0.5) / MS * dw) / MS * mw))];
+      }
+      segRuns++; segStat('');
+      cb(segOut);
+    });
+  } catch (e) { segStat('error: ' + (e && e.message || e)); throw e; }
 }
+let segRuns = 0, segErr = '';
+function segStat(e) { if (e) segErr = e; const el = $('cdbg'); if (el) el.textContent = `cut-out: ${segErr || (segRuns ? 'running (' + segRuns + ')' : 'starting')}`; }
 function getSegmenter() {
   if (!segmenterP) segmenterP = (async () => {
     const { FilesetResolver, ImageSegmenter } = await import('./vendor/vision_bundle.mjs');
@@ -136,8 +142,9 @@ function getSegmenter() {
       baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite', delegate: d },
       runningMode: 'VIDEO', outputConfidenceMasks: true, outputCategoryMask: false,
     });
-    try { return await ImageSegmenter.createFromOptions(fs, opts('GPU')); }
-    catch { return await ImageSegmenter.createFromOptions(fs, opts('CPU')); }
+    const make = async d => { const sg = await ImageSegmenter.createFromOptions(fs, opts(d)); const t = document.createElement('canvas'); t.width = t.height = MS; t.getContext('2d').fillRect(0, 0, MS, MS); let ok = false; sg.segmentForVideo(t, 1, r => { ok = !!(r && r.confidenceMasks && r.confidenceMasks[0] && r.confidenceMasks[0].getAsFloat32Array().length); }); if (!ok) throw new Error(d + ' gave no mask'); segTs = Math.max(segTs, 2); return sg; };
+    try { return await make('GPU'); }
+    catch (e) { segStat('GPU failed, using CPU'); segErr = ''; return await make('CPU'); }
   })();
   return segmenterP;
 }
@@ -169,6 +176,7 @@ async function prepare(file, knownDur) {
     console.error(err);
     $('pst').textContent = 'Hmm, that didn\'t work';
     nextBtn.textContent = 'Film yourself first';
+    console.error(err); $('pnote').textContent = 'Details: ' + (err && err.message || err) + (segErr ? ' / ' + segErr : '') + ` / frames ${frames.length}`;
     msg({ long: 'Keep it under 40 seconds, short and sweet works best.', noperson: 'Hmm, we couldn\'t spot you in that video. Try again standing in the outline.', video: 'That video format couldn\'t be opened. Try another one.' }[err.message]
       || 'Hmm, something went wrong getting your twin ready. Check your internet and try again.');
   }
@@ -290,7 +298,8 @@ async function openCam() {
   } catch {}
   $('cLens').style.display = facing === 'environment' && backCams.length > 1 ? '' : 'none';
   $('cLens').textContent = `Lens ${lensIdx + 1} of ${backCams.length}`;
-  getSegmenter().then(seg => { clearInterval(checkTimer); checkTimer = setInterval(() => check(seg), 120); }).catch(() => {});
+  segStat('loading'); segErr = 'loading';
+  getSegmenter().then(seg => { segErr = ''; segStat(''); clearInterval(checkTimer); checkTimer = setInterval(() => { try { check(seg); } catch (e) { segStat('error: ' + e.message); } }, 120); }).catch(e => segStat('failed to load: ' + (e && e.message || e)));
 }
 function stopStream() { clearInterval(checkTimer); { const c = $('bodyv'); c.getContext('2d').clearRect(0, 0, c.width, c.height); } cap.classList.remove('found'); if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; }
 function closeCam() { if (rec) { rec.onstop = null; rec.stop(); rec = null; } counting = false; stopStream(); cap.style.display = 'none'; }
