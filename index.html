@@ -67,12 +67,16 @@ input[type=file]{display:none}
 #cap{display:none;position:fixed;inset:0;background:#000;z-index:9;color:#fff}
 #cap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #cap.mirror video{transform:scaleX(-1)}
-#cap svg{position:absolute;inset:0;width:100%;height:100%}
+#cap svg{position:absolute;inset:0;width:100%;height:100%;transition:opacity .3s}
+#cap #bodyv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#cap.mirror #bodyv{transform:scaleX(-1)}
+#cap.found svg{opacity:.25}
+#cap.rec #bodyv{opacity:.35}
 #cap svg path{fill:none;stroke:#FFFCF8;stroke-linejoin:round;transition:stroke .2s}
-#cap.ok svg path{stroke:#FFB82E;stroke-dasharray:none!important}
+#cap.ok svg path{stroke:#3ddc84}
 .ctop{position:absolute;top:calc(14px + env(safe-area-inset-top));left:12px;right:12px;text-align:center}
 .ctip{display:inline-block;background:var(--plum);color:var(--paper);padding:10px 18px;border-radius:999px;font-weight:700;font-size:17px}
-#cap.ok .ctip{background:var(--gold);color:var(--plum)}
+#cap.ok .ctip{background:#1f9d57;color:#fff}
 .cnum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 130px 'Bricolage Grotesque',sans-serif;color:var(--gold);text-shadow:0 2px 24px rgba(45,24,56,.8);pointer-events:none}
 .cbot{position:absolute;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:center;gap:28px}
 .cbot button{border:0;border-radius:999px;min-height:48px;padding:0 18px;font-weight:700;font-size:15px;background:var(--plum);color:var(--paper)}
@@ -139,7 +143,7 @@ a.cta[hidden]{display:none}
     <h1>Can't be there? Be there anyway.</h1>
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 13</span>
+    <span class="ver">Trial, Version 14</span>
   </div>
 </section>
 
@@ -237,6 +241,7 @@ a.cta[hidden]{display:none}
 <div id="cap">
   <video id="cv" playsinline muted></video>
   <svg viewBox="0 0 100 100" preserveAspectRatio="none" id="sil"></svg>
+  <canvas id="bodyv"></canvas>
   <div class="ctop"><span class="ctip" id="ctip">Starting camera…</span></div>
   <div class="ctime" id="ctime"></div>
   <div class="cnum" id="cnum"></div>
@@ -265,6 +270,6 @@ a.cta[hidden]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=13"></script>
+<script type="module" src="./app.js?v=14"></script>
 </body>
 </html>

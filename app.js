@@ -107,12 +107,25 @@ let segmenterP = null;
 // The model returns a mask the size of its input, so feed it a small MS x MS copy of the frame.
 const segC = document.createElement('canvas'); segC.width = segC.height = MS;
 const segX = segC.getContext('2d', { willReadFrequently: true });
+// Keep the frame's real shape when shrinking it for the model (squashing a tall video
+// into a square made people standing further back hard to find), then map the
+// result back so the mask always covers the whole frame.
+const segOut = new Float32Array(MS * MS);
 function segFrame(seg, src, ts, cb, r) {
-  if (r) segX.drawImage(src, r.sx, r.sy, r.sw, r.sh, 0, 0, MS, MS); else segX.drawImage(src, 0, 0, MS, MS);
+  const sw = r ? r.sw : (src.videoWidth || src.width), sh = r ? r.sh : (src.videoHeight || src.height);
+  const a = sw / sh, dw = a < 1 ? Math.round(MS * a) : MS, dh = a < 1 ? MS : Math.round(MS / a);
+  const dx = (MS - dw) / 2, dy = (MS - dh) / 2;
+  segX.fillStyle = '#808080'; segX.fillRect(0, 0, MS, MS);
+  if (r) segX.drawImage(src, r.sx, r.sy, r.sw, r.sh, dx, dy, dw, dh); else segX.drawImage(src, dx, dy, dw, dh);
   seg.segmentForVideo(segC, ts, res => {
     const m = res.confidenceMasks[0];
     if (m.width !== MS || m.height !== MS) return;
-    cb(m.getAsFloat32Array()); // chance each pixel is the person
+    const pp = m.getAsFloat32Array(); // chance each pixel is the person
+    for (let y = 0; y < MS; y++) {
+      const row = Math.min(MS - 1, Math.floor(dy + (y + 0.5) / MS * dh)) * MS;
+      for (let x = 0; x < MS; x++) segOut[y * MS + x] = pp[row + Math.min(MS - 1, Math.floor(dx + (x + 0.5) / MS * dw))];
+    }
+    cb(segOut);
   });
 }
 function getSegmenter() {
@@ -277,9 +290,9 @@ async function openCam() {
   } catch {}
   $('cLens').style.display = facing === 'environment' && backCams.length > 1 ? '' : 'none';
   $('cLens').textContent = `Lens ${lensIdx + 1} of ${backCams.length}`;
-  getSegmenter().then(seg => { clearInterval(checkTimer); checkTimer = setInterval(() => check(seg), 200); }).catch(() => {});
+  getSegmenter().then(seg => { clearInterval(checkTimer); checkTimer = setInterval(() => check(seg), 120); }).catch(() => {});
 }
-function stopStream() { clearInterval(checkTimer); if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+function stopStream() { clearInterval(checkTimer); { const c = $('bodyv'); c.getContext('2d').clearRect(0, 0, c.width, c.height); } cap.classList.remove('found'); if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; }
 function closeCam() { if (rec) { rec.onstop = null; rec.stop(); rec = null; } counting = false; stopStream(); cap.style.display = 'none'; }
 
 // The camera may hand us a landscape picture. We show it filling the screen and
@@ -318,6 +331,27 @@ function tiltTip() {
   if (tilt > 110) return 'Your phone is leaning forward. Tilt it back a little';
   return '';
 }
+// Live outline: your own shape, drawn over the camera. Green when we can see all of
+// you, red when part of you is out of shot. The dotted guide shows until we find you.
+const bodyC = document.createElement('canvas'); bodyC.width = bodyC.height = MS;
+const bodyX = bodyC.getContext('2d'), bodyImg = bodyX.createImageData(MS, MS);
+function drawBody(pp, state) {
+  const cvs = $('bodyv'), out = cvs.getContext('2d');
+  if (cvs.width !== innerWidth || cvs.height !== innerHeight) { cvs.width = innerWidth; cvs.height = innerHeight; }
+  out.clearRect(0, 0, cvs.width, cvs.height);
+  cap.classList.toggle('found', state !== 'none');
+  if (state === 'none') return;
+  const [r, g, b] = state === 'ok' ? [61, 220, 132] : [255, 90, 78], d = bodyImg.data;
+  for (let y = 0; y < MS; y++) for (let x = 0; x < MS; x++) {
+    const i = y * MS + x, on = pp[i] > 0.5;
+    const edge = on && (x === 0 || y === 0 || x === MS - 1 || y === MS - 1 || pp[i - 1] <= 0.5 || pp[i + 1] <= 0.5 || pp[i - MS] <= 0.5 || pp[i + MS] <= 0.5);
+    d[i * 4] = r; d[i * 4 + 1] = g; d[i * 4 + 2] = b; d[i * 4 + 3] = edge ? 255 : on ? 60 : 0;
+  }
+  bodyX.putImageData(bodyImg, 0, 0);
+  out.imageSmoothingEnabled = true;
+  // draw slightly offset copies to thicken the edge line
+  for (const [ox, oy] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) out.drawImage(bodyC, ox, oy, cvs.width, cvs.height);
+}
 function check(seg) {
   if (!camStream || rec || cv.readyState < 2) return;
   segTs = Math.max(segTs + 1, Math.round(performance.now()));
@@ -332,9 +366,10 @@ function check(seg) {
       if (b > 0.985) tipText = 'Step back until we can see your feet';
       else if (t < 0.01) tipText = lean && lean.includes('forward') ? lean : 'Step back a little, we can\'t see your head';
       else if (l <= 1 || r >= MS - 2) tipText = 'Move towards the middle';
-      else if (b - t < 0.45) tipText = 'Come a little closer';
+      else if (b - t < 0.35) tipText = 'Come a little closer';
       else { ok = true; tipText = 'Lovely, hold still'; }
     }
+    drawBody(pp, n < 200 ? 'none' : ok ? 'ok' : 'bad');
     if (counting) return;
     cap.classList.toggle('ok', ok); ctip.textContent = tipText; say(tipText);
     if (ok) { if (!goodSince) goodSince = performance.now(); else if (performance.now() - goodSince > 1200) countdown(); }
