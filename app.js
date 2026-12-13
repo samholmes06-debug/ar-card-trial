@@ -637,6 +637,7 @@ async function startAR() {
   session.addEventListener('select', place);
   session.addEventListener('end', () => {
     ov.style.display = 'none'; video.pause(); hitSrc = null; session = null; renderer.setAnimationLoop(null);
+    $('gcard').classList.remove('on'); if (placed) showThanks();
   });
   renderer.setAnimationLoop(render);
 }
@@ -658,6 +659,24 @@ $('bMove').onclick = () => { $('gcard').classList.remove('on'); placed = false; 
 $('bAgain').onclick = () => { video.currentTime = 0; video.play().catch(() => {}); };
 $('bSound').onclick = () => { video.muted = !video.muted; syncSound(); };
 $('bExit').onclick = () => session && session.end();
+
+// ---------- say thanks: call or message the sender back ----------
+function ukToIntl(n) {
+  let d = (n || '').replace(/[^0-9+]/g, '');
+  if (d.startsWith('+')) d = d.slice(1); else if (d.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '44' + d.slice(1);
+  return d.length >= 8 ? d : '';
+}
+function showThanks() {
+  const name = $('fname').value.trim() || 'them', num = ukToIntl($('fphone').value), link = $('fcall').value.trim();
+  $('tTitle').textContent = `Say thanks to ${name}?`;
+  const okLink = /^https:\/\/call\.whatsapp\.com\//.test(link);
+  $('tVideo').hidden = !okLink; if (okLink) $('tVideo').href = link;
+  $('tWa').hidden = !num; if (num) $('tWa').href = `https://wa.me/${num}?text=${encodeURIComponent('Thank you for popping round! That was lovely x')}`;
+  $('tRing').hidden = !num; if (num) { $('tRing').href = `tel:+${num}`; $('tRing').textContent = name === 'them' ? 'Ring them' : `Ring ${name}`; }
+  $('tNone').hidden = okLink || !!num;
+  go('s-thanks');
+}
+$('tAgain').onclick = () => go('s-go');
 function syncSound() { $('bSound').textContent = video.muted ? 'Sound on' : 'Sound off'; }
 
 let lastFrame = null;
