@@ -3,6 +3,10 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 
 const $ = id => document.getElementById(id);
 
+// The app's name lives here only, until one is chosen.
+const BRAND = 'name tbc';
+document.querySelectorAll('[data-brand]').forEach(el => el.textContent = BRAND);
+
 // ---------- choices ----------
 const OCC = {
   birthday:    { name: 'Birthday',        icon: 'M4 20h16M5 20v-7h14v7M8 13v-3M12 13v-3M16 13v-3M8 6.5v.5M12 6.5v.5M16 6.5v.5', cols: [0xFFB82E, 0xFF5A4E, 0xFFE9E1, 0xFFFCF8], snow: false },
@@ -227,9 +231,10 @@ let segTs = 0, camStream = null, facing = 'user', rec = null, chunks = [], recT0
 
 $('film').addEventListener('click', openCam);
 $('cClose').onclick = closeCam;
+$('cVoice').onclick = () => { voiceOn = !voiceOn; $('cVoice').textContent = voiceOn ? 'Voice on' : 'Voice off'; if (!voiceOn && 'speechSynthesis' in window) speechSynthesis.cancel(); lastSaid = ''; };
 $('cLens').onclick = () => { if (rec || !backCams.length) return; lensIdx = (lensIdx + 1) % backCams.length; openCam(); };
 $('cFlip').onclick = () => { if (rec) return; facing = facing === 'user' ? 'environment' : 'user'; lensIdx = 0; openCam(); };
-$('shut').onclick = () => rec ? stopRec() : countdown();
+$('shut').onclick = () => rec ? stopRec() : counting ? (counting = false, ctip.textContent = 'Cancelled. Tap record when you\'re ready') : countdown(10);
 addEventListener('resize', () => cap.style.display === 'block' && drawGuide());
 
 // Chrome on Android reads width/height in the camera sensor's own (landscape) terms,
@@ -263,7 +268,8 @@ async function openCam() {
   cv.srcObject = camStream; await cv.play().catch(() => {});
   await new Promise(r => cv.videoWidth ? r() : cv.onloadedmetadata = r);
   drawGuide();
-  ctip.textContent = 'Step back until your toes are in the outline';
+  ctip.textContent = 'Prop your phone upright, then step back until we can see you head to toe';
+  lastSaid = ''; say('Prop your phone upright, then step back until we can see you head to toe');
   // some phones have a wide-angle lens on the back: offer to switch to it
   try {
     const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && /back|rear|environment/i.test(d.label));
@@ -294,33 +300,62 @@ function drawGuide() {
     <path d="${BODY}" style="stroke-width:${3 / k}px;stroke-dasharray:${10 / k} ${7 / k}"/></g>`;
 }
 
+// The outline is a guide, not a test: anywhere in the frame is fine as long as we can see
+// you head to toe, big enough, and not cut off at the sides. The cut-out measures you
+// afterwards, so a phone propped at a slight angle still works.
+let lastSaid = '', saidAt = 0, voiceOn = true, tilt = null;
+function say(t) {
+  if (!voiceOn || !('speechSynthesis' in window) || t === lastSaid || performance.now() - saidAt < 2500) return;
+  lastSaid = t; saidAt = performance.now();
+  const u = new SpeechSynthesisUtterance(t); u.lang = 'en-GB'; u.rate = 1;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+addEventListener('deviceorientation', e => { if (e.beta != null) tilt = e.beta; });
+function tiltTip() {
+  // upright portrait phone reads about 90 degrees
+  if (tilt == null || innerWidth > innerHeight) return '';
+  if (tilt < 70) return 'Your phone is leaning back. Stand it more upright, or prop it against something';
+  if (tilt > 110) return 'Your phone is leaning forward. Tilt it back a little';
+  return '';
+}
 function check(seg) {
   if (!camStream || rec || cv.readyState < 2) return;
   segTs = Math.max(segTs + 1, Math.round(performance.now()));
   segFrame(seg, cv, segTs, pp => {
-    let top = -1, bot = -1, sx = 0, n = 0;
-    for (let y = 0; y < MS; y++) { let c = 0; for (let x = 0; x < MS; x++) if (pp[y * MS + x] > 0.5) { c++; sx += x; n++; } if (c > 2) { if (top < 0) top = y; bot = y; } }
+    let top = -1, bot = -1, l = MS, r = -1, n = 0;
+    for (let y = 0; y < MS; y++) { let c = 0; for (let x = 0; x < MS; x++) if (pp[y * MS + x] > 0.5) { c++; n++; if (x < l) l = x; if (x > r) r = x; } if (c > 2) { if (top < 0) top = y; bot = y; } }
     let tipText, ok = false;
-    if (n < 200) tipText = 'Step into the outline, head to toe';
+    const lean = tiltTip();
+    if (n < 200) tipText = lean || 'Step in front of the camera, head to toe';
     else {
-      const t = top / MS, b = (bot + 1) / MS, cx = sx / n / MS, dx = (facing === 'user' ? 1 - cx : cx) - 0.5;
-      if (b > 0.985) tipText = 'Step back until your toes are in the outline';
-      else if (t < 0.01) tipText = 'Step back a little, we can\'t see your head';
-      else if (b - t < (GUIDE.bot - GUIDE.top) - 0.1) tipText = 'Come a little closer';
-      else if (Math.abs(dx) > 0.08) tipText = facing === 'user' ? (dx < 0 ? 'Step to your right' : 'Step to your left') : 'Centre them in the outline';
+      const t = top / MS, b = (bot + 1) / MS;
+      if (b > 0.985) tipText = 'Step back until we can see your feet';
+      else if (t < 0.01) tipText = lean && lean.includes('forward') ? lean : 'Step back a little, we can\'t see your head';
+      else if (l <= 1 || r >= MS - 2) tipText = 'Move towards the middle';
+      else if (b - t < 0.45) tipText = 'Come a little closer';
       else { ok = true; tipText = 'Lovely, hold still'; }
     }
     if (counting) return;
-    cap.classList.toggle('ok', ok); ctip.textContent = tipText;
+    cap.classList.toggle('ok', ok); ctip.textContent = tipText; say(tipText);
     if (ok) { if (!goodSince) goodSince = performance.now(); else if (performance.now() - goodSince > 1200) countdown(); }
     else goodSince = 0;
   }, cropRect());
 }
 
-async function countdown() {
+// Tapping record gives you 10 seconds to walk into place. When we can already see you
+// standing still, a short 3-2-1 is enough.
+function speak(t) { if (voiceOn && 'speechSynthesis' in window) { speechSynthesis.cancel(); speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(t), { lang: 'en-GB' })); } }
+async function countdown(secs = 3) {
   if (counting || rec || !camStream) return;
-  counting = true; ctip.textContent = 'Get ready…';
-  for (const n of [3, 2, 1]) { cnum.textContent = n; await new Promise(r => setTimeout(r, 900)); if (!counting) { cnum.textContent = ''; return; } }
+  counting = true;
+  ctip.textContent = secs > 3 ? 'Walk into place. Recording starts in…' : 'Get ready…';
+  if (secs > 3) speak(`${secs} seconds. Walk into place`);
+  for (let n = secs; n > 0; n--) {
+    cnum.textContent = n;
+    if (n <= 3 || (n === 5 && secs > 5)) speak(String(n));
+    await new Promise(r => setTimeout(r, 1000));
+    if (!counting) { cnum.textContent = ''; return; }
+  }
   cnum.textContent = ''; counting = false; startRec();
 }
 function startRec() {
@@ -339,6 +374,7 @@ function startRec() {
     const dur = (performance.now() - recT0) / 1000, blob = new Blob(chunks, { type: rec.mimeType });
     rec = null; closeCam(); prepare(blob, dur);
   };
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
   cv.requestVideoFrameCallback(paint); rec.start(500); recT0 = performance.now(); cap.classList.add('rec'); cap.classList.remove('ok');
   ctip.textContent = 'Talk like they\'re right in front of you';
   const tick = () => { if (!rec) return; const s = (performance.now() - recT0) / 1000; ctime.textContent = `${Math.floor(s)}s of 30s`; if (s >= 30) stopRec(); else requestAnimationFrame(tick); };
