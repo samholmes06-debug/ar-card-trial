@@ -178,7 +178,7 @@ function measure() {
 
 // ---------- guided filming: full-body outline ----------
 const cap = $('cap'), cv = $('cv'), sil = $('sil'), ctip = $('ctip'), cnum = $('cnum'), ctime = $('ctime');
-const BODY = 'M45 31 C40 33 33 34 29 38 C25 42 24 50 23.5 60 L21 100 L21.5 118 L27 118 L29 100 L31 72 L33 110 L32 128 L34 190 L36 246 L29 251 L30 254 L46 254 L47 246 L48.5 140 L50 135 L51.5 140 L53 246 L54 254 L70 254 L71 251 L64 246 L66 190 L68 128 L67 110 L69 72 L71 100 L73 118 L78.5 118 L79 100 L76.5 60 C76 50 75 42 71 38 C67 34 60 33 55 31 Z';
+const BODY = 'M44.5 33 L44.5 40 L30 43 L22 47 L19 55 L17.5 95 L16.5 122 L15.5 140 L17.5 152 L23.5 152 L25.5 140 L25.5 122 L27 95 L28.5 62 L32.5 64 L34 97 L30.5 122 L32 182 L35.5 242 L28 248 L28 252 L46.5 252 L46.5 242 L47.5 182 L49 134 L50 132 L51 134 L52.5 182 L53.5 242 L53.5 252 L72 252 L72 248 L64.5 242 L68 182 L69.5 122 L66 97 L67.5 64 L71.5 62 L73 95 L74.5 122 L74.5 140 L76.5 152 L82.5 152 L84.5 140 L83.5 122 L82.5 95 L81 55 L78 47 L70 43 L55.5 40 L55.5 33 Z';
 const GUIDE = { top: 0.11, bot: 0.86 };   // where head and feet should be, as a share of the frame height
 let segTs = 0, camStream = null, facing = 'user', rec = null, chunks = [], recT0 = 0, checkTimer = 0, goodSince = 0, counting = false;
 
@@ -219,7 +219,7 @@ function drawGuide() {
   sil.setAttribute('viewBox', `0 0 ${W} ${H}`); sil.setAttribute('preserveAspectRatio', 'none');
   const bh = (GUIDE.bot - GUIDE.top) * H, k = bh / 254, bx = W / 2 - 50 * k, by = GUIDE.top * H;
   sil.innerHTML = `<g transform="translate(${bx} ${by}) scale(${k})">
-    <path d="M39.5 16 a10.5 13.5 0 1 0 21 0 a10.5 13.5 0 1 0 -21 0" style="stroke-width:${3 / k}px;stroke-dasharray:${10 / k} ${7 / k}"/>
+    <path d="M37.5 18 a12.5 16 0 1 0 25 0 a12.5 16 0 1 0 -25 0" style="stroke-width:${3 / k}px;stroke-dasharray:${10 / k} ${7 / k}"/>
     <path d="${BODY}" style="stroke-width:${3 / k}px;stroke-dasharray:${10 / k} ${7 / k}"/></g>`;
 }
 
