@@ -3,6 +3,7 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
+import { DOT } from './dot.js?v=41';
 
 const $ = id => document.getElementById(id);
 
@@ -442,12 +443,13 @@ function bgUI() {
 }
 let twinJob = 0, srcOriginal = null;
 
+function drawDot() { const d = DOT[st.occ] || DOT.justbecause, v = '-10 -10 260 260', g = x => `<svg viewBox="${v}">${x}</svg>`; $('dotw').innerHTML = `<i class="dsh"></i><div class="dj"><div class="dg">${g(d[0])}</div><div class="da">${g(d[1])}</div></div>`; }
 async function prepare(file, knownDur, isPro) {
   pro = isPro || false; stdy = null;
   msg(''); ready = false; frames = []; stats = null; thumbs = []; peaks = null; talk = null; guess = null; srcFile = pro === 'alpha' && srcOriginal ? srcOriginal : file;
   nextBtn.disabled = true; nextBtn.textContent = 'Getting it ready…';
   go('s-you'); $('prev').classList.remove('done'); $('prev').classList.add('busy'); $('mkerr').hidden = true; $('pst').textContent = 'Making the magic happen'; $('pb').style.width = '0';
-  $('pnote').textContent = 'Preparing your card';
+  $('pnote').textContent = 'Preparing your card'; drawDot();
   if (video) { video.pause(); URL.revokeObjectURL(video.src); }
   video = document.createElement('video');
   Object.assign(video, { src: URL.createObjectURL(file), muted: true, playsInline: true, loop: false, crossOrigin: 'anonymous' });

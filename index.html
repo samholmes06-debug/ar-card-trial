@@ -204,10 +204,19 @@ h1{font-size:32px;line-height:1.05}
 .mk{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:420px;width:100%;margin:0 auto;text-align:center}
 .mkpic{position:relative;width:170px;border-radius:20px;overflow:visible;background:transparent;margin-bottom:10px;min-height:120px}
 #prev .mkpic{display:none}
-.phold{width:132px;height:132px;border-radius:32px;border:2px dashed rgba(255,255,255,.22);display:grid;place-items:center;margin-bottom:18px}
-.phold i{width:44px;height:44px;border-radius:50%;background:var(--gold);opacity:.85;animation:phold 1.6s cubic-bezier(.45,0,.55,1) infinite}
-@keyframes phold{0%,100%{transform:scale(.82);opacity:.55}50%{transform:scale(1);opacity:.95}}
-.mk.done .phold i{animation:none;transform:scale(1);opacity:1}
+.dotw{position:relative;width:200px;height:200px;margin:0 auto 14px}
+.dotw .dsh{position:absolute;left:50%;top:175px;width:84px;height:14px;border-radius:50%;background:#000;opacity:.35;transform:translateX(-50%)}
+.dotw .dj{position:absolute;inset:0;transform-origin:100px 181px}
+.dotw svg{position:absolute;inset:0;width:200px;height:200px;overflow:visible}
+.dotw .da{opacity:0}
+.mk.busy .dj{animation:dhop 1s ease-in-out infinite}.mk.busy .dsh{animation:dsh 1s linear infinite}
+.mk.busy .da{animation:dair 1s step-end infinite}.mk.busy .dg{animation:dgr 1s step-end infinite}
+@keyframes dhop{0%{transform:translateY(0.0px) scale(1,1)}14%{transform:translateY(0.0px) scale(1.15,0.85)}30%{transform:translateY(-33.8px) scale(0.87,1.15)}50%{transform:translateY(-50.8px) scale(1,1)}68%{transform:translateY(-26.2px) scale(0.92,1.1)}80%{transform:translateY(0.0px) scale(1.2,0.8)}90%{transform:translateY(0.0px) scale(0.96,1.05)}100%{transform:translateY(0.0px) scale(1,1)}}
+@keyframes dsh{0%{transform:translateX(-50%) scale(1.00);opacity:0.35}14%{transform:translateX(-50%) scale(1.00);opacity:0.35}30%{transform:translateX(-50%) scale(0.66);opacity:0.23}50%{transform:translateX(-50%) scale(0.49);opacity:0.17}68%{transform:translateX(-50%) scale(0.74);opacity:0.26}80%{transform:translateX(-50%) scale(1.00);opacity:0.35}90%{transform:translateX(-50%) scale(1.00);opacity:0.35}100%{transform:translateX(-50%) scale(1.00);opacity:0.35}}
+@keyframes dair{0%{opacity:0}22%{opacity:1}74%{opacity:0}}
+@keyframes dgr{0%{opacity:1}22%{opacity:0}74%{opacity:1}}
+.dotw .dj{animation-timing-function:ease-in-out}
+@media (prefers-reduced-motion:reduce){.mk.busy .dj,.mk.busy .dsh,.mk.busy .da,.mk.busy .dg{animation:none}}
 #pc{filter:drop-shadow(0 0 2px rgba(255,220,150,.9)) drop-shadow(0 0 14px rgba(255,184,46,.55))}
 #prev .mkpic canvas{display:block;width:100%!important;height:auto!important;border-radius:0}
 .scanl{position:absolute;left:0;right:0;height:60px;top:-60px;background:linear-gradient(transparent,rgba(255,184,46,.6) 50%,transparent);animation:scan 1.8s ease-in-out infinite}
@@ -415,7 +424,7 @@ a.cta[hidden]{display:none}
     <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You filmed a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 40</span>
+    <span class="ver">Trial, Version 41</span>
   </div>
 </section>
 
@@ -447,7 +456,7 @@ a.cta[hidden]{display:none}
 <section class="scr" id="s-you">
   <div class="mk" id="prev">
     <div class="mkpic"><canvas id="pc" width="180" height="320"></canvas><i class="scanl"></i></div>
-    <div class="phold" aria-hidden="true"><i></i></div>
+    <div class="dotw" id="dotw" aria-hidden="true"></div>
     <b id="pst">Making the magic happen</b>
     <p id="pnote"></p>
     <div class="mkbar"><i id="pb"></i></div>
@@ -610,6 +619,6 @@ a.cta[hidden]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=40"></script>
+<script type="module" src="./app.js?v=41"></script>
 </body>
 </html>
