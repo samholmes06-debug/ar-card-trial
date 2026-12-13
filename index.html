@@ -218,16 +218,8 @@ h1{font-size:32px;line-height:1.05}
 .dotw .dj{animation-timing-function:ease-in-out}
 @media (prefers-reduced-motion:reduce){.mk.busy .dj,.mk.busy .dsh,.mk.busy .da,.mk.busy .dg{animation:none}}
 .fs{color:#F5476A}
-.dhero{width:230px;height:230px;margin:0 auto;position:relative}.dhero.sm{width:170px;height:170px}
-.dhero svg{position:relative;z-index:1;width:100%;height:100%;overflow:visible;animation:dbob 2.4s ease-in-out infinite;transform-origin:50% 92%}
-.dhero:after{content:'';position:absolute;left:50%;bottom:6%;width:36%;height:6%;border-radius:50%;background:#000;opacity:.22;transform:translateX(-50%);animation:dbsh 2.4s ease-in-out infinite}
-@keyframes dbob{0%,100%{transform:translateY(0) scale(1,1)}45%{transform:translateY(-8px) scale(.98,1.02)}90%{transform:translateY(0) scale(1.03,.97)}}
-@keyframes dbsh{0%,100%{transform:translateX(-50%) scale(1)}45%{transform:translateX(-50%) scale(.85)}}
 .tile .dt{width:64px;height:64px;overflow:visible;margin:-6px 0 -4px -6px}
-.tile[aria-pressed=true] .dt{animation:dpop .5s cubic-bezier(.3,1.6,.5,1)}
-@keyframes dpop{0%{transform:scale(.8,1.15)}55%{transform:scale(1.12,.9)}100%{transform:scale(1)}}
 .mk.err .dotw .dg{opacity:0}.mk.err .dotw .da{opacity:0}.dotw .de{display:none}.mk.err .dotw .de{display:block}
-@media (prefers-reduced-motion:reduce){.dhero svg,.dhero:after,.tile[aria-pressed=true] .dt{animation:none}}
 #pc{filter:drop-shadow(0 0 2px rgba(255,220,150,.9)) drop-shadow(0 0 14px rgba(255,184,46,.55))}
 #prev .mkpic canvas{display:block;width:100%!important;height:auto!important;border-radius:0}
 .scanl{position:absolute;left:0;right:0;height:60px;top:-60px;background:linear-gradient(transparent,rgba(255,184,46,.6) 50%,transparent);animation:scan 1.8s ease-in-out infinite}
@@ -405,6 +397,82 @@ input[type=file]{display:none}
 .more summary{font-weight:700;cursor:pointer;min-height:24px}
 .more .field{margin-top:4px}
 a.cta[hidden]{display:none}
+/* ---- motion system (v43) ----
+   easing: out = cubic-bezier(.2,.8,.2,1) for arrivals, io = cubic-bezier(.45,0,.55,1) for loops */
+.dhero{width:230px;height:230px;margin:0 auto;position:relative}.dhero.sm{width:170px;height:170px}
+.dhero svg{position:relative;z-index:1;width:100%;height:100%;overflow:visible;transform-origin:50% 91%;
+  animation:dland .95s .12s cubic-bezier(.2,.8,.2,1) both,dbreathe 3.4s 1.1s cubic-bezier(.45,0,.55,1) infinite}
+.dhero:after{content:'';position:absolute;left:50%;bottom:6.5%;width:38%;height:6%;border-radius:50%;background:#2D1838;opacity:.12;transform:translateX(-50%);
+  animation:dlandsh .95s .12s cubic-bezier(.2,.8,.2,1) both,dbreathesh 3.4s 1.1s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes dland{0%{transform:translateY(-70px) scale(.9,1.12);opacity:0}30%{opacity:1}48%{transform:translateY(0) scale(.92,1.1)}60%{transform:translateY(0) scale(1.16,.84)}74%{transform:translateY(-10px) scale(.96,1.05)}86%{transform:translateY(0) scale(1.04,.96)}100%{transform:none;opacity:1}}
+@keyframes dlandsh{0%{transform:translateX(-50%) scale(.35);opacity:0}48%{transform:translateX(-50%) scale(1);opacity:.12}60%{transform:translateX(-50%) scale(1.12)}74%{transform:translateX(-50%) scale(.85)}100%{transform:translateX(-50%) scale(1);opacity:.12}}
+@keyframes dbreathe{0%,100%{transform:none}50%{transform:translateY(-3px) scale(.99,1.015)}}
+@keyframes dbreathesh{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(.94)}}
+/* blink: two blinks per cycle, uneven spacing so it never feels mechanical */
+.dhero .eyes,.dotw .dg .eyes,#occ .dt .eyes{transform-origin:121px 128px;animation:blink 5.6s 1.4s infinite}
+@keyframes blink{0%,37%,40.5%,90%,92%,95.5%,100%{transform:none}38.6%,93.6%{transform:scaleY(.08)}}
+/* wave: anticipation dip, three swings with decay, then rest */
+#dWel .armr{transform-origin:174px 150px;animation:wave 3.6s 1.15s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes wave{0%,58%,100%{transform:none}6%{transform:rotate(6deg)}15%{transform:rotate(-16deg)}25%{transform:rotate(10deg)}35%{transform:rotate(-12deg)}45%{transform:rotate(5deg)}52%{transform:rotate(-2deg)}}
+/* thanks: balloon sways from the hand, heart eyes beat */
+#dThx .bk{transform-origin:206px 125px;animation:sway 3.2s cubic-bezier(.45,0,.55,1) infinite}
+#dThx .armr{transform-origin:174px 150px;animation:sway2 3.2s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes sway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(6deg)}}
+@keyframes sway2{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(3deg)}}
+#dThx .eyes{transform-origin:121px 128px;animation:beat 1.3s 1s infinite}
+@keyframes beat{0%,40%,100%{transform:none}10%{transform:scale(1.18)}22%{transform:scale(.96)}30%{transform:scale(1.1)}}
+/* occasion tiles: Dot hops when picked */
+#occ .tile .dt{transform-origin:50% 90%}
+#occ .tile[aria-pressed=true] .dt{animation:tilehop .62s cubic-bezier(.3,0,.3,1)}
+@keyframes tilehop{0%{transform:none}16%{transform:scale(1.14,.86)}44%{transform:translateY(-14px) scale(.9,1.12)}62%{transform:translateY(-16px) scale(1)}78%{transform:translateY(0) scale(1.12,.88)}90%{transform:scale(.97,1.03)}100%{transform:none}}
+/* error: a startled jolt, then still */
+.mk.err .dotw .de svg{transform-origin:50% 90%;animation:startle .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes startle{0%{transform:none}18%{transform:translateY(-12px) scale(.92,1.1)}40%{transform:translateY(0) scale(1.1,.9)}55%{transform:translateX(-4px)}68%{transform:translateX(4px)}80%{transform:translateX(-2px)}100%{transform:none}}
+/* screens: content rises in, staggered top to bottom */
+.scr.enter>*{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+.scr.enter>*:nth-child(2){animation-delay:.04s}.scr.enter>*:nth-child(3){animation-delay:.08s}.scr.enter>*:nth-child(4){animation-delay:.12s}.scr.enter>*:nth-child(5){animation-delay:.16s}.scr.enter>*:nth-child(6){animation-delay:.2s}.scr.enter>*:nth-child(n+7){animation-delay:.24s}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+#s-welcome.enter>.inner{animation:none}
+#s-welcome.enter .inner>*:not(.hero){animation:rise .55s cubic-bezier(.2,.8,.2,1) both}
+#s-welcome.enter .inner>h1{animation-delay:.5s}#s-welcome.enter .inner>p{animation-delay:.58s}#s-welcome.enter .inner>.cta{animation-delay:.68s}#s-welcome.enter .inner>.ver{animation-delay:.74s}
+.scr.enter #occ .tile{animation:tilein .48s cubic-bezier(.2,.8,.2,1) both}
+.scr.enter #occ .tile:nth-child(1){animation-delay:.14s}.scr.enter #occ .tile:nth-child(2){animation-delay:.18s}.scr.enter #occ .tile:nth-child(3){animation-delay:.22s}.scr.enter #occ .tile:nth-child(4){animation-delay:.26s}.scr.enter #occ .tile:nth-child(5){animation-delay:.3s}.scr.enter #occ .tile:nth-child(6){animation-delay:.34s}.scr.enter #occ .tile:nth-child(7){animation-delay:.38s}.scr.enter #occ .tile:nth-child(8){animation-delay:.42s}
+@keyframes tilein{from{opacity:0;transform:translateY(16px) scale(.94)}to{opacity:1;transform:none}}
+#s-you.enter>*,#s-open.enter>*,#s-deco.enter>*{animation:none}
+/* touch feedback */
+.cta,.tile,.chip,.back{transition:transform .16s cubic-bezier(.2,.8,.2,1),background-color .2s,box-shadow .2s}
+.cta:active,.chip:active,.back:active{transform:scale(.97)}
+.tile:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){.dhero svg,.dhero:after,.dhero .eyes,.dotw .eyes,#occ .dt,#occ .dt .eyes,#dWel .armr,#dThx .bk,#dThx .armr,#dThx .eyes,.mk.err .dotw .de svg,.scr.enter>*,.scr.enter *{animation:none!important}}
+/* ---- board polish (v43) ---- */
+#s-welcome{background:var(--paper);color:var(--plum)}
+#s-welcome .inner{text-align:center;gap:14px}
+#s-welcome .logo .wm{font:800 24px 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em}
+#s-welcome h1{font-size:38px;line-height:1.02;letter-spacing:-.025em;margin:6px 0 0}
+#s-welcome p{color:var(--mute);font-size:17px;line-height:1.45;max-width:300px;margin:0 auto}
+#s-welcome .hero{min-height:0;flex:none;margin-top:auto}
+#s-welcome .dhero{width:210px;height:210px}
+#s-welcome .draft{margin-top:8px}
+#s-welcome .cta{margin-top:auto}
+#s-welcome .ver{color:var(--mute);opacity:.8;margin-bottom:-6px}
+h1{letter-spacing:-.025em}
+.dhero:after{opacity:.12}
+#occ{gap:10px}
+#occ .tile{border:0;align-items:center;justify-content:center;text-align:center;gap:2px;padding:10px 8px 12px;min-height:118px;font-size:15px;box-shadow:inset 0 0 0 0 var(--plum);transition:box-shadow .2s,transform .2s}
+#occ .tile[data-k=birthday],#occ .tile[data-k=newhome],#occ .tile[data-k=justbecause]{background:#FFF3D6}
+#occ .tile[data-k=christmas]{background:#E3F3E8}
+#occ .tile[data-k=wedding],#occ .tile[data-k=thanks]{background:#FDECEF}
+#occ .tile[data-k=newbaby]{background:#E6F4FB}
+#occ .tile[data-k=congrats]{background:#EFE7F7}
+#occ .tile[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--plum)}
+#occ .tile:active{transform:scale(.97)}
+#occ .tile .dt{width:78px;height:78px;margin:0}
+.tile{border:0;background:#F6EFF2}
+.tile[aria-pressed=true]{background:var(--gold)}
+.ghost{background:var(--blush);border:0;color:var(--plum)}
+.mkerr .ghost{background:rgba(255,255,255,.12);color:var(--paper)}
+#s-thanks .dhero{margin-top:8px}
+
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -416,17 +484,17 @@ a.cta[hidden]{display:none}
       <span class="wm"><span data-brand>name tbc</span><span class="fs">.</span></span>
     </div>
     <div class="hero"><div class="dhero" id="dWel" aria-hidden="true"></div></div>
-    <h1>Can't be there? Be there anyway<span class="fs">.</span></h1>
-    <p>Send yourself, life-size, to someone you love. They point their phone at the floor and there you are in their room, in your own voice.</p>
+    <h1>Send someone a moment<span class="fs">.</span></h1>
+    <p>Film a message. They see you life-size in their room.</p>
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You filmed a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
-    <button class="cta" data-go="s-occ" style="margin-top:0">Make a card</button>
-    <span class="ver">Trial, Version 42</span>
+    <button class="cta" data-go="s-occ">Make a card</button>
+    <span class="ver">Trial, Version 43</span>
   </div>
 </section>
 
 <section class="scr" id="s-occ">
   <div class="top"><button class="back" data-go="s-welcome" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i></i><i></i><i></i><i></i></div><span class="cnt">1 of 5</span></div>
-  <h1>What's the occasion?</h1>
+  <h1>What's the occasion<span class="fs">.</span></h1>
   <label class="lbl" for="who">Who's it for?</label>
   <div class="field"><input id="who" placeholder="Mum" autocomplete="off"></div>
   <div class="grid" id="occ"></div>
@@ -436,7 +504,7 @@ a.cta[hidden]{display:none}
 
 <section class="scr" id="s-gift">
   <div class="top"><button class="back" data-go="s-occ" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div><span class="cnt">2 of 5</span></div>
-  <h1>Tuck a gift inside?</h1>
+  <h1>Tuck a gift inside<span class="fs">.</span></h1>
   <p class="sub">Like slipping a voucher into a card. It waits in a wrapped envelope by your feet, and they tap it to open.</p>
   <div class="grid" id="gft"></div>
   <div id="gopts">
@@ -527,7 +595,7 @@ a.cta[hidden]{display:none}
 <section class="scr" id="s-open">
   <button class="oback" data-go="s-go" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <p class="otrial">What they'll see</p>
-  <div class="ohd" id="ohd"><b id="oT">Mum, Sam has something for you</b></div>
+  <div class="ohd" id="ohd"><b id="oT">Mum, Sam has something for you<span class="fs">.</span></b></div>
   <div class="ostage">
     <div class="oglow" id="oglow"></div>
     <button class="envl" id="envl" aria-label="Open my card">
@@ -542,7 +610,7 @@ a.cta[hidden]{display:none}
 <section class="scr" id="s-thanks">
   <div class="top"><span></span></div>
   <div class="dhero sm" id="dThx" aria-hidden="true"></div>
-  <h1 id="tTitle" style="text-align:center">Say thanks to Sam?</h1>
+  <h1 id="tTitle" style="text-align:center">Say thanks to Sam<span class="fs">.</span></h1>
   <p class="sub" style="text-align:center">They'd love to hear from you. One tap and you're through.</p>
   <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
     <a class="cta" id="tVideo" style="margin:0;text-decoration:none" target="_blank" rel="noopener">Video call on WhatsApp</a>
@@ -551,8 +619,8 @@ a.cta[hidden]{display:none}
   </div>
   <p class="sub" id="tNone" style="text-align:center">They didn't leave a number this time.</p>
   <button class="cta" id="tSaveAR" hidden>Save the moment in your room</button>
-  <button class="cta ghost" id="tSave" style="border-color:var(--line)">Save the original message</button>
-  <button class="cta ghost" id="tAgain" style="border-color:var(--line)">Watch it again</button>
+  <button class="cta ghost" id="tSave">Save the original message</button>
+  <button class="cta ghost" id="tAgain">Watch it again</button>
   <button class="cta" style="margin-top:0;background:transparent" data-go="s-welcome">Send a new card</button>
 </section>
 
@@ -615,6 +683,6 @@ a.cta[hidden]{display:none}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=42"></script>
+<script type="module" src="./app.js?v=43"></script>
 </body>
 </html>

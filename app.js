@@ -3,7 +3,9 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX } from './dot.js?v=42';
+import { DOT, DOTX } from './dot.js?v=43';
+const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
+const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
 const $ = id => document.getElementById(id);
 
@@ -14,9 +16,11 @@ document.querySelectorAll('[data-brand]').forEach(el => el.textContent = BRAND);
 // ---------- choices ----------
 const OCC = {
   birthday:    { name: 'Birthday',        icon: 'M4 20h16M5 20v-7h14v7M8 13v-3M12 13v-3M16 13v-3M8 6.5v.5M12 6.5v.5M16 6.5v.5', cols: [0xFFB82E, 0xFF5A4E, 0xFFE9E1, 0xFFFCF8], snow: false },
-  anniversary: { name: 'Anniversary',     icon: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z', cols: [0xFF5A4E, 0xFFE9E1, 0xFFFCF8, 0xC8324A], snow: false },
   christmas:   { name: 'Christmas',       icon: 'M12 3l6 9h-4l5 7H5l5-7H6zM12 19v2', cols: [0xC8102E, 0x0F7A3D, 0xFFB82E, 0xFFFCF8], snow: true },
-  congrats:    { name: 'Congratulations', icon: 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-2.9-5.3 2.9 1.2-6-4.5-4.1 6-.7z', cols: [0xFFB82E, 0x3E2A4B, 0xFFFCF8, 0xFF5A4E], snow: false },
+  wedding:     { name: 'Wedding',         icon: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z', cols: [0xFF5A4E, 0xFFE9E1, 0xFFFCF8, 0xC8324A], snow: false },
+  newbaby:     { name: 'New baby',        icon: '', cols: [0x9ED8F5, 0xFFE9E1, 0xFFFCF8, 0xFFB82E], snow: false },
+  newhome:     { name: 'New home',        icon: '', cols: [0xFFB82E, 0xFF5A4E, 0xFFE9E1, 0xFFFCF8], snow: false },
+  congrats:    { name: 'Congrats',        icon: 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-2.9-5.3 2.9 1.2-6-4.5-4.1 6-.7z', cols: [0xFFB82E, 0x3E2A4B, 0xFFFCF8, 0xFF5A4E], snow: false },
   thanks:      { name: 'Thank you',       icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 14s1.5 2 4 2 4-2 4-2M9 9.5v.5M15 9.5v.5', cols: [0xFFE9E1, 0xFFB82E, 0xFFFCF8, 0x3E2A4B], snow: false },
   justbecause: { name: 'Just because',    icon: 'M12 3a5 5 0 0 1 5 5c0 4-5 7-5 7s-5-3-5-7a5 5 0 0 1 5-5zM12 15c-1 3 1 4 0 6', cols: [0xFF5A4E, 0xFFB82E, 0xFFE9E1], snow: false },
 };
@@ -85,20 +89,22 @@ let thumbs = [], peaks = null, peaksDur = 1, srcFile = null, video = null, frame
 const msg = t => $('msg').textContent = t || '';
 const startBtn = $('start'), nextBtn = $('next4');
 function go(id) {
-  document.querySelectorAll('.scr').forEach(x => x.classList.toggle('on', x.id === id));
+  document.querySelectorAll('.scr').forEach(x => { const on = x.id === id; if (on && !x.classList.contains('on')) { x.classList.remove('enter'); void x.offsetWidth; x.classList.add('enter'); clearTimeout(x._en); x._en = setTimeout(() => x.classList.remove('enter'), 1600); } x.classList.toggle('on', on); });
   scrollTo(0, 0);
+  if (id === 's-welcome') $('dWel').innerHTML = dSvg(DOTX.wave);
+  if (id === 's-thanks') $('dThx').innerHTML = dSvg(DOTX.aww);
   if (id === 's-go') summary();
   if (id === 's-deco') openDeco(); else closeDeco();
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 nextBtn.onclick = () => go('s-deco');
 $('gnext').onclick = () => { if (editFromGo && ready) { editFromGo = false; go('s-go'); } else openFilm(); };
-const FILM_T = { birthday: ['Say happy birthday to', 'Happy birthday to'], anniversary: ['Wish a happy anniversary to', 'Happy anniversary to'], christmas: ['Wish a merry Christmas to', 'Merry Christmas to'], congrats: ['Say congratulations to', 'Congratulations to'], thanks: ['Say thank you to', 'Thank you to'], justbecause: ['Say hello to', 'Hello to'] };
-const FILM_W = { birthday: 'birthday ', anniversary: 'anniversary ', christmas: 'Christmas ', congrats: 'congratulations ', thanks: 'thank-you ', justbecause: '' };
+const FILM_T = { birthday: ['Say happy birthday to', 'Happy birthday to'], wedding: ['Say congratulations to', 'Congratulations to'], newbaby: ['Welcome the new baby with', 'Welcome baby, from'], newhome: ['Wish a happy new home to', 'Happy new home to'], christmas: ['Wish a merry Christmas to', 'Merry Christmas to'], congrats: ['Say congratulations to', 'Congratulations to'], thanks: ['Say thank you to', 'Thank you to'], justbecause: ['Say hello to', 'Hello to'] };
+const FILM_W = { birthday: 'birthday ', wedding: 'wedding ', newbaby: 'new baby ', newhome: 'new home ', christmas: 'Christmas ', congrats: 'congratulations ', thanks: 'thank-you ', justbecause: '' };
 const filmLabel = () => { const w = $('who').value.trim(), t = FILM_T[st.occ] || FILM_T.justbecause; return w ? [t[0] + ' ' + w, t[1] + ' ' + w] : ['Film your ' + (FILM_W[st.occ] || '') + 'message', 'Your message']; };
 function openFilm() { $('chT').textContent = filmLabel()[0]; filmIntro = true; go('s-you'); $('prev').classList.remove('done'); $('pst').textContent = ''; $('pnote').textContent = ''; $('pb').style.width = '0'; $('mkerr').hidden = true; setMode(filmMode === 'self' ? 'self' : 'helper'); }
 $('mkAgain').onclick = () => openFilm();
-const HEAD = { birthday: 'Happy birthday', anniversary: 'Happy anniversary', christmas: 'Merry Christmas', congrats: 'Congratulations', thanks: 'Thank you', justbecause: 'Hello' };
+const HEAD = { birthday: 'Happy birthday', wedding: 'Congratulations', newbaby: 'Welcome, little one', newhome: 'Happy new home', christmas: 'Merry Christmas', congrats: 'Congratulations', thanks: 'Thank you', justbecause: 'Hello' };
 let coverURL = '', editFromGo = false;
 // card cover: the Decorate preview on a warm plum backdrop, cropped to a card shape
 function makeCover(src) {
@@ -444,8 +450,7 @@ function bgUI() {
 let twinJob = 0, srcOriginal = null;
 
 function drawDot() { const d = DOT[st.occ] || DOT.justbecause, v = '-10 -10 260 260', g = x => `<svg viewBox="${v}">${x}</svg>`; $('dotw').innerHTML = `<i class="dsh"></i><div class="dj"><div class="dg">${g(d[0])}</div><div class="da">${g(d[1])}</div><div class="de">${g(DOTX.err)}</div></div>`; $('prev').classList.remove('err'); }
-const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
-$('dWel').innerHTML = dSvg(DOTX.wave); $('dThx').innerHTML = dSvg(DOTX.aww);
+$('dWel').innerHTML = dSvg(DOTX.wave); $('dThx').innerHTML = dSvg(DOTX.aww); $('s-welcome').classList.add('enter'); setTimeout(() => $('s-welcome').classList.remove('enter'), 1600);
 async function prepare(file, knownDur, isPro) {
   pro = isPro || false; stdy = null;
   msg(''); ready = false; frames = []; stats = null; thumbs = []; peaks = null; talk = null; guess = null; srcFile = pro === 'alpha' && srcOriginal ? srcOriginal : file;
@@ -946,7 +951,7 @@ const clearDraft = () => kv('del');
   const v = $('draftV'); v.src = URL.createObjectURL(d.blob); v.currentTime = 0.5;
   $('draft').hidden = false;
   $('draftUse').onclick = () => {
-    st.occ = d.occ || st.occ; $('who').value = d.who || ''; st.gift = d.gift || st.gift; st.amt = d.amt || st.amt; $('gnote').value = d.note || '';
+    st.occ = OCC[d.occ] ? d.occ : (d.occ === 'anniversary' ? 'wedding' : st.occ); $('who').value = d.who || ''; st.gift = d.gift || st.gift; st.amt = d.amt || st.amt; $('gnote').value = d.note || '';
     document.querySelectorAll('#occ [data-k]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === st.occ));
     $('draft').hidden = true; filmMode = 'helper'; makeTwin(d.blob, d.dur);
   };
@@ -965,11 +970,11 @@ function noAR() {
 startBtn.addEventListener('click', () => { if (ready) openEnvelopeScreen(); });
 
 // ---------- receiver opening: a plain envelope that opens and lets the card out ----------
-const EYE = { birthday: 'A birthday message', anniversary: 'An anniversary message', christmas: 'A Christmas message', congrats: 'A congratulations message', thanks: 'A thank-you message', justbecause: 'A message for you' };
+const EYE = { birthday: 'A birthday message', wedding: 'A wedding message', newbaby: 'A new baby message', newhome: 'A new home message', christmas: 'A Christmas message', congrats: 'A congratulations message', thanks: 'A thank-you message', justbecause: 'A message for you' };
 let opening = false;
 function openEnvelopeScreen() {
   const who = $('who').value.trim(), me = $('fname').value.trim() || 'Someone';
-  $('oT').textContent = who ? `${who}, ${me} has something for you` : `${me} has something for you`;
+  fstop($('oT'), who ? `${who}, ${me} has something for you` : `${me} has something for you`);
   $('ecard').style.backgroundImage = coverURL ? `url(${coverURL})` : '';
   opening = false;
   ['envl', 'ebody', 'ecard', 'eflap', 'ohd', 'opill', 'oOpen', 'obloom', 'oglow', 'eshadow'].forEach(id => { const el = $(id); el.getAnimations().forEach(x => x.cancel()); });
@@ -1267,13 +1272,15 @@ function garlandOn(b, path, n, cols) {
 }
 const PAL = {
   birthday:    [0xf2a0b5, 0xf6cf8f, 0x9fcde8, 0xffffff, 0xc9dcb5],
-  anniversary: [0xf6c1cc, 0xffffff, 0xe8a3a0, 0xb8324f],
+  wedding:     [0xf6c1cc, 0xffffff, 0xe8a3a0, 0xb8324f],
+  newbaby:     [0xbfe3f5, 0xffffff, 0xf6c1cc, 0xfff3d6],
+  newhome:     [0xf6cf8f, 0xffffff, 0x9fcde8, 0xc9dcb5],
   christmas:   [0xb3122e, 0x1f6b3a, 0xffffff, 0xe6c27a],
   congrats:    [0xffffff, 0xe9d7b0, 0x2b3a5c, 0xf6cf8f],
   thanks:      [0xc9dcb5, 0xfff3e0, 0xf6c1cc, 0xe9d7b0],
   justbecause: [0xf6c1cc, 0xf8d5b8, 0xffffff, 0xe8a3a0],
 };
-const SIGN = { birthday: 'Happy Birthday', anniversary: 'Happy Anniversary', christmas: 'Merry Christmas', congrats: 'Congratulations', thanks: 'Thank you', justbecause: 'Thinking of you' };
+const SIGN = { birthday: 'Happy Birthday', wedding: 'Just Married', newbaby: 'Welcome Baby', newhome: 'New Home', christmas: 'Merry Christmas', congrats: 'Congratulations', thanks: 'Thank you', justbecause: 'Thinking of you' };
 function glowTex(col) {
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
   const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, col); g.addColorStop(0.25, col.replace('1)', '.5)')); g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -1823,7 +1830,7 @@ function ukToIntl(n) {
 }
 function showThanks() {
   const name = $('fname').value.trim() || 'them', num = ukToIntl($('fphone').value), link = $('fcall').value.trim();
-  $('tTitle').textContent = name === 'them' ? 'Say thanks?' : `Say thanks to ${name}?`;
+  fstop($('tTitle'), name === 'them' ? 'Say thanks' : `Say thanks to ${name}`);
   const okLink = /^https:\/\/call\.whatsapp\.com\//.test(link);
   $('tVideo').hidden = !okLink; if (okLink) $('tVideo').href = link;
   $('tWa').hidden = !num; if (num) $('tWa').href = `https://wa.me/${num}?text=${encodeURIComponent('Thank you for dropping in! That was lovely x')}`;
