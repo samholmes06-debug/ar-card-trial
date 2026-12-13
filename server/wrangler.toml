@@ -1,0 +1,16 @@
+name = "twin-cutout"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "twin-cutouts"
+
+[vars]
+# Most cut-outs allowed per day (UTC) across everyone, to stop surprise bills.
+DAILY_CAP = "20"
+# Which cut-out model the app uses by default: veed, bria or birefnet.
+DEFAULT_MODEL = "veed"
+# Web pages allowed to call this server.
+ALLOWED_ORIGINS = "https://samholmes06-debug.github.io"

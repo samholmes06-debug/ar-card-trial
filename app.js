@@ -86,8 +86,15 @@ chips($('hu'), { cm: 'cm', ft: 'feet & inches' }, k => unit === k, k => {
 
 // ---------- video + cut-out ----------
 const MS = 256;               // mask size
-let pro = false; // true when the video is a full-quality cut-out from the Colab tool: colour on the left, mask on the right
-const vW = () => pro ? video.videoWidth / 2 : video.videoWidth;
+// pro: false = cut out on the phone (MediaPipe); 'sbs' = Colab tool video (colour left, mask right);
+// 'alpha' = full-quality cut-out from our server (a .webm whose background is see-through)
+let pro = false;
+const vW = () => pro === 'sbs' ? video.videoWidth / 2 : video.videoWidth;
+
+// Full-quality cut-out server (Cloudflare Worker -> fal.ai). Empty = cut out on the phone only.
+const CUTOUT_SERVER = '';
+// Add ?model=bria or ?model=birefnet to the page address to try another cut-out model.
+const CUTOUT_MODEL = new URLSearchParams(location.search).get('model') || '';
 let thumbs = [], peaks = null, peaksDur = 1, srcFile = null, video = null, frames = [], stats = null, ready = false, trim = { tin: 0, tout: 30 };
 const msg = t => $('msg').textContent = t || '';
 const startBtn = $('start'), nextBtn = $('next4');
@@ -147,7 +154,7 @@ function findTalk() {
 }
 function openEditor() {
   guess = guess || { ...trim };
-  $('edvw').classList.toggle('pro', pro);
+  $('edvw').classList.toggle('pro', pro === 'sbs');
   edV.src = video.src; edV.muted = false; edV.playsInline = true; edV.loop = false;
   ed.classList.add('on'); document.body.style.overflow = 'hidden';
   requestAnimationFrame(() => requestAnimationFrame(() => { ed.classList.add('up'); drawTimeline(); placeHandles(); }));
@@ -174,7 +181,7 @@ function edTick() {
     if (loopMode === 'loop') edV.currentTime = trim.tin; else { edV.pause(); edV.currentTime = trim.tout; }
   }
   if (!dragging) placeHead(edV.currentTime);
-  if (pro && edV.videoWidth) {
+  if (pro === 'sbs' && edV.videoWidth) {
     // full-quality file: show just the colour half
     const c = $('edc'), r = devicePixelRatio, W = c.clientWidth * r, H = c.clientHeight * r;
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
@@ -306,11 +313,64 @@ function getSegmenter() {
   return segmenterP;
 }
 
-for (const id of ['pick', 'proPick']) $(id).addEventListener('change', e => { const f = e.target.files[0]; if (f) prepare(f, 0, id === 'proPick'); e.target.value = ''; });
+for (const id of ['pick', 'proPick']) $(id).addEventListener('change', e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (id === 'proPick' || /_cutout/i.test(f.name || '')) prepare(f, 0, 'sbs'); else makeTwin(f, 0);
+});
+
+// Send the video to our server for a full-quality cut-out, then load it.
+// If the server can't be reached, fall back to the quick cut-out on the phone.
+async function makeTwin(blob, knownDur) {
+  if (!CUTOUT_SERVER) return prepare(blob, knownDur);
+  const tok = ++twinJob;
+  ready = false; nextBtn.disabled = true; nextBtn.textContent = 'Making your twin…'; msg(''); $('trim').hidden = true;
+  $('prev').style.display = 'grid'; $('pst').textContent = 'Making your twin…'; $('pb').style.width = '0';
+  $('pnote').textContent = 'Sending your video. Keep this screen open.';
+  try {
+    if (blob.size > 80 * 1024 * 1024) throw new Error('too big');
+    const id = await new Promise((ok, no) => {
+      const x = new XMLHttpRequest();
+      x.open('POST', CUTOUT_SERVER + '/cutout' + (CUTOUT_MODEL ? '?model=' + encodeURIComponent(CUTOUT_MODEL) : ''));
+      x.setRequestHeader('Content-Type', blob.type || 'video/mp4');
+      x.upload.onprogress = e => { if (e.lengthComputable && tok === twinJob) $('pb').style.width = Math.round(30 * e.loaded / e.total) + '%'; };
+      x.onload = () => { let r = {}; try { r = JSON.parse(x.responseText); } catch {} x.status === 200 && r.id ? ok(r.id) : no(new Error(r.error || 'server ' + x.status)); };
+      x.onerror = () => no(new Error('network'));
+      x.send(blob);
+    });
+    $('pnote').textContent = 'Cutting you out in full quality. This usually takes about a minute.';
+    const t0 = Date.now();
+    let res;
+    for (;;) {
+      if (tok !== twinJob) return;
+      await new Promise(r => setTimeout(r, 3000));
+      res = await (await fetch(CUTOUT_SERVER + '/cutout/' + id)).json();
+      const el = (Date.now() - t0) / 1000;
+      $('pb').style.width = Math.min(90, 30 + el / 1.5) + '%';
+      if (res.status === 'done') break;
+      if (res.status === 'failed') throw new Error(res.error || 'failed');
+      if (res.error) throw new Error(res.error);
+      if (res.queue === 'IN_QUEUE') $('pnote').textContent = 'Waiting for a free spot… ' + (res.position != null ? '(' + (res.position + 1) + ' ahead)' : '');
+      else $('pnote').textContent = 'Cutting you out in full quality. This usually takes about a minute.';
+      if (el > 600) throw new Error('timeout');
+    }
+    $('pnote').textContent = 'Downloading your twin…';
+    const v = await (await fetch(res.url)).blob();
+    if (tok !== twinJob) return;
+    srcOriginal = blob;
+    await prepare(new File([v], 'twin.' + (/webm/.test(v.type) ? 'webm' : 'mp4'), { type: v.type || 'video/webm' }), knownDur, 'alpha');
+  } catch (e) {
+    if (tok !== twinJob) return;
+    console.error(e);
+    msg(e.message === 'daily limit reached' ? 'Today\'s full-quality twins are used up, so we\'re using the quick version.' : 'Couldn\'t make the full-quality twin (' + (e.message || e) + '), so we\'re using the quick version.');
+    srcOriginal = null;
+    prepare(blob, knownDur);
+  }
+}
+let twinJob = 0, srcOriginal = null;
 
 async function prepare(file, knownDur, isPro) {
-  pro = !!isPro || /_cutout/i.test(file.name || '');
-  msg(''); ready = false; frames = []; stats = null; thumbs = []; peaks = null; talk = null; guess = null; srcFile = file;
+  pro = isPro || false;
+  msg(''); ready = false; frames = []; stats = null; thumbs = []; peaks = null; talk = null; guess = null; srcFile = pro === 'alpha' && srcOriginal ? srcOriginal : file;
   nextBtn.disabled = true; nextBtn.textContent = 'Getting your twin ready…';
   $('prev').style.display = 'grid'; $('pst').textContent = 'Getting ready…'; $('pb').style.width = '0';
   $('pnote').textContent = 'Keep this screen open. It takes about as long as your video.';
@@ -322,7 +382,8 @@ async function prepare(file, knownDur, isPro) {
     const [seg] = await Promise.all([pro ? null : getSegmenter(), new Promise((ok, no) => { video.onloadeddata = ok; video.onerror = () => no(new Error('video')); })]);
     video.dur = isFinite(video.duration) ? video.duration : (knownDur || 30);
     if (video.dur > 40) throw new Error('long');
-    $('saveRec').style.display = pro ? 'none' : 'block'; $('saveRec').href = video.src; $('saveRec').download = 'my-message.' + (/mp4/.test(file.type) ? 'mp4' : 'webm');
+    $('saveRec').style.display = pro === 'sbs' ? 'none' : 'block';
+    $('saveRec').href = srcOriginal && pro === 'alpha' ? URL.createObjectURL(srcOriginal) : video.src; $('saveRec').download = 'my-message.' + (/mp4/.test(file.type) ? 'mp4' : 'webm');
     await cutOut(seg);
     scanFrames();
     if (frames.filter(f => f.box).length < frames.length * 0.3) throw new Error('noperson');
@@ -359,7 +420,14 @@ function cutOut(seg) {
       if (t - last >= 0.045) {
         last = t;
         if (!thumbs.length || t - thumbs[thumbs.length - 1].t >= 0.25) { const c = document.createElement('canvas'); c.height = 120; c.width = Math.round(120 * vw / vh); c.getContext('2d').drawImage(video, 0, 0, vw, vh, 0, 0, c.width, c.height); thumbs.push({ t, c }); }
-        if (pro) {
+        if (pro === 'alpha') {
+          // the server's cut-out: the video itself is see-through outside the person
+          mx.globalCompositeOperation = 'copy'; mx.drawImage(video, 0, 0, vw, vh, 0, 0, MS, MS);
+          const d = mx.getImageData(0, 0, MS, MS).data, m = new Uint8Array(MS * MS);
+          for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3];
+          frames.push({ t, m });
+          px.globalCompositeOperation = 'copy'; px.drawImage(video, 0, 0, vw, vh, 0, 0, pc.width, pc.height);
+        } else if (pro) {
           // the mask is already in the video (right half): just read it
           mx.globalCompositeOperation = 'copy'; mx.drawImage(video, vw, 0, vw, vh, 0, 0, MS, MS);
           const d = mx.getImageData(0, 0, MS, MS).data, m = new Uint8Array(MS * MS);
@@ -615,7 +683,7 @@ function startRec() {
   chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
   rec.onstop = () => {
     const dur = (performance.now() - recT0) / 1000, blob = new Blob(chunks, { type: rec.mimeType });
-    rec = null; closeCam(); prepare(blob, dur);
+    rec = null; closeCam(); makeTwin(blob, dur);
   };
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   cv.requestVideoFrameCallback(paint); rec.start(500); recT0 = performance.now(); cap.classList.add('rec'); cap.classList.remove('ok');
@@ -694,7 +762,10 @@ function buildWorld() {
     // real edges in the video instead of showing the mask's blocky steps.
     fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform vec2 tx; uniform vec3 tint; varying vec2 vUv;
       void main(){
-        #ifdef PRO
+        #if defined(ALPHA)
+        vec4 t0 = texture2D(map, vUv); vec3 c0 = t0.rgb;
+        float a = smoothstep(0.06, 0.94, t0.a);
+        #elif defined(PRO)
         vec3 c0 = texture2D(map, vec2(vUv.x * 0.5, vUv.y)).rgb;
         float a = smoothstep(0.08, 0.92, texture2D(map, vec2(0.5 + vUv.x * 0.5, vUv.y)).r);
         #else
@@ -712,7 +783,7 @@ function buildWorld() {
         gl_FragColor = vec4(c0 * tint, a);
         #include <colorspace_fragment>
       }`,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: pro ? { PRO: '' } : {},
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: pro === 'alpha' ? { ALPHA: '' } : pro ? { PRO: '' } : {},
   });
   const s = stats, f = s.bot - s.top;
   const H = st.height / f, W = H * vW() / video.videoHeight;
