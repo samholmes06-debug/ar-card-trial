@@ -60,8 +60,8 @@ let segmenterP = null;
 // The model returns a mask the size of its input, so feed it a small MS x MS copy of the frame.
 const segC = document.createElement('canvas'); segC.width = segC.height = MS;
 const segX = segC.getContext('2d', { willReadFrequently: true });
-function segFrame(seg, src, ts, cb) {
-  segX.drawImage(src, 0, 0, MS, MS);
+function segFrame(seg, src, ts, cb, r) {
+  if (r) segX.drawImage(src, r.sx, r.sy, r.sw, r.sh, 0, 0, MS, MS); else segX.drawImage(src, 0, 0, MS, MS);
   seg.segmentForVideo(segC, ts, res => {
     const m = res.confidenceMasks[0];
     if (m.width !== MS || m.height !== MS) return;
@@ -179,7 +179,7 @@ function measure() {
 // ---------- guided filming: full-body outline ----------
 const cap = $('cap'), cv = $('cv'), sil = $('sil'), ctip = $('ctip'), cnum = $('cnum'), ctime = $('ctime');
 const BODY = 'M45 31 C40 33 33 34 29 38 C25 42 24 50 23.5 60 L21 100 L21.5 118 L27 118 L29 100 L31 72 L33 110 L32 128 L34 190 L36 246 L29 251 L30 254 L46 254 L47 246 L48.5 140 L50 135 L51.5 140 L53 246 L54 254 L70 254 L71 251 L64 246 L66 190 L68 128 L67 110 L69 72 L71 100 L73 118 L78.5 118 L79 100 L76.5 60 C76 50 75 42 71 38 C67 34 60 33 55 31 Z';
-const GUIDE = { top: 0.06, bot: 0.95 };   // where head and feet should be, as a share of the frame height
+const GUIDE = { top: 0.11, bot: 0.86 };   // where head and feet should be, as a share of the frame height
 let segTs = 0, camStream = null, facing = 'user', rec = null, chunks = [], recT0 = 0, checkTimer = 0, goodSince = 0, counting = false;
 
 $('film').addEventListener('click', openCam);
@@ -194,7 +194,7 @@ async function openCam() {
   ctip.textContent = 'Starting camera…'; cnum.textContent = ''; ctime.textContent = '';
   try {
     camStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: facing, width: { ideal: 1080 }, height: { ideal: 1920 } }, audio: true });
+      video: { facingMode: facing, width: { ideal: 1080 }, height: { ideal: 1920 }, aspectRatio: { ideal: 9 / 16 } }, audio: true });
   } catch (e) { closeCam(); msg('I need the camera and microphone to film. Allow them in Chrome and try again.'); return; }
   cv.srcObject = camStream; await cv.play().catch(() => {});
   await new Promise(r => cv.videoWidth ? r() : cv.onloadedmetadata = r);
@@ -205,17 +205,19 @@ async function openCam() {
 function stopStream() { clearInterval(checkTimer); if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; }
 function closeCam() { if (rec) { rec.onstop = null; rec.stop(); rec = null; } counting = false; stopStream(); cap.style.display = 'none'; }
 
-// the outline sits over the exact area the camera records
-function videoRect() {
-  const W = innerWidth, H = innerHeight, va = cv.videoWidth / cv.videoHeight;
-  const w = Math.min(W, H * va), h = w / va;
-  return { x: (W - w) / 2, y: (H - h) / 2, w, h };
+// The camera may hand us a landscape picture. We show it filling the screen and
+// record exactly the part you see, so the outline always matches the recording.
+function cropRect() {
+  const vw = cv.videoWidth, vh = cv.videoHeight, sa = innerWidth / innerHeight;
+  let sw = vw, sh = vh;
+  if (vw / vh > sa) sw = vh * sa; else sh = vw / sa;
+  return { sx: (vw - sw) / 2, sy: (vh - sh) / 2, sw, sh };
 }
 function drawGuide() {
-  cv.style.objectFit = 'contain';
-  const r = videoRect(), W = innerWidth, H = innerHeight;
+  cv.style.objectFit = 'cover';
+  const W = innerWidth, H = innerHeight;
   sil.setAttribute('viewBox', `0 0 ${W} ${H}`); sil.setAttribute('preserveAspectRatio', 'none');
-  const bh = (GUIDE.bot - GUIDE.top) * r.h, k = bh / 254, bx = r.x + r.w / 2 - 50 * k, by = r.y + GUIDE.top * r.h;
+  const bh = (GUIDE.bot - GUIDE.top) * H, k = bh / 254, bx = W / 2 - 50 * k, by = GUIDE.top * H;
   sil.innerHTML = `<g transform="translate(${bx} ${by}) scale(${k})">
     <path d="M39.5 16 a10.5 13.5 0 1 0 21 0 a10.5 13.5 0 1 0 -21 0" style="stroke-width:${3 / k}px;stroke-dasharray:${10 / k} ${7 / k}"/>
     <path d="${BODY}" style="stroke-width:${3 / k}px;stroke-dasharray:${10 / k} ${7 / k}"/></g>`;
@@ -241,7 +243,7 @@ function check(seg) {
     cap.classList.toggle('ok', ok); ctip.textContent = tipText;
     if (ok) { if (!goodSince) goodSince = performance.now(); else if (performance.now() - goodSince > 1200) countdown(); }
     else goodSince = 0;
-  });
+  }, cropRect());
 }
 
 async function countdown() {
@@ -253,14 +255,20 @@ async function countdown() {
 function startRec() {
   const type = ['video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
     .find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
-  try { rec = new MediaRecorder(camStream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : {}); }
+  const r = cropRect(), sc = Math.min(1, 1920 / r.sh), rc = document.createElement('canvas');
+  rc.width = Math.round(r.sw * sc / 2) * 2; rc.height = Math.round(r.sh * sc / 2) * 2;
+  const rx = rc.getContext('2d');
+  const paint = () => { if (!rec) return; rx.drawImage(cv, r.sx, r.sy, r.sw, r.sh, 0, 0, rc.width, rc.height); cv.requestVideoFrameCallback(paint); };
+  rx.drawImage(cv, r.sx, r.sy, r.sw, r.sh, 0, 0, rc.width, rc.height);
+  const out = new MediaStream([...rc.captureStream(30).getVideoTracks(), ...camStream.getAudioTracks()]);
+  try { rec = new MediaRecorder(out, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : {}); }
   catch { msg('This phone can\'t record here. Use "Choose a video" instead.'); return closeCam(); }
   chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
   rec.onstop = () => {
     const dur = (performance.now() - recT0) / 1000, blob = new Blob(chunks, { type: rec.mimeType });
     rec = null; closeCam(); prepare(blob, dur);
   };
-  rec.start(500); recT0 = performance.now(); cap.classList.add('rec'); cap.classList.remove('ok');
+  cv.requestVideoFrameCallback(paint); rec.start(500); recT0 = performance.now(); cap.classList.add('rec'); cap.classList.remove('ok');
   ctip.textContent = 'Recording… tap the button when you\'re done';
   const tick = () => { if (!rec) return; const s = (performance.now() - recT0) / 1000; ctime.textContent = `${Math.floor(s)}s of 30s`; if (s >= 30) stopRec(); else requestAnimationFrame(tick); };
   tick();
