@@ -3,9 +3,9 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=72';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=72';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=72';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=73';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=73';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=73';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -1385,11 +1385,11 @@ function buildWorld() {
   const sx = sc.getContext('2d'), g = sx.createRadialGradient(64, 64, 0, 64, 64, 64);
   g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); sx.fillStyle = g; sx.fillRect(0, 0, 128, 128);
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.5).rotateX(-Math.PI / 2),
-    occlude(new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false })));
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
   sh.position.y = 0.003; world.add(sh); arSh = [sh];
   // a tighter, darker shadow right under the feet so they look planted on the floor
   const sh2 = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.2).rotateX(-Math.PI / 2),
-    occlude(new THREE.MeshBasicMaterial({ map: sh.material.map, transparent: true, opacity: 0.8, depthWrite: false })));
+    new THREE.MeshBasicMaterial({ map: sh.material.map, transparent: true, opacity: 0.8, depthWrite: false }));
   sh2.position.y = 0.004; world.add(sh2); arSh.push(sh2);
   }
 
@@ -1401,7 +1401,6 @@ function buildWorld() {
   items3d = []; lastFrame = null; stdy = null;
   for (const rec of st.items) addItem(rec);
   envelope = st.gift === 'none' ? null : makeEnvelope();
-  if (envelope) envelope.traverse(o => { if (o.material) [].concat(o.material).forEach(occlude); });
   if (envelope && G.on) envelope.position.set(0, 0, 0.55 + 0.1 * G.mem.length);
   giftOpen = false; hinted = false; leaveAsked = false; $('ov').classList.remove('nudging');
 }
@@ -2173,6 +2172,23 @@ async function startAR() {
   renderer.setAnimationLoop(render);
 }
 
+// The envelope lands on the clearest bit of floor beside them (not on the ball pit or the sofa)
+function pickEnvelopeSpot() {
+  if (!envelope || !room.di || !room.view) return;
+  world.updateMatrixWorld(true); const root = envelope, cands = [[-0.36, 0.36], [0.36, 0.36], [0, 0.55], [-0.55, 0.15], [0.55, 0.15], [-0.25, 0.7], [0.25, 0.7]];
+  const wp0 = new THREE.Vector3(); propsRoot.getWorldPosition(wp0);
+  let best = null;
+  for (const [x, z] of cands) {
+    const w = new THREE.Vector3(x, 0, z).applyMatrix4(propsRoot.matrixWorld);
+    const pts = [[0, 0], [0.12, 0], [-0.12, 0], [0, 0.1], [0, -0.1]].map(([dx, dz]) => ({ x: w.x + dx, y: w.y + 0.03, z: w.z + dz, w: 1 }));
+    const ss = depthSamples(room.view, pts); if (!ss) return;
+    const used = ss.filter(Boolean); if (used.length < 3) continue;
+    const bad = used.filter(s => s.real > 0 && s.real < s.exp - 0.12).length / used.length;
+    if (!best || bad < best.bad - 0.001) best = { x, z, bad };
+    if (bad === 0) break;
+  }
+  if (best) root.position.set(best.x, 0, best.z);
+}
 function place(auto) {
   if (placed) { if (auto !== true) tapEnvelope(); return; }
   if (!reticle.visible) return;
@@ -2183,11 +2199,11 @@ function place(auto) {
   const cam = renderer.xr.getCamera();
   const cp = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
   propsRoot.rotation.y = Math.atan2(cp.x - world.position.x, cp.z - world.position.z);
-  world.visible = true; reticle.visible = false; placed = true; confettiReset(); clearDraft(); dbg(''); occU.dOn.value = room.di ? 1 : 0;
+  world.visible = true; reticle.visible = false; placed = true; confettiReset(); clearDraft(); dbg(''); occU.dOn.value = room.di && QS.get('occ') !== '0' ? 1 : 0;
   $('tilt').hidden = true; $('bAnyway').hidden = true; ov.classList.remove('finding'); if (envelope) envelope.visible = false;
   tip.textContent = 'Walk round. They\'re really here.';
   setTimeout(() => { if (placed) tip.parentElement.style.display = 'none'; }, 2500);
-  playMessage(); setTimeout(szChip, 1200);
+  pickEnvelopeSpot(); playMessage(); setTimeout(szChip, 1200);
 }
 
 
@@ -2405,7 +2421,7 @@ const room = { depth: false, planes: false, floorY: null, ys: [], pick: null, st
 // Occlusion: shared by every material that should hide behind real things
 const occU = { dTex: { value: null }, dOn: { value: 0 }, dM: { value: new THREE.Matrix4() }, scr: { value: new THREE.Vector2(1, 1) }, dSz: { value: new THREE.Vector2(1, 1) } };
 const VS_OCC = 'varying vec2 vUv; varying float vOccZ; void main(){ vUv=uv; vec4 mv = modelViewMatrix*vec4(position,1.0); vOccZ = -mv.z; gl_Position=projectionMatrix*mv; }';
-const OCC_DECL = 'uniform sampler2D dTex; uniform float dOn; uniform mat4 dM; uniform vec2 scr; uniform vec2 dSz;\n float occ1(vec2 q, float zz){ float real = texture2D(dTex, q).r; return real <= 0.0 ? 0.0 : smoothstep(0.03, 0.12, zz - real); }\n float occAmt(float zz){ if (dOn < 0.5) return 0.0; vec2 nv = vec2(gl_FragCoord.x / scr.x, 1.0 - gl_FragCoord.y / scr.y); vec2 du = (dM * vec4(nv, 0.0, 1.0)).xy; if (du.x < 0.0 || du.y < 0.0 || du.x > 1.0 || du.y > 1.0) return 0.0;\n  vec2 p = du * dSz - 0.5, f = fract(p), b = (floor(p) + 0.5) / dSz, s = 1.0 / dSz;\n  return mix(mix(occ1(b, zz), occ1(b + vec2(s.x, 0.0), zz), f.x), mix(occ1(b + vec2(0.0, s.y), zz), occ1(b + s, zz), f.x), f.y); }\n';
+const OCC_DECL = 'uniform sampler2D dTex; uniform float dOn; uniform mat4 dM; uniform vec2 scr; uniform vec2 dSz;\n float occ1(vec2 q, float zz){ float real = texture2D(dTex, q).r; return real <= 0.0 ? 0.0 : smoothstep(0.3, 0.6, zz - real); }\n float occAmt(float zz){ if (dOn < 0.5) return 0.0; vec2 nv = vec2(gl_FragCoord.x / scr.x, 1.0 - gl_FragCoord.y / scr.y); vec2 du = (dM * vec4(nv, 0.0, 1.0)).xy; if (du.x < 0.0 || du.y < 0.0 || du.x > 1.0 || du.y > 1.0) return 0.0;\n  vec2 p = du * dSz - 0.5, f = fract(p), b = (floor(p) + 0.5) / dSz, s = 1.0 / dSz;\n  return mix(mix(occ1(b, zz), occ1(b + vec2(s.x, 0.0), zz), f.x), mix(occ1(b + vec2(0.0, s.y), zz), occ1(b + s, zz), f.x), f.y); }\n';
 
 function occlude(m) {
   m.onBeforeCompile = sh => {
@@ -2430,7 +2446,7 @@ function readDepth(frame, view) {
   occU.dTex.value.needsUpdate = true;
   occU.dM.value.fromArray(di.normDepthBufferFromNormView.matrix);
   const vpt = renderer.xr.getCamera().cameras[0]; if (vpt && vpt.viewport) occU.scr.value.set(vpt.viewport.z, vpt.viewport.w);
-  occU.dOn.value = placed ? 1 : 0;
+  occU.dOn.value = placed && QS.get('occ') !== '0' ? 1 : 0;
 }
 const _v = new THREE.Vector4(), _V = new THREE.Matrix4(), _P = new THREE.Matrix4();
 function depthSamples(view, pts) {
@@ -2513,7 +2529,7 @@ function placingTick(t, frame, ref, vpose, view) {
 function render(t, frame) {
   t /= 1000;
   const ref = renderer.xr.getReferenceSpace(), vpose = frame && ref ? frame.getViewerPose(ref) : null, view = vpose && vpose.views[0];
-  if (frame) readDepth(frame, view);
+  if (frame) { readDepth(frame, view); room.view = view; }
   if (frame && hitSrc && !placed) placingTick(t, frame, ref, vpose, view);
   if (placed && G.on) groupTick(t, renderer.xr.isPresenting ? renderer.xr.getCamera() : camera);
   else if (placed) {
