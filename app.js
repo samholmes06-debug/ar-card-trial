@@ -3,8 +3,8 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=52';
-import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=52';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=53';
+import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=53';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -27,6 +27,9 @@ const OCC = {
 };
 const SCN = { garland: { name: 'Balloon garland' }, shimmer: { name: 'Shimmer wall' }, number: { name: 'Big number' }, lights: { name: 'Fairy lights' }, none: { name: 'Nothing' } };
 const st = { frame: null, occ: 'birthday', scn: 'none', num: '', items: [], fx: new Set(), height: 1.7, gift: 'coffee', amt: 20 };
+// group cards: friends add their own part from a link, and everyone stands together in the room
+const QS = new URLSearchParams(location.search);
+const G = { id: null, key: null, mine: null, card: null, parts: [], on: false, mem: [], k: 0, join: QS.get('join'), recv: QS.get('card') };
 
 // ---------- gift (demo) ----------
 const GIFTS = {
@@ -105,6 +108,8 @@ let thumbs = [], peaks = null, peaksDur = 1, srcFile = null, video = null, frame
 const msg = t => $('msg').textContent = t || '';
 const startBtn = $('start'), nextBtn = $('next4');
 function go(id) {
+  if (id === 's-go' && G.join) id = 's-jdone';
+  if (id === 's-go' && G.recv) id = 's-open';
   document.querySelectorAll('.scr').forEach(x => { const on = x.id === id; if (on && !x.classList.contains('on')) { x.classList.remove('enter'); void x.offsetWidth; x.classList.add('enter'); clearTimeout(x._en); x._en = setTimeout(() => x.classList.remove('enter'), 1600); } x.classList.toggle('on', on); });
   scrollTo(0, 0);
   if (id === 's-welcome') $('dWel').innerHTML = dSvg(DOTX.wave);
@@ -112,6 +117,7 @@ function go(id) {
   if (id === 's-gift' && window.drawGift) window.drawGift();
   if (id === 's-go') summary();
   if (id === 's-deco') openDeco(); else closeDeco();
+  grpScreen(id);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 nextBtn.onclick = () => go('s-go');
@@ -232,6 +238,7 @@ $('tsDone').onclick = tsClose; $('tsbg').onclick = () => { afterSign = null; tsC
 // sends a link that opens the card in their room.
 async function sendCard() {
   if (!$('fname').value.trim()) { afterSign = sendCard; $('tsheet').hidden = false; setTimeout(() => $('fname').focus(), 350); return; }
+  if (G.id) return sendGroup();
   const b = srcOriginal || srcFile; if (!b) return;
   const who = $('who').value.trim(), me = $('fname').value.trim(), h = HEAD[st.occ] || 'Hello';
   const text = `${who ? h + ', ' + who : h}! A message from ${me}.`;
@@ -480,7 +487,7 @@ async function makeTwin(blob, knownDur) {
   await prepare(blob, knownDur);
 }
 async function bgCutout(blob, tok) {
-  bg.tok = tok; bg.state = 'run'; bg.p = 0.03; bgUI();
+  bg.tok = tok; bg.state = 'run'; bg.p = 0.03; bg.id = null; bgUI();
   try {
     if (blob.size > 80 * 1024 * 1024) throw new Error('too big');
     const id = await new Promise((ok, no) => {
@@ -492,6 +499,7 @@ async function bgCutout(blob, tok) {
       x.onerror = () => no(new Error('network'));
       x.send(blob);
     });
+    bg.id = id; if (window.onBgId) onBgId();
     const t0 = Date.now(); let res;
     for (;;) {
       if (tok !== twinJob) return;
@@ -1075,7 +1083,7 @@ if (navigator.xr) navigator.xr.isSessionSupported('immersive-ar').then(s => { xr
 // only said when someone actually tries to preview
 function noAR() { $('msg2').textContent = 'This phone can\'t show it in the room yet. Try Chrome on an Android phone.'; }
 
-startBtn.addEventListener('click', () => { if (ready) openEnvelopeScreen(); });
+startBtn.addEventListener('click', async () => { if (!ready) return; if (G.id) { if (!(await groupPrep(startBtn))) return; } else G.on = false; openEnvelopeScreen(); });
 
 // ---------- receiver opening: a plain envelope that opens and lets the card out ----------
 const EYE = { birthday: 'A birthday message', wedding: 'A wedding message', newbaby: 'A new baby message', newhome: 'A new home message', christmas: 'A Christmas message', congrats: 'A congratulations message', thanks: 'A thank-you message', justbecause: 'A message for you' };
@@ -1093,7 +1101,8 @@ function openEnvelopeScreen() {
 async function openEnvelope() {
   if (opening) return; opening = true;
   // unlock sound while we still have the tap
-  video.play().then(() => { video.pause(); video.currentTime = 0; }).catch(() => { video.muted = userMuted = true; });
+  if (G.on) groupUnlock();
+  else video.play().then(() => { video.pause(); video.currentTime = 0; }).catch(() => { video.muted = userMuted = true; });
   try { navigator.vibrate && navigator.vibrate(12); } catch {}
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const E = 'cubic-bezier(.65,0,.35,1)', OUT = 'cubic-bezier(.22,1,.36,1)', SPRING = 'cubic-bezier(.34,1.45,.64,1)';
@@ -1195,6 +1204,7 @@ function buildWorld() {
   propsRoot = new THREE.Group(); world.add(propsRoot);
   const occ = OCC[st.occ];
 
+  if (G.on) { buildGroup(); } else {
   // --- the person: video on a card that always turns to face you ---
   const vt = new THREE.VideoTexture(video); vt.colorSpace = THREE.SRGBColorSpace;
   maskTex = new THREE.DataTexture(new Uint8Array(MS * MS), MS, MS, THREE.RedFormat, THREE.UnsignedByteType);
@@ -1252,15 +1262,17 @@ function buildWorld() {
   const sh2 = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.2).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ map: sh.material.map, transparent: true, opacity: 0.8, depthWrite: false }));
   sh2.position.y = 0.004; world.add(sh2);
+  }
 
   // the scene, sized to the person (a garland that frames an adult would swallow a child)
   sceneRoot = new THREE.Group(); sceneRoot.scale.setScalar(sceneK()); propsRoot.add(sceneRoot);
   if (st.scn !== 'none') buildScene(sceneRoot, st.scn, st.occ);
   if (st.fx.has('confetti')) confetti((PAL[st.occ] || PAL.birthday).concat([GOLD]), occ.snow);
-  measureHead();
+  if (!G.on) measureHead();
   items3d = []; lastFrame = null; stdy = null;
   for (const rec of st.items) addItem(rec);
   envelope = st.gift === 'none' ? null : makeEnvelope();
+  if (envelope && G.on) envelope.position.set(0, 0, 0.55 + 0.1 * G.mem.length);
   giftOpen = false; hinted = false;
 }
 
@@ -1792,53 +1804,187 @@ const heightChanged = () => { cancelAnimationFrame(hRaf); hRaf = requestAnimatio
 $('hpres').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b) { buzz(8); setHeight(+b.dataset.h); heightChanged(); } });
 $('hslide').addEventListener('input', () => { setHeight(+$('hslide').value / 100); heightChanged(); });
 
+// ---------- the gift: a real paper envelope ----------
+// Built to pass as a real object on their floor: true size (a gift-card envelope is about
+// 16 x 11 cm), paper with fibres and creases that catch the room's own light (Chrome's light
+// estimation feeds the reflections), a fine gold-foil edge, and a soft contact shadow that
+// darkens and tightens as it lands. It falls the way paper does (slow, with a little sway,
+// no bounce), lands with a quiet paper sound and a buzz, then waits. Tap and it comes up to
+// you, the flap opens and the card slides out.
+const EW = 0.165, ED = 0.115;
+function paperTex(base, gold, kind) {
+  const S = 512, c = document.createElement('canvas'); c.width = S; c.height = Math.round(S * ED / EW);
+  const g = c.getContext('2d'), H = c.height;
+  g.fillStyle = base; g.fillRect(0, 0, S, H);
+  const r = seeded(kind === 'flap' ? 11 : 5);
+  { const v = g.createRadialGradient(S * 0.4, H * 0.35, 10, S / 2, H / 2, S * 0.7); v.addColorStop(0, 'rgba(255,255,255,.05)'); v.addColorStop(1, 'rgba(0,0,0,.14)'); g.fillStyle = v; g.fillRect(0, 0, S, H); }
+  // fibres: thousands of faint short strokes, lighter and darker than the paper
+  for (let i = 0; i < 2600; i++) { const x = r() * S, y = r() * H, l = 2 + r() * 7, a = r() * Math.PI; g.strokeStyle = r() < 0.5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.05)'; g.lineWidth = 0.6 + r(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  if (kind === 'back') {
+    // the side flaps' folds and the bottom flap's edge, as on a real envelope back
+    g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, H); g.quadraticCurveTo(S * 0.3, H * 0.52, S * 0.5, H * 0.46); g.quadraticCurveTo(S * 0.7, H * 0.52, S, H); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, H - 3); g.quadraticCurveTo(S * 0.3, H * 0.52 - 3, S * 0.5, H * 0.46 - 3); g.quadraticCurveTo(S * 0.7, H * 0.52 - 3, S, H - 3); g.stroke();
+  }
+  if (gold) { g.strokeStyle = gold; g.lineWidth = 3; if (kind === 'flap') { g.beginPath(); g.moveTo(6, 4); g.lineTo(S / 2, H * 0.98 - 6); g.lineTo(S - 6, 4); g.stroke(); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function foilTex(kind) {
+  // white where the gold foil is (shiny metal), black for paper
+  const S = 512, c = document.createElement('canvas'); c.width = S; c.height = Math.round(S * ED / EW); const g = c.getContext('2d'), H = c.height;
+  g.fillStyle = '#000'; g.fillRect(0, 0, S, H);
+  if (kind === 'flap') { g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(6, 4); g.lineTo(S / 2, H * 0.98 - 6); g.lineTo(S - 6, 4); g.stroke(); }
+  return new THREE.CanvasTexture(c);
+}
+function cardTex() {
+  const W = 640, H = Math.round(640 * (ED * 0.86) / (EW * 0.9)), c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const who = $('who').value.trim();
+  const draw = img => {
+    g.fillStyle = '#FFFCF8'; g.fillRect(0, 0, W, H);
+    const r = seeded(3); for (let i = 0; i < 1400; i++) { g.fillStyle = r() < 0.5 ? 'rgba(0,0,0,.025)' : 'rgba(255,255,255,.4)'; g.fillRect(r() * W, r() * H, 1.4, 1.4); }
+    if (img) g.drawImage(img, W / 2 - 52, 14, 104, 104);
+    g.textAlign = 'center'; g.fillStyle = '#2D1838';
+    g.font = "800 46px 'Bricolage Grotesque', sans-serif"; const tt = who ? `A gift for ${who}` : 'A gift for you', tw = g.measureText(tt).width;
+    g.fillText(tt, W / 2 - 7, 164); g.fillStyle = '#F5476A'; g.fillText('.', W / 2 + tw / 2 + 7, 164);
+    g.fillStyle = '#2D1838'; g.font = "800 92px 'Bricolage Grotesque', sans-serif"; g.fillText(AMTS[st.amt] || '', W / 2, 252);
+    g.font = "600 28px 'DM Sans', sans-serif"; g.fillStyle = '#6B5A72'; g.fillText(`${(GIFTS[st.gift] || {}).name || ''} gift card`, W / 2, 294);
+    t.needsUpdate = true;
+  };
+  fontsP.then(() => draw(null));
+  try { const im = new Image(); im.onload = () => fontsP.then(() => draw(im)); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(dSvg(DOTG.gift).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="260" height="260" ')); } catch {}
+  return t;
+}
+let paperAudio = null;
+function giftSound() {
+  // a soft paper landing (a short burst of filtered noise) and one quiet, warm note
+  try {
+    const ac = paperAudio = paperAudio || new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
+    const n = ac.createBuffer(1, ac.sampleRate * 0.18, ac.sampleRate), d = n.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+    const src = ac.createBufferSource(); src.buffer = n; const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.6;
+    const gn = ac.createGain(); gn.gain.value = 0.22; src.connect(bp).connect(gn).connect(ac.destination); src.start();
+    [[659.25, 0.05], [987.77, 0.035]].forEach(([f, v], i) => {
+      const o = ac.createOscillator(), e = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
+      const t0 = ac.currentTime + 0.12 + i * 0.09; e.gain.setValueAtTime(0, t0); e.gain.linearRampToValueAtTime(v, t0 + 0.02); e.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.6);
+      o.connect(e).connect(ac.destination); o.start(t0); o.stop(t0 + 1.7);
+    });
+  } catch {}
+}
 function makeEnvelope() {
-  const g = new THREE.Group(); g.position.set(-0.42, 0, 0.42); g.rotation.y = 0.5; propsRoot.add(g);
-  const W = 0.34, D = 0.23;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(W, 0.012, D), std(0x2D1838, { roughness: 0.6 })); body.position.y = 0.006; g.add(body);
-  // flap: a triangle hinged at the back edge
-  const tri = new THREE.Shape(); tri.moveTo(-W / 2, 0); tri.lineTo(W / 2, 0); tri.lineTo(0, D * 0.62); tri.closePath();
-  const flap = new THREE.Mesh(new THREE.ShapeGeometry(tri), std(0xFFB82E, { roughness: 0.5, side: THREE.DoubleSide }));
-  const hinge = new THREE.Group(); hinge.position.set(0, 0.0125, -D / 2); g.add(hinge);
-  flap.rotation.x = Math.PI / 2; hinge.add(flap);
-  const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.006, 24), std(0xFF5A4E, { roughness: 0.4 }));
-  seal.position.set(0, 0.016, -D / 2 + D * 0.5); g.add(seal);
-  const card = new THREE.Mesh(new THREE.BoxGeometry(W * 0.86, 0.004, D * 0.8), std(0xFFFCF8, { roughness: 0.8 })); card.position.y = 0.008; g.add(card);
-  const glowC = document.createElement('canvas'); glowC.width = glowC.height = 128;
-  const gx = glowC.getContext('2d'), gr = gx.createRadialGradient(64, 64, 20, 64, 64, 64);
-  gr.addColorStop(0, 'rgba(255,184,46,.9)'); gr.addColorStop(1, 'rgba(255,184,46,0)'); gx.fillStyle = gr; gx.fillRect(0, 0, 128, 128);
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(glowC), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-  glow.position.y = 0.002; g.add(glow);
-  const hit = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 0.5), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.2; g.add(hit);
-  let openT = -1;
-  g.userData = { hit, open: t => { openT = t; } };
+  const root = new THREE.Group(); root.position.set(-0.36, 0, 0.36); root.rotation.y = 0.35; propsRoot.add(root);
+  const g = new THREE.Group(); root.add(g);            // g moves (falls, lifts); root stays on the floor spot
+  const PLUM = '#2B1C31', T = 0.0035;
+  const rr = (w, h, r) => { const sh = new THREE.Shape(); sh.moveTo(-w / 2 + r, -h / 2); sh.lineTo(w / 2 - r, -h / 2); sh.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); sh.lineTo(w / 2, h / 2 - r); sh.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2); sh.lineTo(-w / 2 + r, h / 2); sh.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); sh.lineTo(-w / 2, -h / 2 + r); sh.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2); return sh; };
+  const uvFix = geo => { geo.computeBoundingBox(); const bb = geo.boundingBox, p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) - bb.min.x) / (bb.max.x - bb.min.x), (p.getY(i) - bb.min.y) / (bb.max.y - bb.min.y)); return geo; };
+  const bodyGeo = uvFix(new THREE.ExtrudeGeometry(rr(EW, ED, 0.003), { depth: T, bevelEnabled: true, bevelThickness: 0.0006, bevelSize: 0.0006, bevelSegments: 2, curveSegments: 6 }));
+  bodyGeo.rotateX(-Math.PI / 2);
+  const paper = (map, extra = {}) => new THREE.MeshPhysicalMaterial({ map, roughness: 0.78, metalness: 0, bumpMap: map, bumpScale: 0.35, sheen: 0.2, sheenRoughness: 0.7, sheenColor: new THREE.Color('#7A5C8A'), envMapIntensity: 0.55, ...extra });
+  const body = new THREE.Mesh(bodyGeo, paper(paperTex(PLUM, null, 'back'))); g.add(body);
+  // the card inside, cream, peeks out only once it's opened
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(EW * 0.9, ED * 0.86).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: cardTex(), roughness: 0.9, side: THREE.DoubleSide }));
+  card.position.y = T + 0.0004; card.visible = false; g.add(card);
+  // the flap: a triangle with a rounded point, hinged on the far edge, foil edged
+  const fs = new THREE.Shape(); fs.moveTo(-EW / 2, 0); fs.lineTo(EW / 2, 0); fs.lineTo(0.012, -ED * 0.6); fs.quadraticCurveTo(0, -ED * 0.62, -0.012, -ED * 0.6); fs.closePath();
+  const flapGeo = uvFix(new THREE.ShapeGeometry(fs, 8));
+  const flapMat = paper(paperTex(PLUM, '#C9A24A', 'flap'), { side: THREE.DoubleSide, metalnessMap: foilTex('flap'), metalness: 1, roughnessMap: null });
+  flapMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix(0.82, 0.3, metalnessFactor);'); };
+  // metalnessMap is multiplied by metalness: paper stays 0, foil goes to 1
+  const flap = new THREE.Mesh(flapGeo, flapMat); flap.rotation.x = -Math.PI / 2;
+  const hinge = new THREE.Group(); hinge.position.set(0, T + 0.0009, -ED / 2); g.add(hinge); hinge.add(flap);
+  // contact shadow: soft when it's in the air, dark and tight when it's on the floor
+  // two layers, like a real shadow: a dark, tight line where paper meets floor, and a wider soft one
+  const SW = 360, SH = Math.round(360 * ED * 2.2 / (EW * 1.9)), sc = document.createElement('canvas'); sc.width = SW; sc.height = SH; const sx = sc.getContext('2d');
+  const iw = SW / 1.9, ih = SH / 2.2;
+  sx.filter = 'blur(22px)'; sx.fillStyle = 'rgba(0,0,0,.5)'; sx.fillRect((SW - iw * 1.25) / 2, (SH - ih * 1.3) / 2, iw * 1.25, ih * 1.3);
+  sx.filter = 'blur(3px)'; sx.fillStyle = 'rgba(0,0,0,.9)'; sx.fillRect((SW - iw) / 2, (SH - ih) / 2, iw, ih);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(EW * 1.9, ED * 2.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false, opacity: 0 }));
+  shadow.position.y = 0.002; root.add(shadow);
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.38), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.12; root.add(hit);
+  const mats = [body.material, flapMat];
+  const setOp = o => mats.forEach(m => { m.transparent = o < 1; m.opacity = o; });
+  // states: hidden > falling > waiting > rising (to you) > open > back to the floor
+  let mode = 'hidden', t0 = 0, from = null;
+  const ease = k => 1 - Math.pow(1 - k, 3), inout = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+  const tmpQ = new THREE.Quaternion(), tmpV = new THREE.Vector3(), held = new THREE.Vector3(), heldQ = new THREE.Quaternion();
+  root.userData = {
+    hit,
+    drop() { root.visible = true; mode = 'fall'; t0 = performance.now() / 1000; card.visible = false; hinge.rotation.x = 0; setOp(0); },
+    open() { mode = 'rise'; t0 = performance.now() / 1000; from = { p: g.position.clone(), q: g.quaternion.clone() }; },
+    back() { mode = 'return'; t0 = performance.now() / 1000; from = { p: g.position.clone(), q: g.quaternion.clone() }; },
+    landed: 0,
+  };
+  root.visible = false;
   anim.push(t => {
-    if (openT < 0) { glow.material.opacity = 0.45 + 0.4 * Math.sin(t * 3); g.position.y = 0.01 + Math.abs(Math.sin(t * 2.2)) * 0.03 * (hinted ? 1 : 0.3); }
-    else {
-      const k = Math.min(1, (t - openT) / 0.6);
-      hinge.rotation.x = -k * 2.4; card.position.y = 0.008 + k * 0.12; seal.visible = k < 0.3; glow.material.opacity = 0.2;
+    const now = performance.now() / 1000, k = now - t0;
+    if (mode === 'fall') {
+      // paper falls slowly: it reaches a gentle top speed, sways and rocks a little, and
+      // comes to rest flat without bouncing
+      const D = 1.05, u = Math.min(1, k / D), h = 0.32 * (1 - ease(u)) ;
+      const sway = (1 - u) * (1 - u);
+      g.position.set(Math.sin(k * 7.5) * 0.018 * sway, h, Math.cos(k * 5.2) * 0.01 * sway);
+      g.rotation.set(Math.sin(k * 8.5) * 0.32 * sway, Math.sin(k * 2) * 0.25 * sway, Math.cos(k * 7.1) * 0.26 * sway);
+      setOp(Math.min(1, k / 0.18));
+      shadow.material.opacity = 0.15 + 0.7 * u; shadow.scale.setScalar(1.6 - 0.6 * u);
+      if (u >= 1) {
+        mode = 'slide'; t0 = now; setOp(1); buzz(12); giftSound(); root.userData.landed = now;
+      }
+    } else if (mode === 'slide') {
+      // a last little slide on the floor as the air under it escapes, and the flap lifts and settles
+      const u = Math.min(1, k / 0.35);
+      g.position.set(0.012 * ease(u), 0, 0.006 * ease(u)); g.rotation.set(0, 0.04 * ease(u), 0);
+      hinge.rotation.x = -Math.sin(Math.min(1, k / 0.45) * Math.PI) * 0.12;
+      shadow.material.opacity = 0.85;
+      if (k > 0.45) { mode = 'wait'; hinge.rotation.x = 0; }
+    } else if (mode === 'rise' || mode === 'held') {
+      // it comes up off the floor and rests in front of your phone, as if you'd picked it up
+      const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;
+      cam.getWorldPosition(held); cam.getWorldQuaternion(heldQ);
+      tmpV.set(0, -0.03, -0.4).applyQuaternion(heldQ).add(held);
+      g.parent.worldToLocal(tmpV);
+      // face the phone, tilted up a little like it's held in your hands
+      tmpQ.copy(g.parent.getWorldQuaternion(new THREE.Quaternion())).invert().multiply(heldQ).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2 - 0.25, 0, 0)));
+      if (mode === 'rise') {
+        const u = inout(Math.min(1, k / 0.75));
+        g.position.lerpVectors(from.p, tmpV, u); g.quaternion.slerpQuaternions(from.q, tmpQ, u);
+        shadow.material.opacity = 0.85 * (1 - u);
+        if (k >= 0.75) { mode = 'held'; t0 = now; }
+      } else {
+        g.position.lerp(tmpV, 0.18); g.quaternion.slerp(tmpQ, 0.18);
+        hinge.rotation.x = -inout(Math.min(1, k / 0.5)) * (Math.PI + 0.12);          // flap opens and drapes back
+        const c = Math.max(0, Math.min(1, (k - 0.35) / 0.7)); card.visible = c > 0;
+        card.position.set(0, T + 0.0004 + Math.min(1, c * 3) * 0.0016, -ED * 0.72 * ease(c));                  // card slides out over the flap
+      }
+    } else if (mode === 'return') {
+      const u = inout(Math.min(1, k / 0.8));
+      g.position.lerpVectors(from.p, tmpV.set(0.012, 0, 0.006), u); g.quaternion.slerpQuaternions(from.q, tmpQ.identity(), u);
+      card.position.set(0, T + 0.002, -ED * 0.72); shadow.material.opacity = 0.85 * u;
+      if (u >= 1) mode = 'rest';
     }
+    // the shadow leans away from the room's main light, if we know where it is
+    if (roomLight && roomLight.parent && roomLight.directionalLight) { const d = roomLight.directionalLight.position; shadow.position.x = g.position.x - d.x * 0.012; shadow.position.z = g.position.z - d.z * 0.012; }
+    else { shadow.position.x = g.position.x + 0.004; shadow.position.z = g.position.z + 0.005; }
   });
   giftCode = 'DEMO-' + Math.random().toString(36).slice(2, 6).toUpperCase();
-  return g;
+  return root;
 }
 const ray = new THREE.Raycaster();
 function tapEnvelope(t) {
   if (!envelope || giftOpen || !envelope.visible) return false;
   ray.setFromXRController(ctrl);
   if (!ray.intersectObject(envelope.userData.hit, false).length) return false;
-  giftOpen = true; envelope.userData.open(performance.now() / 1000); tip.parentElement.style.display = 'none';
+  giftOpen = true; envelope.userData.open(); buzz(8); tip.parentElement.style.display = 'none';
   const who = $('who').value.trim();
   $('gFor').textContent = who ? `A gift for ${who}` : 'A gift for you';
   $('gAmt').textContent = AMTS[st.amt]; $('gWhat').innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${GIC[st.gift] || ''}</svg>`; $('gWhat').append(`${GIFTS[st.gift].name} gift card`); $('gcDot').innerHTML = dSvg(DOTG.gift); fstop($('gFor'), $('gFor').textContent.replace(/\.$/, ''));
   $('gNote').textContent = $('gnote').value.trim();
   $('gCode').textContent = giftCode;
   $('gClaim').textContent = 'Claim my gift'; $('gClaim').disabled = false;
-  setTimeout(() => $('gcard').classList.add('on'), 650);
+  setTimeout(() => $('gcard').classList.add('on'), 1900);
   return true;
 }
 $('gClaim').onclick = () => { $('gClaim').textContent = 'Claimed (demo, no real money)'; $('gClaim').disabled = true; };
-$('gClose').onclick = () => $('gcard').classList.remove('on');
+$('gClose').onclick = () => { $('gcard').classList.remove('on'); if (envelope && giftOpen) envelope.userData.back(); };
 
 // ---------- session ----------
 const ov = $('ov'), tip = $('tip');
@@ -1862,9 +2008,9 @@ async function startAR() {
   hitSrc = await session.requestHitTestSource({ space: viewer });
   session.addEventListener('select', place);
   session.addEventListener('end', () => {
-    stopARRec(); ov.style.display = 'none'; video.pause(); hitSrc = null; session = null; renderer.setAnimationLoop(null);
+    stopARRec(); ov.style.display = 'none'; if (video) video.pause(); G.mem.forEach(m => m.v.pause()); hitSrc = null; session = null; renderer.setAnimationLoop(null);
     $('gcard').classList.remove('on'); if (placed) showThanks(); else go('s-go');
-    setTimeout(trySwap, 300);
+    if (!G.recv) setTimeout(trySwap, 300);
   });
   renderer.setAnimationLoop(render);
 }
@@ -1898,7 +2044,7 @@ $('bAnyway').onclick = () => {
   const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(cam.matrixWorld)); fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1); fwd.normalize();
   reticle.matrix.makeTranslation(cp.x + fwd.x * 1.6, cp.y - 1.4, cp.z + fwd.z * 1.6); reticle.visible = true; place(true);
 };
-$('bUnmute').onclick = () => { userMuted = false; video.muted = false; video.play().catch(() => {}); $('bUnmute').hidden = true; syncSound(); };
+$('bUnmute').onclick = () => { if (G.on) { userMuted = false; groupVol(); $('bUnmute').hidden = true; syncSound(); return; } userMuted = false; video.muted = false; video.play().catch(() => {}); $('bUnmute').hidden = true; syncSound(); };
 $('bAgain').onclick = playMessage;
 
 // ---------- the ending ----------
@@ -1909,14 +2055,16 @@ $('bAgain').onclick = playMessage;
 let phase = 'msg', idle = null, userMuted = false;
 const inSkip = t => skips.some(k => t > k.a && t < k.b);
 function playMessage() {
+  if (G.on) return groupPlay();
   phase = 'msg'; video.muted = userMuted; video.currentTime = trim.tin; ov.classList.add('playing'); $('more').hidden = true; $('bMore').setAttribute('aria-expanded', false);
   if (envelope && !giftOpen) envelope.visible = false;
   video.play().catch(() => { video.muted = userMuted = true; video.play().catch(() => {}); syncSound(); });
 }
 function startIdle() {
+  if (G.on) return groupEnd();
   phase = 'idle'; idle = idle || pickIdle(); ov.classList.remove('playing'); $('bUnmute').hidden = true;
   // the gift appears at their feet only once the message has finished
-  if (envelope && !envelope.visible) { envelope.visible = true; envelope.scale.setScalar(0.01); envelope.userData.pop = performance.now(); }
+  if (envelope && !envelope.visible && !giftOpen) setTimeout(() => { if (phase === 'idle' && envelope && !envelope.visible) envelope.userData.drop(); }, 600);
   if (arRec) setTimeout(() => { if (phase === 'idle') stopARRec(); }, 1500);
   video.muted = true; video.currentTime = idle.a;
   if (video.paused) video.play().catch(() => {});
@@ -1942,7 +2090,7 @@ function pickIdle() {
 const LIGHT = [[1, 'Light: normal'], [0.85, 'Light: dimmer'], [0.7, 'Light: dim'], [1.12, 'Light: brighter']];
 let lightIdx = 0;
 // brightness follows the room automatically (light estimation), so there's no Light button
-$('bSound').onclick = () => { userMuted = !userMuted; if (phase === 'msg') video.muted = userMuted; syncSound(); };
+$('bSound').onclick = () => { if (G.on) { userMuted = !userMuted; groupVol(); syncSound(); return; } userMuted = !userMuted; if (phase === 'msg') video.muted = userMuted; syncSound(); };
 $('bExit').onclick = () => session && session.end();
 
 // ---------- say thanks: call or message the sender back ----------
@@ -1952,7 +2100,7 @@ function ukToIntl(n) {
   return d.length >= 8 ? d : '';
 }
 function showThanks() {
-  const name = $('fname').value.trim() || 'them', num = ukToIntl($('fphone').value), link = $('fcall').value.trim();
+  const name = G.on ? groupNames() : $('fname').value.trim() || 'them', num = ukToIntl($('fphone').value), link = $('fcall').value.trim();
   fstop($('tTitle'), name === 'them' ? 'That was for you' : `That was from ${name}`);
   const okLink = /^https:\/\/call\.whatsapp\.com\//.test(link);
   $('tVideo').hidden = !okLink; if (okLink) $('tVideo').href = link;
@@ -1961,7 +2109,7 @@ function showThanks() {
   $('tNone').hidden = okLink || !!num;
   go('s-thanks');
 }
-$('tAgain').onclick = () => go('s-go');
+$('tAgain').onclick = () => G.recv ? openEnvelopeScreen() : go('s-go');
 // Keep the message: the original video, with sound. Uses the phone's share sheet
 // (Save to Photos / Files / Drive) where it can, otherwise a normal download.
 $('tSave').onclick = () => saveBlob(srcOriginal || srcFile, 'message');
@@ -2080,7 +2228,8 @@ function render(t, frame) {
       if (!searchT) searchT = t; else if (t - searchT > 8 && $('bAnyway').hidden) { tip.textContent = 'Can\'t quite see the floor. Try somewhere brighter'; $('bAnyway').hidden = false; }
     }
   }
-  if (placed) {
+  if (placed && G.on) groupTick(t, renderer.xr.isPresenting ? renderer.xr.getCamera() : camera);
+  else if (placed) {
     // match the cut-out to the current video frame
     if (phase === 'msg') {
       if (video.currentTime < trim.tin - 0.2) video.currentTime = trim.tin;
@@ -2097,17 +2246,332 @@ function render(t, frame) {
         if (l > 1e-4) tgt.set(lightK * (0.55 + 0.45 * c.x / l), lightK * (0.55 + 0.45 * c.y / l), lightK * (0.55 + 0.45 * c.z / l));
       }
       person.material.uniforms.tint.value.lerp(tgt, 0.05); }
+  }
+  if (placed) {
     // after the message has played once, point them at the envelope
-    if (envelope && !giftOpen && !hinted && phase === 'idle') {
-      hinted = true; tip.parentElement.style.display = ''; tip.textContent = 'There\'s something for you. Tap the envelope';
+    if (envelope && !giftOpen && !hinted && envelope.userData.landed && performance.now() / 1000 - envelope.userData.landed > 0.7) {
+      hinted = true; tip.parentElement.style.display = ''; tip.textContent = `${G.on ? 'They' : $('fname').value.trim() || 'They'} left you something. Tap to open it`;
     }
-    if (envelope && envelope.userData.pop) { const k = Math.min(1, (performance.now() - envelope.userData.pop) / 520), e = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2); envelope.scale.setScalar(Math.max(0.01, k >= 1 ? 1 : e)); if (k >= 1) envelope.userData.pop = 0; }
-    lastVT = video.currentTime;
+    if (video) lastVT = video.currentTime;
   }
   renderer.render(scene, camera);
   if (frame) {
-    if (bRecShown === null) { bRecShown = arRecSupported(frame); $('bRec').hidden = !bRecShown; }
+    if (bRecShown === null) { bRecShown = !G.on && arRecSupported(frame); $('bRec').hidden = !bRecShown; }
     if (arRec) arRecFrame(frame);
   }
 }
 let bRecShown = null;
+
+// ---------- group cards ----------
+// Like Tribute and VidDay, but in the room: the organiser invites people with a link, each
+// films their own part on their own phone, and the card plays them one after another. While
+// one person speaks the others stand quietly (a loop of their last moments), so nobody talks
+// over anyone, and each voice comes from where that person stands.
+const APP_URL = location.origin + location.pathname;
+const API = (p, o) => fetch(CUTOUT_SERVER + p, o).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'server ' + r.status); return j; });
+const esc = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const whoName = () => $('who').value.trim() || (G.card && G.card.who) || '';
+const cardBody = () => ({ occ: st.occ, who: $('who').value.trim(), from: $('fname').value.trim(), frame: st.frame || '', gift: st.gift, note: $('gnote').value.trim(), phone: $('fphone').value.trim(), call: $('fcall').value.trim(), amt: st.amt });
+const myPart = () => ({ name: $('fname').value.trim(), job: bg.id, height: st.height, tin: trim.tin, tout: trim.tout, dur: video ? video.dur : trim.tout });
+let grpPoll = 0, grpTok = 0;
+
+function grpScreen(id) {
+  clearInterval(grpPoll); grpPoll = 0;
+  if (id === 's-grp') { drawGroup(); grpRefresh(); grpPoll = setInterval(grpRefresh, 5000); }
+  if (id === 's-go') grpRow();
+  if (id === 's-thanks') $('tSave').hidden = !!G.recv;
+}
+function grpRow() {
+  const n = G.parts.length;
+  $('ggrp').classList.toggle('on', n > 1);
+  $('grpT').textContent = n > 1 ? `${n} people in it` : 'Add more people';
+  $('grpS').textContent = n > 1 ? G.parts.map(p => p.name || 'Someone').join(', ') : 'Friends film their own part from a link';
+}
+$('ggrp').onclick = () => { buzz(6); go('s-grp'); };
+async function grpRefresh() {
+  if (!G.id) return;
+  const tok = ++grpTok;
+  try { const g = await API('/group/' + G.id); if (tok !== grpTok) return; G.card = g; G.parts = g.parts; drawGroup(); grpRow(); } catch (e) { console.warn(e); }
+}
+function drawGroup() {
+  const who = $('who').value.trim();
+  $('grS').textContent = `Everyone films their own part from a link. You all stand together in ${who ? who + '’s' : 'their'} room and take turns, in this order.`;
+  const me = $('fname').value.trim() || 'You';
+  const parts = G.id ? G.parts : [{ pid: 'me', name: me, status: bg.state === 'done' ? 'done' : 'working' }];
+  const st8 = p => p.status === 'done' ? ['ok', 'Ready'] : p.status === 'failed' ? ['bad', 'Couldn’t finish their video'] : ['', 'Getting ready'];
+  const GRIP = '<svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/></svg>', X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  $('glist').innerHTML = parts.map((p, i) => {
+    const mine = p.pid === G.mine || p.pid === 'me', [c, t] = st8(p);
+    const av = mine && coverURL ? ` style="background-image:url(${coverURL})"` : '';
+    return `<li data-pid="${esc(p.pid)}"><span class="gn">${i + 1}</span><span class="gav"${av}>${av ? '' : esc((p.name || '?')[0].toUpperCase())}</span><span class="gtx"><b>${esc(mine ? (p.name || me) + ' (you)' : p.name || 'Someone')}</b><span class="${c}">${mine && p.status !== 'done' ? 'Your part' : t}</span></span>${parts.length > 1 ? `<button class="ggrip" aria-label="Drag to change the order">${GRIP}</button>` : ''}${mine ? '' : `<button class="gx" data-rm="${esc(p.pid)}" aria-label="Take ${esc(p.name)} out">${X}</button>`}</li>`;
+  }).join('') + (parts.length < 2 ? `<li class="empty">Friends you invite appear here</li>` : '');
+  const left = 6 - parts.length;
+  $('gLeft').textContent = left > 0 ? `Up to 6 people. ${left} more can join.` : 'That’s the most for one card.';
+  $('gInvite').disabled = left <= 0;
+  $('gInvT').textContent = G.id ? 'Invite more people' : 'Invite people';
+}
+$('glist').addEventListener('click', async e => {
+  const b = e.target.closest('[data-rm]'); if (!b || !G.key) return;
+  buzz(8); G.parts = G.parts.filter(p => p.pid !== b.dataset.rm); drawGroup(); grpRow();
+  try { await API(`/group/${G.id}/edit?key=${G.key}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ remove: b.dataset.rm }) }); } catch (err) { $('msg3').textContent = 'Couldn’t take them out. Try again.'; grpRefresh(); }
+});
+// drag the two-line handle to change who speaks when
+{
+  let dr = null;
+  $('glist').addEventListener('pointerdown', e => {
+    const h = e.target.closest('.ggrip'); if (!h || !G.key) return;
+    const li = h.closest('li'); e.preventDefault(); li.setPointerCapture(e.pointerId);
+    dr = { li, y0: e.clientY, h: li.offsetHeight + 10 }; li.classList.add('drag'); buzz(6);
+  });
+  $('glist').addEventListener('pointermove', e => {
+    if (!dr) return; let dy = e.clientY - dr.y0;
+    const li = dr.li, prev = li.previousElementSibling, next = li.nextElementSibling;
+    if (dy < -dr.h / 2 && prev && !prev.classList.contains('empty')) { li.parentNode.insertBefore(li, prev); dr.y0 -= dr.h; dy += dr.h; buzz(4); }
+    else if (dy > dr.h / 2 && next && !next.classList.contains('empty')) { li.parentNode.insertBefore(next, li); dr.y0 += dr.h; dy -= dr.h; buzz(4); }
+    li.style.transform = `translateY(${dy}px)`;
+  });
+  const end = async () => {
+    if (!dr) return; const li = dr.li; dr = null; li.classList.remove('drag'); li.style.transform = '';
+    const order = [...$('glist').querySelectorAll('li[data-pid]')].map(x => x.dataset.pid);
+    $('glist').querySelectorAll('.gn').forEach((n, i) => n.textContent = i + 1);
+    G.parts.sort((a, b) => order.indexOf(a.pid) - order.indexOf(b.pid)); grpRow();
+    try { await API(`/group/${G.id}/edit?key=${G.key}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ order }) }); } catch (err) { console.warn(err); }
+  };
+  $('glist').addEventListener('pointerup', end); $('glist').addEventListener('pointercancel', end);
+}
+// make the group on the server the first time someone is invited
+async function ensureGroup() {
+  if (G.id) { await syncGroup(); return true; }
+  if (!bg.id) { $('msg3').textContent = bg.state === 'fail' ? 'Inviting needs the full-quality version of your part, and that didn’t work this time. Try filming again.' : 'One moment, your part is still uploading.'; return false; }
+  const r = await API('/group', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...cardBody(), part: myPart() }) });
+  G.id = r.id; G.key = r.key; G.mine = r.pid;
+  try { sessionStorage.setItem('arcard-group', JSON.stringify({ id: G.id, key: G.key, mine: G.mine })); } catch {}
+  putCover();
+  await grpRefresh();
+  return true;
+}
+async function syncGroup() {
+  if (!G.key) return;
+  const body = { card: cardBody() };
+  if (G.mine && bg.id) body.part = { pid: G.mine, ...myPart() };
+  try { await API(`/group/${G.id}/edit?key=${G.key}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); } catch (e) { console.warn(e); }
+}
+async function putCover() {
+  if (!G.key || !coverURL) return;
+  try { const b = await (await fetch(coverURL)).blob(); await fetch(`${CUTOUT_SERVER}/group/${G.id}/cover?key=${G.key}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: b }); } catch (e) { console.warn(e); }
+}
+window.onBgId = () => { if ($('s-grp').classList.contains('on')) { $('msg3').textContent = ''; drawGroup(); } };
+$('gInvite').onclick = async () => {
+  if (!$('fname').value.trim()) { afterSign = () => { go('s-grp'); $('gInvite').click(); }; go('s-go'); $('tsheet').hidden = false; setTimeout(() => $('fname').focus(), 350); return; }
+  $('msg3').textContent = ''; buzz(8);
+  const b = $('gInvite'); b.disabled = true;
+  try {
+    if (!(await ensureGroup())) return;
+    const who = $('who').value.trim(), me = $('fname').value.trim();
+    const url = `${APP_URL}?join=${G.id}`;
+    const text = `I'm making ${who ? who + ' a' : 'a'} ${FILM_W[st.occ] || ''}card${who ? '' : ''}. Film a quick message and we'll all turn up together in ${who ? who + '’s' : 'their'} room.`;
+    try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(url); $('msg3').textContent = 'Link copied. Paste it into WhatsApp.'; } }
+    catch (e) { if (!e || e.name !== 'AbortError') { try { await navigator.clipboard.writeText(url); $('msg3').textContent = 'Link copied. Paste it into WhatsApp.'; } catch {} } }
+    drawGroup();
+  } catch (e) { console.error(e); $('msg3').textContent = 'Couldn’t make the invite link. Check your signal and try again.'; }
+  finally { b.disabled = G.parts.length >= 6; }
+};
+async function sendGroup() {
+  await syncGroup(); putCover();
+  const who = $('who').value.trim(), me = $('fname').value.trim(), h = HEAD[st.occ] || 'Hello';
+  const text = `${who ? h + ', ' + who : h}! A message from ${groupNames(me)}. Open it somewhere with room to stand.`;
+  const url = `${APP_URL}?card=${G.id}`; buzz(10);
+  try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(url); $('msg2').textContent = 'Link copied.'; } } catch (e) { if (!e || e.name !== 'AbortError') console.warn(e); }
+}
+function groupNames(me) {
+  const ns = (G.on && G.mem.length ? G.mem.map(m => m.name) : G.parts.map(p => p.name)).map((n, i) => n || (i ? 'a friend' : me || 'someone')).filter(Boolean);
+  if (!ns.length) return me || 'them';
+  return ns.length === 1 ? ns[0] : ns.slice(0, -1).join(', ') + ' and ' + ns[ns.length - 1];
+}
+
+// ---- in the room ----
+const memCache = {};
+async function loadMember(p) {
+  let m = memCache[p.pid];
+  if (!m || m.url !== p.url) {
+    const blob = await (await fetch(p.url)).blob();
+    const v = document.createElement('video');
+    Object.assign(v, { src: URL.createObjectURL(blob), muted: true, playsInline: true, preload: 'auto' }); v.setAttribute('playsinline', '');
+    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('video')); });
+    m = { pid: p.pid, url: p.url, v, box: null };
+  }
+  Object.assign(m, { name: p.name, height: p.height, tin: p.tin, tout: Math.min(p.tout, isFinite(m.v.duration) ? m.v.duration : p.tout) });
+  if (!m.box || m.boxFor !== m.tin + ':' + m.tout) { m.box = await measureAlpha(m.v, m.tin, m.tout); m.boxFor = m.tin + ':' + m.tout; }
+  m.ia = Math.max(m.tin, m.tout - 2.5); m.ib = m.tout - 0.05;
+  memCache[p.pid] = m; return m;
+}
+// where the person is in their cut-out: top of the head, feet and middle, from the see-through parts
+async function measureAlpha(v, tin, tout) {
+  const W = 96, H = Math.round(96 * v.videoHeight / v.videoWidth), c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true }), tops = [], bots = [], cxs = [];
+  for (let i = 0; i < 6; i++) {
+    v.currentTime = tin + (tout - tin) * (i + 0.5) / 6;
+    await new Promise(r => { const f = () => { v.removeEventListener('seeked', f); r(); }; v.addEventListener('seeked', f); setTimeout(r, 1500); });
+    g.clearRect(0, 0, W, H); g.drawImage(v, 0, 0, W, H);
+    const d = g.getImageData(0, 0, W, H).data; let top = -1, bot = -1, sx = 0, n = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 128) { if (top < 0) top = y; bot = y; sx += x; n++; }
+    if (n > 30) { tops.push(top / H); bots.push((bot + 1) / H); cxs.push(sx / n / W); }
+  }
+  const med = a => a.sort((x, y) => x - y)[a.length >> 1];
+  return tops.length ? { top: med(tops), bot: med(bots), cx: med(cxs) } : { top: 0.05, bot: 0.97, cx: 0.5 };
+}
+async function groupPrep(btn) {
+  const label = btn.textContent; btn.disabled = true; btn.textContent = 'Getting everyone ready…';
+  try {
+    await syncGroup(); await grpRefresh();
+    const done = G.parts.filter(p => p.status === 'done' && p.url);
+    if (done.length < 2) { G.on = false; return true; }   // just you so far: the normal preview
+    G.mem = await Promise.all(done.map(loadMember)); G.on = true; return true;
+  } catch (e) { console.error(e); G.on = false; return true; }
+  finally { btn.disabled = false; btn.textContent = label; }
+}
+let listener = null;
+function groupUnlock() {
+  try { if (!listener) { listener = new THREE.AudioListener(); } listener.context.resume(); } catch {}
+  for (const m of G.mem) m.v.play().then(() => m.v.pause()).catch(() => {});
+}
+function buildGroup() {
+  if (!listener) try { listener = new THREE.AudioListener(); } catch {}
+  if (listener && listener.parent !== camera) camera.add(listener);
+  const n = G.mem.length, gap = n > 4 ? 0.62 : 0.7;
+  G.mem.forEach((m, i) => {
+    const vt = new THREE.VideoTexture(m.v); vt.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: vt }, tint: { value: new THREE.Vector3(1, 1, 1) } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader: `uniform sampler2D map; uniform vec3 tint; varying vec2 vUv;
+        void main(){ vec4 t0 = texture2D(map, vUv); float a = smoothstep(0.06, 0.94, t0.a); if (a < 0.02) discard;
+          vec3 c0 = sRGBTransferEOTF(vec4(t0.rgb, 1.0)).rgb; gl_FragColor = vec4(c0 * tint, a);
+          #include <colorspace_fragment>
+        }`,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const b = m.box, H = m.height / Math.max(0.2, b.bot - b.top), W = H * m.v.videoWidth / m.v.videoHeight;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
+    mesh.position.set((0.5 - b.cx) * W, H / 2 - (1 - b.bot) * H, 0); mesh.renderOrder = 2;
+    // a gentle curve: the ends come a little forward, like people standing round you
+    const x = (i - (n - 1) / 2) * gap, z = 0.28 * x * x;
+    const pv = new THREE.Group(); pv.position.set(x, 0, z); pv.add(mesh); propsRoot.add(pv);
+    const sc = document.createElement('canvas'); sc.width = sc.height = 64;
+    const sx = sc.getContext('2d'), gr = sx.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); sx.fillStyle = gr; sx.fillRect(0, 0, 64, 64);
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.6 * m.height / 1.7 + 0.15, 0.36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
+    sh.position.set(x, 0.003, z); propsRoot.add(sh);
+    if (m.pa) { m.pa.disconnect && 0; }
+    if (listener && !m.pa) { try { m.pa = new THREE.PositionalAudio(listener); m.pa.setMediaElementSource(m.v); m.pa.setRefDistance(1.2); m.pa.setRolloffFactor(0.6); m.v.muted = false; } catch (e) { m.pa = null; } }
+    if (m.pa) pv.add(m.pa);
+    m.pivot = pv; m.mesh = mesh;
+  });
+  G.k = 0;
+}
+// sound: through the positional audio when we have it, otherwise the video's own sound
+function memVol(m, on) { if (m.pa) { m.pa.setVolume(on ? 1 : 0); m.v.muted = false; } else m.v.muted = !on; }
+function groupVol() { G.mem.forEach((m, i) => memVol(m, phase === 'msg' && i === G.k && !userMuted)); }
+function groupPlay() {
+  phase = 'msg'; G.k = 0; ov.classList.add('playing'); $('more').hidden = true; $('bMore').setAttribute('aria-expanded', false);
+  if (envelope && !giftOpen) envelope.visible = false;
+  try { listener && listener.context.resume(); } catch {}
+  G.mem.forEach((m, i) => { m.v.currentTime = i === 0 ? m.tin : m.ia; m.v.play().catch(() => { userMuted = true; m.v.muted = true; m.v.play().catch(() => {}); syncSound(); }); });
+  groupVol();
+}
+function groupNext() {
+  G.k++;
+  const m = G.mem[G.k];
+  if (!m) return startIdle();
+  m.v.currentTime = m.tin; if (m.v.paused) m.v.play().catch(() => {});
+  groupVol();
+}
+function groupEnd() {
+  phase = 'idle'; ov.classList.remove('playing'); $('bUnmute').hidden = true; groupVol();
+  if (envelope && !envelope.visible && !giftOpen) setTimeout(() => { if (phase === 'idle' && envelope && !envelope.visible) envelope.userData.drop(); }, 600);
+}
+const gPos = new THREE.Vector3();
+function groupTick(t, cam) {
+  cam.getWorldPosition(camPos);
+  G.mem.forEach((m, i) => {
+    const v = m.v, speaking = phase === 'msg' && i === G.k;
+    if (speaking) { if (v.currentTime >= m.tout - 0.03 || v.ended) { if (i === G.k) groupNext(); } }
+    else if (v.currentTime >= m.ib || v.currentTime < m.ia - 0.2 || v.ended) { v.currentTime = m.ia; if (v.paused) v.play().catch(() => {}); }
+    // each person turns to face you
+    m.pivot.getWorldPosition(gPos);
+    m.pivot.rotation.y = Math.atan2(camPos.x - gPos.x, camPos.z - gPos.z) - propsRoot.rotation.y;
+    const tgt = new THREE.Vector3(lightK, lightK, lightK);
+    if (roomLight && roomLight.parent) {
+      const c = roomLight.lightProbe.sh.coefficients[0], l = 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z;
+      if (l > 1e-4) tgt.set(lightK * (0.55 + 0.45 * c.x / l), lightK * (0.55 + 0.45 * c.y / l), lightK * (0.55 + 0.45 * c.z / l));
+    }
+    m.mesh.material.uniforms.tint.value.lerp(tgt, 0.05);
+  });
+  for (const a of anim) a(t);
+}
+
+// ---- a friend joining from the link ----
+async function startJoin() {
+  go('s-join'); $('dJoin').innerHTML = dSvg(DOTX.wave); $('jGo').disabled = true; $('jGo').textContent = 'Opening the card…';
+  try {
+    const g = await API('/group/' + G.join); G.card = g; G.parts = g.parts;
+    if (g.occ && OCC[g.occ]) st.occ = g.occ; $('who').value = g.who || ''; if (g.frame) st.frame = g.frame; st.gift = 'none';
+    const from = g.from || 'Someone', who = g.who;
+    fstop($('jT'), who ? `Join ${from}’s card for ${who}` : `Join ${from}’s card`);
+    $('jS').textContent = `Film a short ${(FILM_W[st.occ] || '').trim() || ''} message${who ? ' for ' + who : ''}. You’ll all stand together in ${who ? who + '’s' : 'their'} room and take turns.`.replace('  ', ' ');
+    const ns = g.parts.map(p => p.name || '?');
+    $('jFaces').innerHTML = ns.slice(0, 4).map(n => `<i>${esc(n[0].toUpperCase())}</i>`).join('') + (ns.length ? `<span>${esc(ns.length === 1 ? ns[0] + ' is in' : ns.length === 2 ? ns.join(' and ') + ' are in' : ns[0] + ' and ' + (ns.length - 1) + ' more are in')}</span>` : '');
+    if (g.parts.length >= 6) { $('msg4').textContent = 'This card is full. Ask ' + from + ' to make space for you.'; $('jGo').textContent = 'Card is full'; return; }
+    $('jGo').disabled = false; $('jGo').textContent = 'Film my part';
+  } catch (e) { console.error(e); $('msg4').textContent = /not found/.test(e.message) ? 'This link has expired or the card was deleted.' : 'Couldn’t open the card. Check your signal and try again.'; $('jGo').textContent = 'Try again'; $('jGo').disabled = false; $('jGo').onclick = () => location.reload(); }
+}
+$('jGo').onclick = () => { buzz(8); openFilm(); };
+{ try { const c = JSON.parse(localStorage.getItem('arcard-me') || '{}'); $('jname').value = c.n || ''; } catch {} }
+$('jpres').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; buzz(8); setHeight(+b.dataset.h); jPres(); });
+const jPres = () => $('jpres').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', Math.abs(+b.dataset.h - st.height) < 0.005));
+jPres();
+$('jWatch').onclick = () => { document.body.appendChild($('watch')); $('gcover').onclick(); };
+$('jAdd').onclick = async () => {
+  const name = $('jname').value.trim();
+  if (!name) { $('msg5').textContent = 'Add your name first.'; $('jname').focus(); return; }
+  $('msg5').textContent = ''; buzz(8);
+  try { const c = JSON.parse(localStorage.getItem('arcard-me') || '{}'); c.n = name; localStorage.setItem('arcard-me', JSON.stringify(c)); } catch {}
+  const b = $('jAdd'); b.disabled = true;
+  if (!bg.id) {
+    if (bg.state === 'fail') { $('msg5').textContent = 'Your video didn’t upload. Check your signal, then film it again.'; b.disabled = false; return; }
+    b.textContent = 'Uploading your part…';
+    await new Promise(r => { const t = setInterval(() => { if (bg.id || bg.state === 'fail') { clearInterval(t); r(); } }, 400); });
+    if (!bg.id) { $('msg5').textContent = 'Your video didn’t upload. Check your signal, then film it again.'; b.disabled = false; b.textContent = 'Add me to the card'; return; }
+  }
+  b.textContent = 'Adding you…';
+  try {
+    await API(`/group/${G.join}/part`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...myPart(), name }) });
+    const from = (G.card && G.card.from) || 'They', who = whoName();
+    $('jForm').hidden = true; $('jOk').hidden = false; $('dJok').innerHTML = dSvg(DOTX.aww);
+    fstop($('jOkT'), `You’re in, ${name}`);
+    $('jOkS').textContent = `${from} will send it${who ? ' to ' + who : ''} when everyone’s ready. You can close this page.`;
+    buzz(14);
+  } catch (e) { console.error(e); $('msg5').textContent = e.message === 'full' ? 'Sorry, the card filled up while you were filming.' : 'Couldn’t add you. Check your signal and try again.'; }
+  finally { b.disabled = false; b.textContent = 'Add me to the card'; }
+};
+
+// ---- opening a group card someone sent you ----
+async function startRecv() {
+  const oo = $('oOpen'); go('s-open');
+  document.querySelector('#s-open .oback').hidden = true; document.querySelector('#s-open .otrial').hidden = true;
+  oo.disabled = true; oo.textContent = 'Getting your card ready…';
+  try {
+    const g = await API('/group/' + G.recv); G.card = g;
+    if (g.occ && OCC[g.occ]) st.occ = g.occ; $('who').value = g.who || ''; $('fname').value = g.from || ''; $('fphone').value = g.phone || ''; $('fcall').value = g.call || '';
+    st.gift = g.gift && GIFTS[g.gift] ? g.gift : 'none'; if (AMTS[g.amt]) st.amt = g.amt; $('gnote').value = g.note || '';
+    coverURL = g.cover || '';
+    G.parts = g.parts; const done = g.parts.filter(p => p.status === 'done' && p.url);
+    if (!done.length) throw new Error('not ready');
+    G.mem = await Promise.all(done.map(loadMember)); G.on = true;
+    openEnvelopeScreen();
+    document.querySelector('#s-open .oback').hidden = true; document.querySelector('#s-open .otrial').hidden = true;
+    fstop($('oT'), `${g.who ? g.who + ', ' : ''}${groupNames()} ${done.length > 1 ? 'have' : 'has'} something for you`);
+    $('ocam').textContent = `Your camera shows them in your room. Nothing is recorded or sent.`;
+  } catch (e) { console.error(e); oo.textContent = e.message === 'not ready' ? 'Not quite ready. Try again in a minute' : /not found/.test(e.message) ? 'This card has expired' : 'Couldn’t open it. Tap to try again'; oo.disabled = false; oo.onclick = () => location.reload(); }
+}
+if (G.join) startJoin();
+else if (G.recv) startRecv();
