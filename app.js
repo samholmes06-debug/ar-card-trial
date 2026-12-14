@@ -3,8 +3,8 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=61';
-import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=61';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=62';
+import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=62';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -2180,14 +2180,22 @@ function showThanks() {
   $('tVideo').hidden = !okLink; if (okLink) $('tVideo').href = link;
   $('tWa').hidden = !num; if (num) $('tWa').href = `https://wa.me/${num}?text=${encodeURIComponent('Thank you for dropping in! That was lovely x')}`;
   $('tRing').hidden = !num; if (num) $('tRing').href = `tel:+${num}`;
-  $('tNone').hidden = okLink || !!num;
+  const can = okLink || !!num;
+  $('tThanks').hidden = !can; $('tNone').hidden = can;
+  const hasGift = st.gift !== 'none' && GIFTS[st.gift];
+  $('tVch').hidden = !hasGift;
+  if (hasGift) { $('tVchT').textContent = `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()} gift`; $('tVchC').textContent = giftCode; }
+  $('tSave').hidden = !(arClip || (!G.recv && (srcOriginal || srcFile)));
   go('s-thanks');
 }
+const tsHide = () => { $('tsBg').classList.remove('on'); $('tsSh').classList.remove('on'); setTimeout(() => { $('tsBg').hidden = true; $('tsSh').hidden = true; }, 420); };
+$('tThanks').onclick = () => { buzz(8); $('tsBg').hidden = false; $('tsSh').hidden = false; void $('tsSh').offsetWidth; $('tsBg').classList.add('on'); $('tsSh').classList.add('on'); };
+$('tsClose').onclick = tsHide; $('tsBg').onclick = tsHide;
+$('tVchCopy').onclick = async () => { buzz(8); try { await navigator.clipboard.writeText($('tVchC').textContent); $('tVchCopy').textContent = 'Copied'; setTimeout(() => $('tVchCopy').textContent = 'Copy', 1800); } catch {} };
 $('tAgain').onclick = () => G.recv ? openEnvelopeScreen() : go('s-go');
 // Keep the message: the original video, with sound. Uses the phone's share sheet
 // (Save to Photos / Files / Drive) where it can, otherwise a normal download.
-$('tSave').onclick = () => saveBlob(srcOriginal || srcFile, 'message');
-$('tSaveAR').onclick = () => saveBlob(arClip, 'in-my-room');
+$('tSave').onclick = () => arClip ? saveBlob(arClip, 'in-my-room') : saveBlob(srcOriginal || srcFile, 'message');
 async function saveBlob(b, base) {
   if (!b) return;
   const type = b.type || 'video/mp4', name = base + '-' + new Date().toISOString().slice(0, 10) + (/webm/.test(type) ? '.webm' : '.mp4');
@@ -2238,7 +2246,7 @@ function startARRec() {
   mr.onstop = () => {
     try { src.disconnect(dest); } catch {}
     arClip = new Blob(chunks, { type: mr.mimeType }); rt.dispose();
-    $('recOk').hidden = false; $('tSaveAR').hidden = false;
+    $('recOk').hidden = false;
   };
   mr.start(500);
   arRec = { fctx, layer, FL, cv2, gl, W, H, rt, camTex, bgScene, cam, cx, img, px, mr, t0: performance.now(), last: 0, binding: new XRWebGLBinding(session, gl) };
@@ -2353,7 +2361,6 @@ function grpScreen(id) {
   clearInterval(grpPoll); grpPoll = 0;
   if (id === 's-grp') { drawGroup(); grpRefresh(); grpPoll = setInterval(grpRefresh, 5000); }
   if (id === 's-go') grpRow();
-  if (id === 's-thanks') $('tSave').hidden = !!G.recv;
 }
 function grpRow() {
   const n = G.parts.length;
