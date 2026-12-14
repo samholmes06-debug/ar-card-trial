@@ -3,7 +3,8 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=51';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=52';
+import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=52';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -25,7 +26,7 @@ const OCC = {
   justbecause: { name: 'Just because',    icon: 'M12 3a5 5 0 0 1 5 5c0 4-5 7-5 7s-5-3-5-7a5 5 0 0 1 5-5zM12 15c-1 3 1 4 0 6', cols: [0xFF5A4E, 0xFFB82E, 0xFFE9E1], snow: false },
 };
 const SCN = { garland: { name: 'Balloon garland' }, shimmer: { name: 'Shimmer wall' }, number: { name: 'Big number' }, lights: { name: 'Fairy lights' }, none: { name: 'Nothing' } };
-const st = { occ: 'birthday', scn: 'garland', num: '', items: [], fx: new Set(), height: 1.7, gift: 'coffee', amt: 20 };
+const st = { frame: null, occ: 'birthday', scn: 'none', num: '', items: [], fx: new Set(), height: 1.7, gift: 'coffee', amt: 20 };
 
 // ---------- gift (demo) ----------
 const GIFTS = {
@@ -113,7 +114,7 @@ function go(id) {
   if (id === 's-deco') openDeco(); else closeDeco();
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
-nextBtn.onclick = () => go('s-deco');
+nextBtn.onclick = () => go('s-go');
 $('gnext').onclick = () => { buzz(8); if (editFromGo && ready) { editFromGo = false; go('s-go'); } else { editFromGo = false; openFilm(); } };
 $('occNext').onclick = () => { editFromGo = false; go('s-gift'); };
 const FILM_T = { birthday: ['Say happy birthday to', 'Happy birthday to'], wedding: ['Say congratulations to', 'Congratulations to'], newbaby: ['Welcome the new baby with', 'Welcome baby, from'], newhome: ['Wish a happy new home to', 'Happy new home to'], christmas: ['Wish a merry Christmas to', 'Merry Christmas to'], congrats: ['Say congratulations to', 'Congratulations to'], thanks: ['Say thank you to', 'Thank you to'], justbecause: ['Say hello to', 'Hello to'] };
@@ -144,6 +145,49 @@ const exClose = () => { $('exv').pause(); $('exw').hidden = true; };
 // the link only shows once a real example clip has been added to the site
 fetch('example.mp4', { method: 'HEAD' }).then(r => { $('wEx').hidden = !r.ok; }).catch(() => {});
 $('exX').onclick = exClose; $('exGo').onclick = () => { exClose(); go('s-occ'); };
+// ---------- frames: the card cover is a still of the person in a printed-card frame ----------
+const frameKey = () => st.frame || st.occ;
+const cardTitle = () => { const who = $('who').value.trim(), h = HEAD[st.occ] || 'Hello'; return who ? `${h}, ${who}` : h; };
+const cardFrom = () => { const me = $('fname').value.trim(); return me ? `from ${me}` : ''; };
+let still = null, coverKey = '';
+const fontsP = Promise.all([document.fonts.load("800 40px 'Bricolage Grotesque'"), document.fonts.load("500 20px 'DM Sans'")]).catch(() => {});
+async function grabStill() {
+  const b = srcOriginal || srcFile; if (!b) return null;
+  if (still && still.b === b && still.t === trim.tin) return still;
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.src = URL.createObjectURL(b);
+  try {
+    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = no; setTimeout(no, 6000); });
+    const t = Math.min((v.duration || 1) - 0.05, trim.tin + Math.max(0.2, (trim.tout - trim.tin) * 0.35));
+    await new Promise(ok => { v.onseeked = ok; v.currentTime = Math.max(0, t); setTimeout(ok, 2500); });
+    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
+    const fx = stats ? stats.cx : 0.5, fy = stats ? (stats.top + stats.bot) / 2 : 0.5;
+    still = { b, t: trim.tin, c, fx, fy };
+  } catch (e) { console.warn('still', e); } finally { URL.revokeObjectURL(v.src); }
+  return still;
+}
+function renderFrame(k, W, H, s) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const L = drawFrame(g, W, H, k, cardTitle(), cardFrom());
+  if (s) drawPhoto(g, L, s.c, s.c.width, s.c.height, s.fx, s.fy); else { g.fillStyle = '#E9E1E6'; g.beginPath(); g.roundRect(L.x, L.y, L.w, L.h, L.r); g.fill(); }
+  return c;
+}
+async function refreshCover() {
+  const key = [frameKey(), cardTitle(), cardFrom(), srcOriginal || srcFile ? twinJob : 0, trim.tin].join('|');
+  if (key === coverKey && coverURL) return; coverKey = key;
+  await fontsP; const s = await grabStill(); if (key !== coverKey) return;
+  coverURL = renderFrame(frameKey(), 600, 1000, s).toDataURL('image/jpeg', 0.88);
+  $('gcover').style.backgroundImage = `url(${coverURL})`;
+}
+async function openFrames() {
+  $('fsheet').hidden = false; buzz(6);
+  await fontsP; const s = await grabStill();
+  $('fgrid').innerHTML = Object.entries(FRAMES).map(([k, f]) => `<button role="radio" data-f="${k}" aria-checked="${frameKey() === k}"><img alt="" src="${renderFrame(k, 240, 400, s).toDataURL('image/jpeg', 0.85)}">${f.name}</button>`).join('');
+}
+$('fgrid').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; st.frame = b.dataset.f === st.occ ? null : b.dataset.f; buzz(8); $('fgrid').querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-checked', x === b)); summary(); });
+const fClose = () => { $('fsheet').hidden = true; };
+$('fDone').onclick = fClose; $('fbg').onclick = fClose;
+const hClose = () => { $('hsheet').hidden = true; summary(); };
+$('hDone').onclick = hClose; $('hbg').onclick = hClose;
 const HEAD = { birthday: 'Happy birthday', wedding: 'Congratulations', newbaby: 'Welcome, little one', newhome: 'Happy new home', christmas: 'Merry Christmas', congrats: 'Congratulations', thanks: 'Thank you', justbecause: 'Hello' };
 let coverURL = '', editFromGo = false;
 // card cover: the Decorate preview on a warm plum backdrop, cropped to a card shape
@@ -162,11 +206,9 @@ function summary() {
   $('gHead').textContent = who ? `${h}, ${who}` : h + '!';
   const d = Math.max(0, trim.tout - trim.tin), dur = `${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, '0')}`;
   $('gFrom').textContent = `from ${me || 'you'}`;
-  if (coverURL) $('gcover').style.backgroundImage = `url(${coverURL})`;
-  $('cScene').textContent = st.scn === 'number' && st.num ? 'Big ' + st.num : SCN[st.scn].name.replace('Balloon garland', 'Garland');
-  const ph = [...st.items.map(i => PROPS[i.type].name), ...[...st.fx].map(() => OCC[st.occ].snow ? 'Snow' : 'Confetti')].map(n => n.toLowerCase().replace('santa', 'Santa'));
-  const uniq = [...new Set(ph)];
-  $('cProps').textContent = uniq.length ? uniq.slice(0, 2).join(', ').replace(/^./, c => c.toUpperCase()) + (uniq.length > 2 ? ` +${uniq.length - 2}` : '') : 'None';
+  $('cFrame').textContent = FRAMES[frameKey()].name;
+  $('cTrim').textContent = dur;
+  refreshCover();
   $('cGift').textContent = st.gift === 'none' ? 'Add one' : `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()}`;
   $('sendT').textContent = who ? `Send to ${who}` : 'Send it';
   $('cHeight').textContent = (st.height >= 1 ? st.height.toFixed(2).replace(/0$/, '') + ' m' : Math.round(st.height * 100) + ' cm');
@@ -213,9 +255,9 @@ $('wX').onclick = () => { $('wv').pause(); $('watch').hidden = true; };
 document.querySelector('.gchips').addEventListener('click', e => {
   const b = e.target.closest('[data-edit]'); if (!b) return; const k = b.dataset.edit;
   if (k === 'gift') { editFromGo = true; go('s-gift'); return; }
-  go('s-deco');
-  if (k === 'height') $('dHeight').click();
-  else $('dtabs').querySelector(`[data-t="${k === 'props' ? 'props' : 'scene'}"]`).click();
+  if (k === 'frame') return openFrames();
+  if (k === 'height') { $('hsheet').hidden = false; return; }
+  if (k === 'trim') return openEditor();
 });
 
 // ---------- trim editor ----------
@@ -269,6 +311,7 @@ function closeEditor() {
   edV.pause(); ed.classList.remove('up'); cancelAnimationFrame(edRaf);
   setTimeout(() => { ed.classList.remove('on'); document.body.style.overflow = ''; }, 320);
   stats = measure(trim.tin, trim.tout) || stats; trimLabel();
+  if ($('s-go').classList.contains('on')) summary();
 }
 $('edDone').onclick = closeEditor;
 $('edReset').onclick = () => { if (guess) { trim = { ...guess }; placeHandles(); playFrom(trim.tin, 'loop'); buzz(8); } };
@@ -542,7 +585,7 @@ async function prepare(file, knownDur, isPro) {
     $('prev').classList.remove('busy'); $('prev').classList.add('done'); heightNudge = true;
     showOut();
     // straight on to Decorate, unless someone went out of shot and there's a choice to make
-    if ($('oos').hidden) setTimeout(() => { if (ready && $('s-you').classList.contains('on')) go('s-deco'); }, 1100);
+    if ($('oos').hidden) setTimeout(() => { if (ready && $('s-you').classList.contains('on')) go('s-go'); }, 1100);
     nextBtn.disabled = false; nextBtn.textContent = 'Next: decorate';
     trySwap();
   } catch (err) {
@@ -666,7 +709,7 @@ function showOut() {
   $('oosS').textContent = 'For the most real look, film again. Or cut that bit out.';
   box.hidden = false; box.classList.remove('done');
 }
-$('oosKeep').onclick = () => { skips = []; $('oos').classList.add('done'); $('oosS').textContent = 'Kept as filmed.'; buzz(8); setTimeout(() => go('s-deco'), 600); };
+$('oosKeep').onclick = () => { skips = []; $('oos').classList.add('done'); $('oosS').textContent = 'Kept as filmed.'; buzz(8); setTimeout(() => go('s-go'), 600); };
 $('oosCut').onclick = () => {
   // trim it off if it's at the start or end; skip over it if it's in the middle
   skips = [];
@@ -677,7 +720,7 @@ $('oosCut').onclick = () => {
   }
   stats = measure(trim.tin, trim.tout) || stats; trimLabel(); buzz(8);
   $('oos').classList.add('done'); $('oosS').textContent = 'Done. That bit is cut out.';
-  setTimeout(() => go('s-deco'), 700);
+  setTimeout(() => go('s-go'), 700);
 };
 $('oosAgain').onclick = () => { $('oos').hidden = true; openFilm(); };
 
@@ -746,7 +789,8 @@ const TIPS = {
   },
 };
 const tipT = k => TIPS[filmMode][k];
-$('cClose').onclick = () => { closeCam(); if (!$('prev').classList.contains('busy')) go(ready ? 's-deco' : 's-gift'); };
+$('cClose').onclick = () => { closeCam(); if (!$('prev').classList.contains('busy')) go(ready ? 's-go' : 's-gift'); };
+$('goBack').onclick = () => { editFromGo = true; go('s-gift'); };
 $('cVoice').onclick = () => { voiceOn = !voiceOn; $('cVoice').textContent = voiceOn ? 'Voice on' : 'Voice off'; if (!voiceOn && 'speechSynthesis' in window) speechSynthesis.cancel(); lastSaid = ''; };
 $('cLens').onclick = () => { if (rec || !backCams.length) return; lensIdx = (lensIdx + 1) % backCams.length; openCam(); };
 $('cFlip').onclick = () => { if (rec || counting) return; flipBlur(); facing = facing === 'user' ? 'environment' : 'user'; lensIdx = 0; cap.className = facing === 'user' ? 'mirror' : ''; openCam(); };
@@ -1570,7 +1614,7 @@ async function openDeco() {
   renderer.setAnimationLoop(decoLoop);
   drawTrays();
   if (heightNudge) { $('dHeight').classList.remove('nudge'); void $('dHeight').offsetWidth; $('dHeight').classList.add('nudge'); heightNudge = false; }
-  $('hsheet').hidden = true; $('dsheet').hidden = false;
+  $('dsheet').hidden = false;
   let seen = false; try { seen = !!localStorage.getItem('arcard-hint'); localStorage.setItem('arcard-hint', '1'); } catch {}
   dhint.classList.toggle('off', seen); clearTimeout(openDeco.ht); if (!seen) openDeco.ht = setTimeout(() => dhint.classList.add('off'), 7000);
 }
@@ -1742,8 +1786,7 @@ dview.addEventListener('pointerup', endPtr); dview.addEventListener('pointercanc
 dview.addEventListener('wheel', e => { if (!sel) return; e.preventDefault(); const r = sel.userData.rec; r.s *= Math.exp(-e.deltaY * 0.001); placeItem(sel); }, { passive: false });
 $('dNext').onclick = () => { try { renderer.render(scene, pcam); coverURL = makeCover(renderer.domElement); } catch (e) { console.warn(e); } closeDeco(); go('s-go'); };
 $('dTrim').onclick = () => openEditor();
-$('dHeight').onclick = () => { $('dHeight').classList.remove('nudge'); $('hsheet').hidden = false; $('dsheet').hidden = true; select(null); };
-$('hDone').onclick = () => { $('hsheet').hidden = true; $('dsheet').hidden = false; };
+
 let hRaf = 0;
 const heightChanged = () => { cancelAnimationFrame(hRaf); hRaf = requestAnimationFrame(() => rebuild()); };
 $('hpres').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b) { buzz(8); setHeight(+b.dataset.h); heightChanged(); } });
@@ -1962,7 +2005,11 @@ function startARRec() {
   audioCtx = audioCtx || new AudioContext();
   let src = mediaSrc.get(video); if (!src) { src = audioCtx.createMediaElementSource(video); src.connect(audioCtx.destination); mediaSrc.set(video, src); }
   const dest = audioCtx.createMediaStreamDestination(); src.connect(dest);
-  const stream = new MediaStream([...cv2.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  // the saved clip sits in the card's frame, like a printed photo of the moment
+  const FW = 720, FH = 1200, fout = document.createElement('canvas'); fout.width = FW; fout.height = FH;
+  const fctx = fout.getContext('2d'), layer = document.createElement('canvas'); layer.width = FW; layer.height = FH;
+  const FL = drawFrame(layer.getContext('2d'), FW, FH, frameKey(), cardTitle(), cardFrom());
+  const stream = new MediaStream([...fout.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
   const type = ['video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
   const mr = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 5e6 } : {}), chunks = [];
   mr.ondataavailable = e => e.data.size && chunks.push(e.data);
@@ -1972,7 +2019,7 @@ function startARRec() {
     $('recOk').hidden = false; $('tSaveAR').hidden = false;
   };
   mr.start(500);
-  arRec = { gl, W, H, rt, camTex, bgScene, cam, cx, img, px, mr, t0: performance.now(), last: 0, binding: new XRWebGLBinding(session, gl) };
+  arRec = { fctx, layer, FL, cv2, gl, W, H, rt, camTex, bgScene, cam, cx, img, px, mr, t0: performance.now(), last: 0, binding: new XRWebGLBinding(session, gl) };
   $('bRec').classList.add('on'); $('recOk').hidden = true; ov.classList.add('rec'); buzz(12);
 }
 function stopARRec() {
@@ -2004,6 +2051,7 @@ function arRecFrame(frame) {
   const row = r.W * 4, d = r.img.data;
   for (let y = 0; y < r.H; y++) d.set(r.px.subarray((r.H - 1 - y) * row, (r.H - y) * row), y * row);
   r.cx.putImageData(r.img, 0, 0);
+  r.fctx.drawImage(r.layer, 0, 0); drawPhoto(r.fctx, r.FL, r.cv2, r.W, r.H, 0.5, 0.55);
 }
 $('bRec').onclick = () => { if (arRec) return stopARRec(); startARRec(); playMessage(); };
 $('recSave').onclick = () => { saveBlob(arClip, 'in-my-room'); $('recOk').hidden = true; };
