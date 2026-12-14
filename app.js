@@ -3,9 +3,9 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=70';
-import { judgeSpot, bodyPoints, inPoly, SAY } from './place.js?v=70';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=70';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=71';
+import { judgeSpot, bodyPoints, inPoly, SAY } from './place.js?v=71';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=71';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -2235,8 +2235,18 @@ function startIdle() {
   // the gift appears at their feet only once the message has finished
   if (envelope && !envelope.visible && !giftOpen) setTimeout(() => { if (phase === 'idle' && envelope && !envelope.visible) envelope.userData.drop(); }, 600);
   if (arRec) setTimeout(() => { if (phase === 'idle') stopARRec(); }, 1500);
-  video.muted = true; video.currentTime = idle.a;
-  if (video.paused) video.play().catch(() => {});
+  // Stand there like a real person: mostly still (breathing), and now and then a small natural
+  // movement from the end of their recording, at uneven times so it never reads as a loop
+  video.muted = true; video.pause(); video.currentTime = idle.a;
+  idle.mode = 'hold'; idle.until = performance.now() / 1000 + 3 + Math.random() * 3;
+}
+function idleTick(now) {
+  if (idle.mode === 'hold') {
+    if (now > idle.until) { idle.mode = 'move'; video.currentTime = idle.a; video.play().catch(() => {}); }
+  } else if (video.currentTime >= idle.b || video.ended || video.currentTime < idle.a - 0.3) {
+    video.pause(); video.currentTime = idle.a;
+    idle.mode = 'hold'; idle.until = now + 5 + Math.random() * 5;
+  }
 }
 function pickIdle() {
   const { tin, tout } = trim;
@@ -2504,9 +2514,9 @@ function render(t, frame) {
     if (phase === 'msg') {
       if (video.currentTime < trim.tin - 0.2) video.currentTime = trim.tin;
       if (video.currentTime >= trim.tout - 0.03 || video.ended) startIdle();
-    } else if (video.currentTime >= idle.b || video.currentTime < idle.a - 0.2 || video.ended) {
-      video.currentTime = idle.a; if (video.paused) video.play().catch(() => {});
-    }
+    } else idleTick(t);
+    // breathing: a very slow, tiny rise and fall (about 0.4%), from the feet up
+    { const k = personPivot.scale.x, br = phase === 'idle' ? 1 + 0.004 * Math.sin(t * 2 * Math.PI / 4.3) : 1; personPivot.scale.y = k * br; }
     updateTwin(t, renderer.xr.isPresenting ? renderer.xr.getCamera() : camera);
     // match the person to the room: the room light's colour (white balance) and the
     // brightness setting, eased so it never flickers
