@@ -373,7 +373,7 @@ input[type=file]{display:none}
 #ov .tip{display:inline-block;background:var(--plum);color:var(--paper);padding:11px 18px;border-radius:999px;font-weight:700}
 #ov .bot{position:absolute;left:12px;right:12px;bottom:calc(24px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 #ov button{pointer-events:auto;border:0;border-radius:999px;padding:12px 18px;min-height:48px;font-weight:700;font-size:15px;background:var(--plum);color:var(--paper)}
-#ov button#bExit{background:var(--gold);color:var(--plum)}
+
 #gcard{display:none;position:absolute;inset:0;align-items:center;justify-content:center;padding:20px;background:rgba(45,24,56,.45);pointer-events:auto}
 #gcard.on{display:flex}
 .gc{background:var(--paper);color:var(--plum);border-radius:28px;padding:26px 22px;width:min(100%,360px);display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;border-top:14px solid var(--gold);animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
@@ -586,6 +586,78 @@ h1{letter-spacing:-.025em}
 #s-thanks .dhero{margin-top:8px}
 
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ---- review changes (v50) ---- */
+.tsp{flex:1}
+.chtxt b .fs{display:inline;margin:0;font-size:inherit;color:#F5476A}
+.wex{display:flex;align-items:center;justify-content:center;gap:8px;margin:-8px auto 0;min-height:48px;font-size:16px}
+.wex[hidden]{display:none}
+.wex svg{width:18px;height:18px;fill:var(--plum)}
+.exw{position:fixed;inset:0;z-index:20;background:#140b1a;color:#fff;animation:camin .3s ease-out}
+.exw[hidden]{display:none}
+.exw video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.exhd{position:absolute;left:0;right:0;top:0;padding:calc(70px + env(safe-area-inset-top)) 24px 80px;background:linear-gradient(rgba(20,11,26,.75),transparent)}
+.exhd b{display:block;font:800 30px/1.08 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em}
+.exhd span{display:block;margin-top:6px;font-size:16px;color:rgba(255,255,255,.9)}
+.exx{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;width:48px;height:48px;border-radius:50%;border:0;background:rgba(0,0,0,.35);display:grid;place-items:center;backdrop-filter:blur(8px)}
+.exx svg,.arx svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round}
+.exgo{position:absolute;left:20px;right:20px;width:auto;bottom:calc(26px + env(safe-area-inset-bottom))}
+.cta.send{gap:10px}.cta.send svg{width:20px;height:20px;fill:none;stroke:var(--plum);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.gprev{margin:-4px auto 0;min-height:48px;display:block;font-size:16px}
+#s-go .gdemo{margin-top:-8px}
+.ocam{margin:12px 0 0;font-size:14px;line-height:1.4;color:rgba(255,255,255,.72);max-width:300px;margin-inline:auto}
+.chead{display:flex;flex-direction:column;align-items:flex-start}
+.cidea{pointer-events:auto;margin-top:14px;border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font:700 15px 'DM Sans',sans-serif;min-height:44px;padding:0 16px;backdrop-filter:blur(8px)}
+.cidea[aria-expanded=true]{background:#fff;color:var(--plum)}
+.cideas{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.cideas li{font-size:16px;line-height:1.35;color:#fff;background:rgba(255,255,255,.12);border-radius:14px;padding:9px 12px;animation:rise .4s cubic-bezier(.2,.8,.2,1) both}
+.cideas li:nth-child(2){animation-delay:.06s}.cideas li:nth-child(3){animation-delay:.12s}
+.cideas[hidden],.chtxt span[hidden]{display:none}
+#cap.rec .cidea,#cap.cnt .cidea{display:none}
+.cok{position:absolute;inset:0;z-index:6;background:rgba(20,11,26,.55);display:flex;align-items:flex-end;backdrop-filter:blur(4px)}
+.cok[hidden]{display:none}
+.cokin{width:100%;background:var(--paper);color:var(--plum);border-radius:28px 28px 0 0;padding:24px 22px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;animation:sheetup .35s cubic-bezier(.2,.8,.2,1) both}
+.cokin b{font:800 26px/1.1 'Bricolage Grotesque',sans-serif}
+.cokin p{margin:0 0 6px;color:var(--mute);font-size:16px}
+.cokin .glink{margin:0 auto;min-height:44px}
+@keyframes sheetup{from{transform:translateY(100%)}to{transform:none}}
+.revbot{flex-direction:column-reverse;gap:4px;align-items:center}
+.revbot button{width:100%}
+#revAgain{background:none;backdrop-filter:none;min-height:48px;color:#fff;text-decoration:underline;text-underline-offset:4px}
+.tilt{width:120px;height:90px;margin:0 auto 10px;filter:drop-shadow(0 2px 8px rgba(0,0,0,.35))}
+.tilt[hidden]{display:none}
+.tilt svg{width:100%;height:100%;overflow:visible}
+.tilt .tfl{stroke:rgba(255,255,255,.7);stroke-width:2;stroke-linecap:round}
+.tilt .tph{fill:rgba(255,255,255,.95);stroke:var(--plum);stroke-width:2.5;transform-origin:60px 60px;transform-box:view-box;animation:tilt 2.6s cubic-bezier(.45,0,.25,1) infinite}
+.tilt .tph circle{fill:var(--plum);stroke:none}
+.tilt .tring{fill:none;stroke:#F5476A;stroke-width:3;transform-origin:60px 80px;transform-box:view-box;animation:tring 2.6s ease-out infinite}
+@keyframes tilt{0%,15%{transform:rotate(0)}45%,80%{transform:rotate(-58deg) translateY(4px)}100%{transform:rotate(0)}}
+@keyframes tring{0%,40%{opacity:0;transform:scale(.4)}55%{opacity:1;transform:scale(1)}80%{opacity:1;transform:scale(1.08)}100%{opacity:0;transform:scale(1.1)}}
+#ov .anyway{display:block;margin:10px auto 0;background:var(--gold);color:var(--plum)}
+#ov .anyway[hidden]{display:none}
+#ov .arx{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;width:48px;height:48px;padding:0;border-radius:50%;display:grid;place-items:center;background:rgba(25,12,32,.5);backdrop-filter:blur(8px)}
+#ov .unmute{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(30px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;background:var(--gold);color:var(--plum)}
+#ov .unmute[hidden]{display:none}
+#ov .unmute svg{width:20px;height:20px;fill:none;stroke:var(--plum);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#ov .bot{transition:opacity .45s,transform .45s cubic-bezier(.2,.8,.2,1)}
+#ov.playing .bot,#ov.finding .bot{opacity:0;transform:translateY(16px);pointer-events:none}
+#ov.playing .bot button,#ov.finding .bot button{pointer-events:none}
+#ov.rec .bot{opacity:1;transform:none}
+#ov.rec .bot #bAgain,#ov.rec .bot #bMore{display:none}
+#ov.rec .bot #bRec{pointer-events:auto}
+#ov .bot{flex-wrap:nowrap;gap:8px}
+#ov .bot button{display:flex;gap:7px;align-items:center;white-space:nowrap;min-height:52px;font-size:16px;padding:0 16px;background:rgba(25,12,32,.72);backdrop-filter:blur(10px)}
+#ov .bot #bAgain{background:var(--gold);color:var(--plum)}
+#ov .bot svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#ov .more{position:absolute;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));align-items:flex-end;display:flex;flex-direction:column;gap:8px;animation:rise .3s cubic-bezier(.2,.8,.2,1) both}
+#ov .more[hidden]{display:none}
+#ov .more{background:none;padding:0;border:0;box-shadow:none;margin:0}
+#ov .more button{background:var(--paper);color:var(--plum);min-height:48px}
+#bMore[aria-expanded=true]{background:var(--paper)!important;color:var(--plum)!important}
+.tile{font-size:16px}
+.gchips span{font-size:13.5px}
+.dhint{font-size:14px}
+@media (prefers-reduced-motion:reduce){.tilt .tph,.tilt .tring,.cideas li,.cokin{animation:none}}
 </style>
 </head>
 <body>
@@ -600,22 +672,30 @@ h1{letter-spacing:-.025em}
     <p>Film a message. They see you life-size in their room.</p>
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You filmed a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ">Make a card</button>
-    <span class="ver">Trial, Version 49</span>
+    <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
+    <span class="ver">Trial, Version 50</span>
   </div>
 </section>
 
+<div class="exw" id="exw" hidden role="dialog" aria-label="An example">
+  <video id="exv" playsinline muted loop preload="none"></video>
+  <div class="exhd"><b>This is what they see<span class="fs">.</span></b><span>You, life-size in their room, saying your message.</span></div>
+  <button class="exx" id="exX" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <button class="cta exgo" id="exGo">Make one</button>
+</div>
+
 <section class="scr" id="s-occ">
-  <div class="top"><button class="back" data-go="s-welcome" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i></i><i></i><i></i><i></i></div><span class="cnt">1 of 5</span></div>
+  <div class="top"><button class="back" data-go="s-welcome" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="tsp"></span></div>
   <h1>What's the occasion<span class="fs">.</span></h1>
   <label class="lbl" for="who">Who's it for?</label>
   <div class="field"><input id="who" placeholder="Mum" autocomplete="off"></div>
   <div class="grid" id="occ"></div>
-  <button class="cta" data-go="s-gift">Next: add a gift</button>
+  <button class="cta" id="occNext">Next: film your message</button>
 </section>
 
 
 <section class="scr" id="s-gift">
-  <div class="top"><button class="back" data-go="s-occ" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div><span class="cnt">2 of 5</span></div>
+  <div class="top"><button class="back" id="gBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="tsp"></span></div>
   <div class="ghero" id="gHero" aria-hidden="true"></div>
   <h1 class="gh1">Tuck a gift inside<span class="fs">.</span></h1>
   <div class="gscroll" id="gft" role="radiogroup" aria-label="Gift"></div>
@@ -654,10 +734,10 @@ h1{letter-spacing:-.025em}
 </section>
 
 <section class="scr" id="s-deco">
-  <div class="top"><button class="back" data-go="s-you" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><span class="cnt">4 of 5</span></div>
+  <div class="top"><button class="back" data-go="s-you" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="tsp"></span></div>
   <div class="dview" id="dview"><div class="bgpill" id="bgPill" hidden><b>Finishing in full quality</b><div class="bgbar"><i id="bgB"></i></div></div><div class="bgtoast" id="bgToast" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span id="bgToastT"></span></div><div class="dchips"><button id="dHeight">Height</button><button id="dTrim">Trim</button></div><p class="dhint" id="dhint">Tap a prop to add it. Drag to move, pinch to resize.</p><button class="ddel" id="dDel" hidden>Remove</button></div>
   <div class="hsheet" id="hsheet" hidden>
-    <div class="hh"><b>How tall are they?</b><button id="hDone">Done</button></div>
+    <div class="hh"><b>How tall is the person in the video?</b><button id="hDone">Done</button></div>
     <div class="hpres" id="hpres">
       <button data-h="1.7"><svg viewBox="0 0 22 36"><circle cx="11" cy="5" r="4.2"/><rect x="6" y="10.5" width="10" height="25" rx="4"/></svg>Grown-up</button>
       <button data-h="1.2"><svg viewBox="0 0 22 36"><circle cx="11" cy="13" r="4.4"/><rect x="6.5" y="18.5" width="9" height="17" rx="4"/></svg>Child</button>
@@ -671,7 +751,7 @@ h1{letter-spacing:-.025em}
     <div class="dtray" id="dScenes"></div>
     <div class="dnum" id="dnumw" hidden><label for="dnum">Which number?</label><input id="dnum" inputmode="numeric" maxlength="3" placeholder="6" autocomplete="off"></div>
     <div class="dtray" id="dProps" hidden></div>
-    <button class="cta" id="dNext">Next: see it in your room</button>
+    <button class="cta" id="dNext">Next: your card</button>
   </div>
 </section>
 
@@ -684,16 +764,18 @@ h1{letter-spacing:-.025em}
     <button data-edit="gift"><em><svg viewBox="0 0 40 40" aria-hidden="true" id="cGiftIc"><rect x="7" y="16" width="26" height="19" rx="4" fill="#D93358"/><rect x="7" y="14" width="26" height="19" rx="4" fill="#F5476A"/><rect x="17.5" y="14" width="5" height="19" fill="#FFB82E"/><rect x="5" y="11" width="30" height="7" rx="3" fill="#FF7A8E"/><path d="M20 11 q-9 -11 -11 -2 q2 4 11 2 q9 2 11 -2 q-2 -9 -11 2z" fill="#FFB82E"/></svg></em><span>Gift<b id="cGift"></b></span></button>
     <button data-edit="height"><em><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="13" y="4" width="14" height="33" rx="4" fill="#E0961A" transform="translate(1 1)"/><rect x="13" y="4" width="14" height="33" rx="4" fill="#FFB82E"/><path d="M13 10h6M13 16h4M13 22h6M13 28h4" stroke="#2D1838" stroke-width="2" stroke-linecap="round"/></svg></em><span>Height<b id="cHeight"></b></span></button>
   </div>
-  <button class="gthx" id="gthx"><em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg></em><span><b id="thxT">Let them say thanks</b><span id="thxS">Add your number</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
+  <button class="gthx" id="gthx"><em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></em><span><b id="thxT">Sign your card</b><span id="thxS">Add your name</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
   <p class="err" id="msg2"></p>
-  <button class="cta" id="start">See it in my room</button>
+  <button class="cta send" id="send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 17-3-7z"/></svg><span id="sendT">Send it</span></button>
+  <button class="glink gprev" id="start">Preview it in my room</button>
+  <p class="gdemo" id="sendNote">Trial: for now this shares your video file.</p>
   <div class="tsheet" id="tsheet" hidden><div class="tsbg" id="tsbg"></div><div class="tsin">
     <div class="grab"></div>
-    <h2 id="tsT">Let them say thanks</h2>
+    <h2 id="tsT">Sign your card</h2>
     <p class="sub" id="tsS">After your message, they get buttons to call or message you straight back.</p>
     <label class="lbl" for="fname">Your name</label>
     <div class="field"><input id="fname" placeholder="Sam" autocomplete="given-name"></div>
-    <label class="lbl" for="fphone">Your mobile number</label>
+    <label class="lbl" for="fphone">Your mobile number (optional)</label>
     <div class="field"><input id="fphone" type="tel" inputmode="tel" placeholder="07700 900123" autocomplete="tel"></div>
     <details class="more"><summary>Add a WhatsApp video call link (optional)</summary>
       <p class="sub" style="font-size:14px;margin:8px 0">In WhatsApp, open Calls, tap Create call link, choose Video, then copy the link and paste it here. Tapping it starts a video call with you.</p>
@@ -718,6 +800,7 @@ h1{letter-spacing:-.025em}
   </div>
   <p class="opill" id="opill">Sound on for this one</p>
   <button class="cta" id="oOpen">Open my card</button>
+  <p class="ocam" id="ocam">Your camera shows them in your room. Nothing is recorded or sent.</p>
   <div class="obloom" id="obloom"></div>
 </section>
 <section class="scr" id="s-thanks">
@@ -725,15 +808,17 @@ h1{letter-spacing:-.025em}
   <h1 id="tTitle" class="tth">That was from Sam<span class="fs">.</span></h1>
   <h2 class="tlbl">Say thanks</h2>
   <div class="t3s">
-    <a class="t3" id="tVideo" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="10" rx="3"/><path d="M16 11l5-3v8l-5-3"/></svg><span>Video call</span></a>
-    <a class="t3" id="tWa" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><span>Message</span></a>
+    
+    
     <a class="t3" id="tRing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h3l2 5-2 1.5a11 11 0 0 0 5.5 5.5L16 13l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2z"/></svg><span id="tRingT">Ring</span></a>
+    <a class="t3" id="tWa" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><span>Message</span></a>
+    <a class="t3" id="tVideo" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="10" rx="3"/><path d="M16 11l5-3v8l-5-3"/></svg><span>Video call</span></a>
   </div>
   <p class="tnone" id="tNone">They didn't leave a number this time.</p>
   <h2 class="tlbl">Keep it</h2>
   <div class="tkeep">
-    <button class="tk" id="tSaveAR" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3.2"/></svg><span>The moment in your room</span></button>
     <button class="tk" id="tSave"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>The original message</span></button>
+    <button class="tk" id="tSaveAR" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3.2"/></svg><span>The moment in your room</span></button>
   </div>
   <button class="tagain" id="tAgain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg>Watch it again</button>
   <button class="tback" data-go="s-welcome"><span class="tbdot" id="dBack" aria-hidden="true"></span><span><b>Send one back<span class="fs">.</span></b><small>Make your own card in a minute</small></span></button>
@@ -758,7 +843,7 @@ h1{letter-spacing:-.025em}
   <video id="cv" playsinline muted></video>
   <svg viewBox="0 0 100 100" preserveAspectRatio="none" id="sil"></svg>
   <canvas id="bodyv"></canvas>
-  <div class="chead" id="chead"><div class="chtxt"><b id="chT">Film your message</b><span>Head to toe, talking to the camera. 10 to 20 seconds.</span></div></div>
+  <div class="chead" id="chead"><div class="chtxt"><b id="chT">Film your message</b><span id="chS">Head to toe, talking to the camera. 10 to 20 seconds.</span><ul class="cideas" id="cIdeas" hidden></ul></div><button class="cidea" id="cIdea" aria-expanded="false">Need ideas?</button></div>
   <div class="cbar" id="cbar"><i id="cbarI"></i><b style="left:33.3%"></b><b style="left:66.6%"></b></div>
   <div class="ctopbar"><button class="cic" id="cClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="ctime" id="ctime"></div><button class="cic" id="cLens" style="display:none" aria-label="Switch lens"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></button></div>
   <div class="ctop"><span class="ctip" id="ctip"></span><span class="cwarn" id="cwarn" hidden></span></div>
@@ -767,6 +852,7 @@ h1{letter-spacing:-.025em}
   <div class="cmode" id="cmode"><i class="cmk"></i><button data-m="helper" aria-pressed="true">Film them</button><button data-m="self" aria-pressed="false">Film me</button></div>
   <div class="cbot"><label class="cgal" for="pick" aria-label="Use a video you already have" id="cgal"></label><button id="shut" aria-label="Record"></button><button class="cic big" id="cFlip" aria-label="Flip camera"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9.5 13a2.5 2.5 0 0 1 4.6-1.4M14.5 13a2.5 2.5 0 0 1-4.6 1.4M14 10.5v1.3h-1.3M10 15.5v-1.3h1.3"/></svg></button></div>
   <button id="cVoice" hidden></button>
+  <div class="cok" id="cOk" hidden role="dialog" aria-labelledby="cOkT"><div class="cokin"><b id="cOkT">Filming a child?</b><p>That's lovely. Just check you're their parent or guardian, or you have their permission.</p><button class="cta" id="cOkY">Yes, that's fine</button><button class="glink" id="cOkN">I'm filming a grown-up</button></div></div>
 </div>
 <div id="rev" hidden>
   <video id="revV" playsinline loop></video>
@@ -774,7 +860,9 @@ h1{letter-spacing:-.025em}
   <div class="revbot"><button id="revAgain">Retake</button><button id="revUse">Use this</button></div>
 </div>
 <div id="ov">
-  <div class="top2"><span class="tip" id="tip">Point your phone at the floor</span></div>
+  <div class="top2"><div class="tilt" id="tilt" aria-hidden="true"><svg viewBox="0 0 120 90"><path class="tfl" d="M10 80 L110 80"/><g class="tph"><rect x="46" y="8" width="28" height="48" rx="6"/><circle cx="60" cy="49" r="2.2"/></g><ellipse class="tring" cx="60" cy="80" rx="22" ry="6"/></svg></div><span class="tip" id="tip">Point your phone at the floor</span><button class="anyway" id="bAnyway" hidden>Put them here anyway</button></div>
+  <button class="arx" id="bExit" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <button class="unmute" id="bUnmute" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>Tap for sound</button>
   <div id="gcard" role="dialog" aria-label="Your gift">
     <div class="gc">
       <div class="gcdot" id="gcDot" aria-hidden="true"></div>
@@ -788,16 +876,14 @@ h1{letter-spacing:-.025em}
     </div>
   </div>
   <div class="recok" id="recOk" hidden><b>Your clip is ready</b><span>The moment in your room, with sound.</span><div><button id="recSave">Save to phone</button><button id="recX">Not now</button></div></div>
-  <div class="bot">
-    <button id="bRec" hidden><i class="rdot"></i><span id="bRecT">Record</span></button>
-    <button id="bMove">Move</button>
-    <button id="bSound">Sound off</button>
-    <button id="bLight">Light: normal</button>
-    <button id="bAgain">Play again</button>
-    <button id="bExit">Done</button>
+  <div class="more" id="more" hidden><button id="bMove">Move them</button><button id="bSound">Sound off</button></div>
+  <div class="bot" id="arbot">
+    <button id="bAgain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg>Play again</button>
+    <button id="bRec" hidden><i class="rdot"></i><span id="bRecT">Record this</span></button>
+    <button id="bMore" aria-expanded="false">More</button>
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=49"></script>
+<script type="module" src="./app.js?v=50"></script>
 </body>
 </html>

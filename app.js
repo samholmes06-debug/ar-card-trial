@@ -3,7 +3,7 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=49';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=50';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -25,7 +25,7 @@ const OCC = {
   justbecause: { name: 'Just because',    icon: 'M12 3a5 5 0 0 1 5 5c0 4-5 7-5 7s-5-3-5-7a5 5 0 0 1 5-5zM12 15c-1 3 1 4 0 6', cols: [0xFF5A4E, 0xFFB82E, 0xFFE9E1], snow: false },
 };
 const SCN = { garland: { name: 'Balloon garland' }, shimmer: { name: 'Shimmer wall' }, number: { name: 'Big number' }, lights: { name: 'Fairy lights' }, none: { name: 'Nothing' } };
-const st = { occ: 'birthday', scn: 'garland', num: '', items: [], fx: new Set(), height: 1.7, gift: 'coffee', amt: 20 };
+const st = { occ: 'birthday', scn: 'garland', num: '', items: [], fx: new Set(), height: 1.7, gift: 'none', amt: 20 };
 
 // ---------- gift (demo) ----------
 const GIFTS = {
@@ -61,14 +61,16 @@ chips($('occ'), OCC, k => st.occ === k, k => { st.occ = k; });
     const none = st.gift === 'none';
     $('gopts').classList.toggle('off', none); $('gNoneMsg').hidden = !none;
     $('gWhere').textContent = WHERE[st.gift] || '';
-    $('gnext').textContent = none ? 'Next: film your message' : 'Add the gift';
+    $('gnext').textContent = none ? 'Done' : 'Add the gift';
     hero();
   };
   gEl.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === st.gift) return; st.gift = b.dataset.k; buzz(8); drawG(); hero(true); });
   const step = d => { const i = STEPS.indexOf(st.amt), j = Math.max(0, Math.min(STEPS.length - 1, (i < 0 ? 1 : i) + d)); if (STEPS[j] === st.amt) return; st.amt = STEPS[j]; buzz(6); drawAmt(d > 0 ? 'up' : 'down'); };
   $('gMinus').onclick = () => step(-1); $('gPlus').onclick = () => step(1);
   $('gSkip').onclick = () => { st.gift = 'none'; drawG(); $('gnext').click(); };
-  window.drawGift = () => { drawG(); drawAmt(); };
+  let before = null;
+  window.drawGift = () => { before = { gift: st.gift, amt: st.amt, note: $('gnote').value }; if (st.gift === 'none') st.gift = 'coffee'; drawG(); drawAmt(); };
+  $('gBack').onclick = () => { if (before) { st.gift = before.gift; st.amt = before.amt; $('gnote').value = before.note; } go(ready ? 's-go' : 's-occ'); };
   drawG(); drawAmt();
 }
 // height lives in Decorate: three presets and a slider. We can't measure real height
@@ -81,7 +83,8 @@ function setHeight(m) {
   $('hval').innerHTML = `${cm} cm<small>${Math.floor(tin / 12)} ft ${tin % 12} in</small>`;
   $('hslide').value = cm;
   $('hpres').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', Math.abs(+b.dataset.h - st.height) < 0.005));
-  $('dHeight').textContent = `Height ${hName(st.height) || cm + ' cm'}`;
+  const mm = st.height >= 1 ? st.height.toFixed(2).replace(/0$/, '') + ' m' : cm + ' cm';
+  $('dHeight').textContent = hName(st.height) ? `${hName(st.height)}, ${mm}` : `Height ${mm}`;
   try { localStorage.setItem('arcard-h', st.height); } catch {}
 }
 { let h = 1.7; try { h = +localStorage.getItem('arcard-h') || 1.7; } catch {} setHeight(h); }
@@ -111,12 +114,36 @@ function go(id) {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 nextBtn.onclick = () => go('s-deco');
-$('gnext').onclick = () => { if (editFromGo && ready) { editFromGo = false; go('s-go'); } else openFilm(); };
+$('gnext').onclick = () => { editFromGo = false; buzz(8); go(ready ? 's-go' : 's-occ'); };
+$('occNext').onclick = () => openFilm();
 const FILM_T = { birthday: ['Say happy birthday to', 'Happy birthday to'], wedding: ['Say congratulations to', 'Congratulations to'], newbaby: ['Welcome the new baby with', 'Welcome baby, from'], newhome: ['Wish a happy new home to', 'Happy new home to'], christmas: ['Wish a merry Christmas to', 'Merry Christmas to'], congrats: ['Say congratulations to', 'Congratulations to'], thanks: ['Say thank you to', 'Thank you to'], justbecause: ['Say hello to', 'Hello to'] };
 const FILM_W = { birthday: 'birthday ', wedding: 'wedding ', newbaby: 'new baby ', newhome: 'new home ', christmas: 'Christmas ', congrats: 'congratulations ', thanks: 'thank-you ', justbecause: '' };
 const filmLabel = () => { const w = $('who').value.trim(), t = FILM_T[st.occ] || FILM_T.justbecause; return w ? [t[0] + ' ' + w, t[1] + ' ' + w] : ['Film your ' + (FILM_W[st.occ] || '') + 'message', 'Your message']; };
-function openFilm() { fstop($('chT'), filmLabel()[0]); filmIntro = true; go('s-you'); $('prev').classList.remove('done'); $('pst').textContent = ''; $('pnote').textContent = ''; $('pb').style.width = '0'; $('mkerr').hidden = true; setMode(filmMode === 'self' ? 'self' : 'helper'); }
+const IDEAS = {
+  birthday: ['Tell them your favourite memory of them', 'Say what you love most about them', 'Sing a bit of happy birthday'],
+  christmas: ['Say what you wish you were doing together', 'Share a Christmas memory', 'Tell them what you\'re grateful for this year'],
+  wedding: ['Wish them a lifetime of happiness', 'Share how you knew they were right together', 'Give them one piece of advice'],
+  newbaby: ['Say hello to the baby', 'Tell them what you\'re most excited about', 'Promise them something, like the first babysit'],
+  newhome: ['Wish them happy times in the new place', 'Ask when you\'re invited round', 'Tell them what you\'ll miss about the old one'],
+  congrats: ['Say how proud you are', 'Tell them what you knew they could do', 'Ask how they\'re going to celebrate'],
+  thanks: ['Say exactly what they did', 'Tell them how much it helped', 'Say what you\'d love to do for them'],
+  justbecause: ['Say what made you think of them today', 'Tell them something you\'ve never said', 'Just say hello and how you are'],
+};
+function drawIdeas(open) {
+  const ul = $('cIdeas'), b = $('cIdea');
+  ul.innerHTML = (IDEAS[st.occ] || IDEAS.justbecause).map(t => `<li>${t}</li>`).join('');
+  ul.hidden = !open; $('chS').hidden = open; b.setAttribute('aria-expanded', open); b.textContent = open ? 'Hide ideas' : 'Need ideas?';
+}
+$('cIdea').onclick = () => { buzz(6); drawIdeas($('cIdeas').hidden); };
+function openFilm() { drawIdeas(false); fstop($('chT'), filmLabel()[0]); filmIntro = true; go('s-you'); $('prev').classList.remove('done'); $('pst').textContent = ''; $('pnote').textContent = ''; $('pb').style.width = '0'; $('mkerr').hidden = true; setMode(filmMode === 'self' ? 'self' : 'helper'); }
 $('mkAgain').onclick = () => openFilm();
+// "See an example": a few seconds of what the person gets, because nobody can picture
+// a life-size message in their room from words alone
+$('wEx').onclick = () => { const v = $('exv'); if (!v.src) v.src = 'example.mp4'; $('exw').hidden = false; v.currentTime = 0; v.play().catch(() => {}); };
+const exClose = () => { $('exv').pause(); $('exw').hidden = true; };
+// the link only shows once a real example clip has been added to the site
+fetch('example.mp4', { method: 'HEAD' }).then(r => { $('wEx').hidden = !r.ok; }).catch(() => {});
+$('exX').onclick = exClose; $('exGo').onclick = () => { exClose(); go('s-occ'); };
 const HEAD = { birthday: 'Happy birthday', wedding: 'Congratulations', newbaby: 'Welcome, little one', newhome: 'Happy new home', christmas: 'Merry Christmas', congrats: 'Congratulations', thanks: 'Thank you', justbecause: 'Hello' };
 let coverURL = '', editFromGo = false;
 // card cover: the Decorate preview on a warm plum backdrop, cropped to a card shape
@@ -140,22 +167,41 @@ function summary() {
   const ph = [...st.items.map(i => PROPS[i.type].name), ...[...st.fx].map(() => OCC[st.occ].snow ? 'Snow' : 'Confetti')].map(n => n.toLowerCase().replace('santa', 'Santa'));
   const uniq = [...new Set(ph)];
   $('cProps').textContent = uniq.length ? uniq.slice(0, 2).join(', ').replace(/^./, c => c.toUpperCase()) + (uniq.length > 2 ? ` +${uniq.length - 2}` : '') : 'None';
-  $('cGift').textContent = st.gift === 'none' ? 'None' : `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()}`;
-  const hn = hName(st.height); $('cHeight').textContent = (hn ? hn + ', ' : '') + (st.height >= 1 ? st.height.toFixed(2).replace(/0$/, '') + ' m' : Math.round(st.height * 100) + ' cm');
+  $('cGift').textContent = st.gift === 'none' ? 'Add one' : `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()}`;
+  $('sendT').textContent = who ? `Send to ${who}` : 'Send it';
+  $('cHeight').textContent = (st.height >= 1 ? st.height.toFixed(2).replace(/0$/, '') + ' m' : Math.round(st.height * 100) + ' cm');
   thxRow();
 }
 function thxRow() {
-  const who = $('who').value.trim() || 'them', ph = $('fphone').value.trim(), on = !!(ph || $('fcall').value.trim());
-  $('thxT').textContent = `Let ${who} say thanks`; $('tsT').textContent = `Let ${who} say thanks`;
-  $('tsS').textContent = `After your message, ${who} gets buttons to call or message you straight back.`;
-  $('thxS').textContent = on ? (ph || 'Video call link added') : 'Add your number';
-  $('gthx').classList.toggle('on', on);
+  const who = $('who').value.trim() || 'they', me = $('fname').value.trim(), ph = $('fphone').value.trim(), call = $('fcall').value.trim();
+  $('thxT').textContent = 'Sign your card'; $('tsT').textContent = 'Sign your card';
+  $('tsS').textContent = `Your name goes on the card. Add your number and ${who === 'they' ? 'they' : who} can ring or message you straight after.`;
+  $('thxS').textContent = me ? `From ${me}${ph || call ? ', with your number' : ''}` : 'Add your name';
+  $('gthx').classList.toggle('on', !!me);
   $('pvRing').textContent = `Ring ${$('fname').value.trim() || 'you'}`;
 }
 { try { const c = JSON.parse(localStorage.getItem('arcard-me') || '{}'); $('fname').value = c.n || ''; $('fphone').value = c.p || ''; $('fcall').value = c.c || ''; } catch {} }
 $('gthx').onclick = () => { $('tsheet').hidden = false; };
-const tsClose = () => { $('tsheet').hidden = true; try { localStorage.setItem('arcard-me', JSON.stringify({ n: $('fname').value.trim(), p: $('fphone').value.trim(), c: $('fcall').value.trim() })); } catch {} summary(); };
-$('tsDone').onclick = tsClose; $('tsbg').onclick = tsClose;
+let afterSign = null;
+const tsClose = () => { $('tsheet').hidden = true; const then = afterSign; afterSign = null; if (then && $('fname').value.trim()) setTimeout(then, 0); try { localStorage.setItem('arcard-me', JSON.stringify({ n: $('fname').value.trim(), p: $('fphone').value.trim(), c: $('fcall').value.trim() })); } catch {} summary(); };
+$('tsDone').onclick = tsClose; $('tsbg').onclick = () => { afterSign = null; tsClose(); };
+// Send: in the trial there's no server copy of the card yet, so this shares the video
+// itself through the phone's share sheet (WhatsApp first on most phones). The real app
+// sends a link that opens the card in their room.
+async function sendCard() {
+  if (!$('fname').value.trim()) { afterSign = sendCard; $('tsheet').hidden = false; setTimeout(() => $('fname').focus(), 350); return; }
+  const b = srcOriginal || srcFile; if (!b) return;
+  const who = $('who').value.trim(), me = $('fname').value.trim(), h = HEAD[st.occ] || 'Hello';
+  const text = `${who ? h + ', ' + who : h}! A message from ${me}.`;
+  const type = b.type || 'video/mp4', f = new File([b], 'message' + (/webm/.test(type) ? '.webm' : '.mp4'), { type });
+  buzz(10);
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], text });
+    else if (navigator.share) await navigator.share({ text });
+    else saveBlob(b, 'message');
+  } catch (e) { if (!e || e.name !== 'AbortError') console.warn(e); }
+}
+$('send').onclick = sendCard;
 ['fname', 'fphone', 'fcall'].forEach(id => $(id).addEventListener('input', thxRow));
 $('gcover').onclick = () => {
   const b = srcOriginal || srcFile; if (!b) return;
@@ -457,8 +503,8 @@ function bgUI() {
   } else bg.told = false;
   // "See it in my room" waits for the full-quality twin
   const sb = $('start');
-  if (run) { sb.disabled = true; sb.textContent = 'Finishing in full quality'; sb.style.background = `linear-gradient(90deg,var(--gold) ${pct},#FFE1A3 ${pct})`; sb.classList.add('wait'); }
-  else { if (sb.classList.contains('wait')) { sb.disabled = false; sb.textContent = 'See it in my room'; sb.style.background = ''; sb.classList.remove('wait'); } }
+  if (run) { sb.disabled = true; sb.textContent = `Finishing in full quality, ${pct}`; sb.classList.add('wait'); }
+  else { if (sb.classList.contains('wait')) { sb.disabled = false; sb.textContent = 'Preview it in my room'; sb.classList.remove('wait'); } }
 }
 let twinJob = 0, srcOriginal = null;
 
@@ -469,6 +515,7 @@ async function prepare(file, knownDur, isPro) {
   msg(''); ready = false; frames = []; stats = null; thumbs = []; peaks = null; talk = null; guess = null; srcFile = pro === 'alpha' && srcOriginal ? srcOriginal : file;
   nextBtn.disabled = true; nextBtn.textContent = 'Getting it ready…';
   go('s-you'); $('prev').classList.remove('done'); $('prev').classList.add('busy'); $('mkerr').hidden = true; fstop($('pst'), 'Making the magic happen'); $('pb').style.width = '0';
+  clearTimeout(makeTwin.nt); makeTwin.nt = setTimeout(() => { if ($('prev').classList.contains('busy')) fstop($('pst'), 'Nearly there'); }, 4500);
   $('pnote').textContent = 'Preparing your card'; drawDot();
   if (video) { video.pause(); URL.revokeObjectURL(video.src); }
   video = document.createElement('video');
@@ -699,12 +746,17 @@ const TIPS = {
   },
 };
 const tipT = k => TIPS[filmMode][k];
-$('cClose').onclick = () => { closeCam(); if (!$('prev').classList.contains('busy')) go(ready ? 's-deco' : 's-gift'); };
+$('cClose').onclick = () => { closeCam(); if (!$('prev').classList.contains('busy')) go(ready ? 's-deco' : 's-occ'); };
 $('cVoice').onclick = () => { voiceOn = !voiceOn; $('cVoice').textContent = voiceOn ? 'Voice on' : 'Voice off'; if (!voiceOn && 'speechSynthesis' in window) speechSynthesis.cancel(); lastSaid = ''; };
 $('cLens').onclick = () => { if (rec || !backCams.length) return; lensIdx = (lensIdx + 1) % backCams.length; openCam(); };
 $('cFlip').onclick = () => { if (rec || counting) return; flipBlur(); facing = facing === 'user' ? 'environment' : 'user'; lensIdx = 0; cap.className = facing === 'user' ? 'mirror' : ''; openCam(); };
 // A friend filming: records straight away, like the normal camera. Filming yourself: 10 seconds to get in place.
-$('shut').onclick = () => (buzz(15), 0) || rec ? stopRec() : counting ? (counting = false, cap.classList.remove('cnt'), ctip.textContent = 'Cancelled. Tap record when you\'re ready') : filmMode === 'helper' ? startRec() : countdown(10);
+// One-time check before filming someone else: a light version of the consent
+// step card and photo apps use when children may be in shot.
+const consentOK = () => { try { return !!localStorage.getItem('arcard-ok'); } catch { return true; } };
+const consentYes = () => { try { localStorage.setItem('arcard-ok', '1'); } catch {} $('cOk').hidden = true; buzz(8); startRec(); };
+$('cOkY').onclick = consentYes; $('cOkN').onclick = consentYes;
+$('shut').onclick = () => (buzz(15), 0) || rec ? stopRec() : (!counting && filmMode === 'helper' && !consentOK()) ? ($('cOk').hidden = false) : counting ? (counting = false, cap.classList.remove('cnt'), ctip.textContent = 'Cancelled. Tap record when you\'re ready') : filmMode === 'helper' ? startRec() : countdown(10);
 addEventListener('resize', () => cap.style.display === 'block' && drawGuide());
 
 // Chrome on Android reads width/height in the camera sensor's own (landscape) terms,
@@ -975,11 +1027,9 @@ function stopRec() { if (rec && rec.state === 'recording') { buzz([12, 60, 12]);
 
 // ---------- AR ----------
 let xrOK = false;
-if (navigator.xr) navigator.xr.isSessionSupported('immersive-ar').then(s => { xrOK = s; if (!s) noAR(); }).catch(noAR);
-else noAR();
-function noAR() {
-  $('msg2').textContent = 'Hmm, this phone can\'t show you in the room yet. Open the link in Chrome on an Android phone.'; startBtn.disabled = true;
-}
+if (navigator.xr) navigator.xr.isSessionSupported('immersive-ar').then(s => { xrOK = s; }).catch(() => {});
+// only said when someone actually tries to preview
+function noAR() { $('msg2').textContent = 'This phone can\'t show it in the room yet. Try Chrome on an Android phone.'; }
 
 startBtn.addEventListener('click', () => { if (ready) openEnvelopeScreen(); });
 
@@ -987,8 +1037,9 @@ startBtn.addEventListener('click', () => { if (ready) openEnvelopeScreen(); });
 const EYE = { birthday: 'A birthday message', wedding: 'A wedding message', newbaby: 'A new baby message', newhome: 'A new home message', christmas: 'A Christmas message', congrats: 'A congratulations message', thanks: 'A thank-you message', justbecause: 'A message for you' };
 let opening = false;
 function openEnvelopeScreen() {
-  const who = $('who').value.trim(), me = $('fname').value.trim() || 'Someone';
-  fstop($('oT'), who ? `${who}, ${me} has something for you` : `${me} has something for you`);
+  const who = $('who').value.trim(), me = $('fname').value.trim();
+  fstop($('oT'), me ? (who ? `${who}, ${me} has something for you` : `${me} has something for you`) : (who ? `${who}, there's something for you` : 'There\'s something for you'));
+  $('ocam').textContent = `Your camera shows ${me || 'them'} in your room. Nothing is recorded or sent.`;
   $('ecard').style.backgroundImage = coverURL ? `url(${coverURL})` : '';
   opening = false;
   ['envl', 'ebody', 'ecard', 'eflap', 'ohd', 'opill', 'oOpen', 'obloom', 'oglow', 'eshadow'].forEach(id => { const el = $(id); el.getAnimations().forEach(x => x.cancel()); });
@@ -1520,7 +1571,8 @@ async function openDeco() {
   drawTrays();
   if (heightNudge) { $('dHeight').classList.remove('nudge'); void $('dHeight').offsetWidth; $('dHeight').classList.add('nudge'); heightNudge = false; }
   $('hsheet').hidden = true; $('dsheet').hidden = false;
-  dhint.classList.remove('off'); clearTimeout(openDeco.ht); openDeco.ht = setTimeout(() => dhint.classList.add('off'), 7000);
+  let seen = false; try { seen = !!localStorage.getItem('arcard-hint'); localStorage.setItem('arcard-hint', '1'); } catch {}
+  dhint.classList.toggle('off', seen); clearTimeout(openDeco.ht); if (!seen) openDeco.ht = setTimeout(() => dhint.classList.add('off'), 7000);
 }
 function closeDeco() {
   if (!decoOn) return;
@@ -1729,7 +1781,7 @@ function makeEnvelope() {
 }
 const ray = new THREE.Raycaster();
 function tapEnvelope(t) {
-  if (!envelope || giftOpen) return false;
+  if (!envelope || giftOpen || !envelope.visible) return false;
   ray.setFromXRController(ctrl);
   if (!ray.intersectObject(envelope.userData.hit, false).length) return false;
   giftOpen = true; envelope.userData.open(performance.now() / 1000); tip.parentElement.style.display = 'none';
@@ -1758,6 +1810,7 @@ async function startAR() {
   });
   ov.style.display = 'block'; tip.parentElement.style.display = ''; { const n = $('fname').value.trim(); tip.textContent = 'Point your phone at the floor'; }
   floorLast = null; floorSteady = 0; autoPlace = true; bRecShown = null; $('bRec').hidden = true; $('recOk').hidden = true;
+  $('tilt').hidden = false; $('bAnyway').hidden = true; $('more').hidden = true; $('bMore').setAttribute('aria-expanded', false); $('bUnmute').hidden = true; ov.classList.add('finding'); ov.classList.remove('playing', 'rec'); searchT = 0;
   // say it out loud too, for people who won't read the screen
   if ('speechSynthesis' in window) { speechSynthesis.cancel(); speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance('Point your phone at the floor'), { lang: 'en-GB' })); }
   renderer.xr.setReferenceSpaceType('local');
@@ -1788,12 +1841,21 @@ function place(auto) {
   }
   propsRoot.rotation.y = Math.atan2(cp.x - world.position.x, cp.z - world.position.z);
   world.visible = true; reticle.visible = false; placed = true; confettiReset(); clearDraft();
+  $('tilt').hidden = true; $('bAnyway').hidden = true; ov.classList.remove('finding'); if (envelope) envelope.visible = false;
   tip.textContent = 'Walk round. They\'re really here.';
   setTimeout(() => { if (placed) tip.parentElement.style.display = 'none'; }, 2500);
   playMessage();
 }
 
-$('bMove').onclick = () => { $('gcard').classList.remove('on'); placed = false; world.visible = false; tip.parentElement.style.display = ''; tip.textContent = 'Tap the floor where they should stand'; autoPlace = false; video.pause(); };
+$('bMove').onclick = () => { $('more').hidden = true; $('bMore').setAttribute('aria-expanded', false); $('gcard').classList.remove('on'); placed = false; world.visible = false; tip.parentElement.style.display = ''; tip.textContent = 'Tap the floor where they should stand'; autoPlace = false; video.pause(); ov.classList.add('finding'); searchT = 0; };
+$('bMore').onclick = () => { const open = $('more').hidden; $('more').hidden = !open; $('bMore').setAttribute('aria-expanded', open); buzz(6); };
+// No floor found: stand them a conversation distance away, at a typical standing height below the phone
+$('bAnyway').onclick = () => {
+  const cam = renderer.xr.getCamera(), cp = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
+  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(cam.matrixWorld)); fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1); fwd.normalize();
+  reticle.matrix.makeTranslation(cp.x + fwd.x * 1.6, cp.y - 1.4, cp.z + fwd.z * 1.6); reticle.visible = true; place(true);
+};
+$('bUnmute').onclick = () => { userMuted = false; video.muted = false; video.play().catch(() => {}); $('bUnmute').hidden = true; syncSound(); };
 $('bAgain').onclick = playMessage;
 
 // ---------- the ending ----------
@@ -1804,11 +1866,15 @@ $('bAgain').onclick = playMessage;
 let phase = 'msg', idle = null, userMuted = false;
 const inSkip = t => skips.some(k => t > k.a && t < k.b);
 function playMessage() {
-  phase = 'msg'; video.muted = userMuted; video.currentTime = trim.tin;
+  phase = 'msg'; video.muted = userMuted; video.currentTime = trim.tin; ov.classList.add('playing'); $('more').hidden = true; $('bMore').setAttribute('aria-expanded', false);
+  if (envelope && !giftOpen) envelope.visible = false;
   video.play().catch(() => { video.muted = userMuted = true; video.play().catch(() => {}); syncSound(); });
 }
 function startIdle() {
-  phase = 'idle'; idle = idle || pickIdle();
+  phase = 'idle'; idle = idle || pickIdle(); ov.classList.remove('playing'); $('bUnmute').hidden = true;
+  // the gift appears at their feet only once the message has finished
+  if (envelope && !envelope.visible) { envelope.visible = true; envelope.scale.setScalar(0.01); envelope.userData.pop = performance.now(); }
+  if (arRec) setTimeout(() => { if (phase === 'idle') stopARRec(); }, 1500);
   video.muted = true; video.currentTime = idle.a;
   if (video.paused) video.play().catch(() => {});
 }
@@ -1832,7 +1898,7 @@ function pickIdle() {
 }
 const LIGHT = [[1, 'Light: normal'], [0.85, 'Light: dimmer'], [0.7, 'Light: dim'], [1.12, 'Light: brighter']];
 let lightIdx = 0;
-$('bLight').onclick = () => { lightIdx = (lightIdx + 1) % LIGHT.length; lightK = LIGHT[lightIdx][0]; $('bLight').textContent = LIGHT[lightIdx][1]; };
+// brightness follows the room automatically (light estimation), so there's no Light button
 $('bSound').onclick = () => { userMuted = !userMuted; if (phase === 'msg') video.muted = userMuted; syncSound(); };
 $('bExit').onclick = () => session && session.end();
 
@@ -1907,13 +1973,13 @@ function startARRec() {
   };
   mr.start(500);
   arRec = { gl, W, H, rt, camTex, bgScene, cam, cx, img, px, mr, t0: performance.now(), last: 0, binding: new XRWebGLBinding(session, gl) };
-  $('bRec').classList.add('on'); $('recOk').hidden = true; buzz(12);
+  $('bRec').classList.add('on'); $('recOk').hidden = true; ov.classList.add('rec'); buzz(12);
 }
 function stopARRec() {
   if (!arRec) return;
   const r = arRec; arRec = null;
   if (r.mr.state !== 'inactive') r.mr.stop();
-  $('bRec').classList.remove('on'); $('bRecT').textContent = 'Record'; buzz(12);
+  $('bRec').classList.remove('on'); $('bRecT').textContent = 'Record this'; ov.classList.remove('rec'); buzz(12);
 }
 function arRecFrame(frame) {
   const r = arRec, now = performance.now();
@@ -1939,10 +2005,10 @@ function arRecFrame(frame) {
   for (let y = 0; y < r.H; y++) d.set(r.px.subarray((r.H - 1 - y) * row, (r.H - y) * row), y * row);
   r.cx.putImageData(r.img, 0, 0);
 }
-$('bRec').onclick = () => arRec ? stopARRec() : startARRec();
+$('bRec').onclick = () => { if (arRec) return stopARRec(); startARRec(); playMessage(); };
 $('recSave').onclick = () => { saveBlob(arClip, 'in-my-room'); $('recOk').hidden = true; };
 $('recX').onclick = () => { $('recOk').hidden = true; };
-function syncSound() { $('bSound').textContent = userMuted ? 'Sound on' : 'Sound off'; }
+function syncSound() { $('bSound').textContent = userMuted ? 'Sound on' : 'Sound off'; $('bUnmute').hidden = !(userMuted && phase === 'msg' && placed); }
 
 let lastFrame = null;
 const camPos = new THREE.Vector3(), wp = new THREE.Vector3();
@@ -1963,7 +2029,7 @@ function render(t, frame) {
       if (autoPlace && floorSteady > 25) { floorSteady = 0; place(true); }
     } else {
       reticle.visible = false;
-      if (!searchT) searchT = t; else if (t - searchT > 8) tip.textContent = 'Hmm, we can\'t see the floor. Try somewhere a bit brighter?';
+      if (!searchT) searchT = t; else if (t - searchT > 8 && $('bAnyway').hidden) { tip.textContent = 'Can\'t quite see the floor. Try somewhere brighter'; $('bAnyway').hidden = false; }
     }
   }
   if (placed) {
@@ -1987,6 +2053,7 @@ function render(t, frame) {
     if (envelope && !giftOpen && !hinted && phase === 'idle') {
       hinted = true; tip.parentElement.style.display = ''; tip.textContent = 'There\'s something for you. Tap the envelope';
     }
+    if (envelope && envelope.userData.pop) { const k = Math.min(1, (performance.now() - envelope.userData.pop) / 520), e = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2); envelope.scale.setScalar(Math.max(0.01, k >= 1 ? 1 : e)); if (k >= 1) envelope.userData.pop = 0; }
     lastVT = video.currentTime;
   }
   renderer.render(scene, camera);
