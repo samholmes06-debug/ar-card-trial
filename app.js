@@ -3,8 +3,8 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=62';
-import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=62';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=63';
+import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=63';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -117,7 +117,7 @@ function go(id) {
   if (id === 's-thanks') { $('dThx').innerHTML = dSvg(DOTX.aww); $('dBack').innerHTML = dSvg(DOTX.wave); }
   if (id === 's-who') drawWho();
   if (id === 's-gift' && window.drawGift) window.drawGift();
-  if (id === 's-go') summary();
+  if (id === 's-go') { summary(); $('dGo').innerHTML = dSvg(DOTX.aww); }
   if (id === 's-deco') openDeco(); else closeDeco();
   grpScreen(id);
 }
@@ -271,7 +271,8 @@ function summary() {
   $('cTrim').textContent = dur;
   refreshCover();
   $('cGift').textContent = st.gift === 'none' ? 'Add one' : `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()}`;
-  $('sendT').textContent = who ? `Send to ${who}` : 'Send it';
+  $('sendT').textContent = who ? `Deliver it to ${who}` : 'Deliver it';
+  $('goS').textContent = who ? `This is what ${who} finds first. Try it in your room before you send.` : 'This is what they find first. Try it in your room before you send.';
   $('cHeight').textContent = (st.height >= 1 ? st.height.toFixed(2).replace(/0$/, '') + ' m' : Math.round(st.height * 100) + ' cm');
   thxRow();
 }
@@ -307,7 +308,8 @@ async function sendCard() {
 }
 $('send').onclick = sendCard;
 ['fname', 'fphone', 'fcall'].forEach(id => $(id).addEventListener('input', thxRow));
-$('gcover').onclick = () => {
+$('gcover').onclick = () => startBtn.click();
+const watchOriginal = () => {
   const b = srcOriginal || srcFile; if (!b) return;
   const wv = $('wv'); if (wv.dataset.u) URL.revokeObjectURL(wv.dataset.u);
   wv.dataset.u = URL.createObjectURL(b); wv.src = wv.dataset.u; wv.currentTime = 0; wv.muted = false;
@@ -2611,7 +2613,7 @@ $('jGo').onclick = () => { buzz(8); openFilm(); };
 $('jpres').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; buzz(8); setHeight(+b.dataset.h); jPres(); });
 const jPres = () => $('jpres').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', Math.abs(+b.dataset.h - st.height) < 0.005));
 jPres();
-$('jWatch').onclick = () => { document.body.appendChild($('watch')); $('gcover').onclick(); };
+$('jWatch').onclick = () => { document.body.appendChild($('watch')); watchOriginal(); };
 $('jAdd').onclick = async () => {
   const name = $('jname').value.trim();
   if (!name) { $('msg5').textContent = 'Add your name first.'; $('jname').focus(); return; }

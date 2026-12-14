@@ -786,6 +786,23 @@ h1{letter-spacing:-.025em}
 .trow{justify-content:flex-start;text-align:left;display:flex;align-items:center;gap:14px;background:#F6EFF2;border-radius:22px;padding:16px;font:700 17px 'DM Sans',sans-serif;color:var(--plum);text-decoration:none}.trow[hidden]{display:none}
 .trow span{flex:1;text-align:left}.trow svg{flex:none;width:26px;height:26px;fill:none;stroke:var(--plum);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tno{border:0;background:none;font:700 16px 'DM Sans',sans-serif;color:var(--mute);padding:10px;cursor:pointer}
+
+/* ready to go (v63) */
+#s-go{gap:10px}
+#s-go .gtitle{text-align:center;margin-top:-6px}
+#s-go .gtitle h1{font-size:32px;margin:0 0 4px}
+#s-go .gtitle p{margin:0;font-size:15px;color:var(--mute)}
+#s-go .gdot{display:flex;justify-content:center;height:84px;margin-bottom:-30px;position:relative;z-index:3;pointer-events:none}
+#s-go .gdot svg{width:96px;height:96px;overflow:visible}
+#s-go .gcard{height:min(34vh,310px)!important}
+#s-go .gthx{padding:12px 16px}
+#s-go .gthx i{margin-left:auto}
+#s-go .gplay{top:50%!important;bottom:auto!important;right:0!important;left:0!important;margin:0 auto;width:112px;transform:translateY(-50%);white-space:normal;flex-direction:column;gap:6px;text-align:center;line-height:1.15;border-radius:22px;font-size:14px;padding:12px 10px;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+#s-go .gcard{height:min(30vh,270px)!important}
+#s-go .gdot{height:70px;margin-bottom:-26px}#s-go .gdot svg{width:84px;height:84px}
+#s-go .gthx{padding:9px 16px;border-radius:18px}#s-go .gthx b{font-size:15.5px}#s-go .gthx span span{font-size:13.5px}
+#s-go .gchips{gap:8px}
+#s-go .gtitle p{font-size:14.5px}
 </style>
 </head>
 <body>
@@ -801,7 +818,7 @@ h1{letter-spacing:-.025em}
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You recorded a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ">Start a moment</button>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver">Trial, Version 62</span>
+    <span class="ver">Trial, Version 63</span>
   </div>
 </section>
 
@@ -884,19 +901,21 @@ h1{letter-spacing:-.025em}
 </section>
 
 <section class="scr" id="s-go">
-  <div class="top gtop"><button class="back" id="goBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="gttl">Your moment</span><span style="width:44px"></span></div>
-  <button class="gcard" id="gcover" aria-label="Watch it back"><span class="gplay"><i></i>Watch it back</span><span class="gct" hidden><b id="gHead"></b><span id="gFrom"></span></span></button>
+  <div class="top"><button class="back" id="goBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
+  <div class="gtitle"><h1 id="goH">Ready to go<span class="fs">.</span></h1><p id="goS">This is what they find first. Try it in your room before you send.</p></div>
+  <div class="gdot" id="dGo" aria-hidden="true"></div>
+  <button class="gcard" id="gcover" aria-label="Preview in your room"><span class="gplay"><i></i>Preview in your room</span><span class="gct" hidden><b id="gHead"></b><span id="gFrom"></span></span></button>
   <div class="gchips">
     <button data-edit="frame"><em><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="7" y="6" width="27" height="31" rx="4" fill="#E9C9D2" transform="translate(1 1)"/><rect x="7" y="6" width="27" height="31" rx="4" fill="#FFFCF8"/><rect x="10.5" y="9.5" width="20" height="17" rx="2" fill="#9ED8F5"/><path d="M10.5 22l6-5 5 4 3-2 6 4v3.5h-20z" fill="#5FAF7E"/><circle cx="25" cy="14" r="2.6" fill="#FFB82E"/><rect x="11" y="29.5" width="13" height="2.6" rx="1.3" fill="#2D1838"/><circle cx="26.5" cy="30.8" r="1.5" fill="#F5476A"/></svg></em><span>Frame<b id="cFrame"></b></span></button>
     <button data-edit="gift"><em><svg viewBox="0 0 40 40" aria-hidden="true" id="cGiftIc"><rect x="7" y="16" width="26" height="19" rx="4" fill="#D93358"/><rect x="7" y="14" width="26" height="19" rx="4" fill="#F5476A"/><rect x="17.5" y="14" width="5" height="19" fill="#FFB82E"/><rect x="5" y="11" width="30" height="7" rx="3" fill="#FF7A8E"/><path d="M20 11 q-9 -11 -11 -2 q2 4 11 2 q9 2 11 -2 q-2 -9 -11 2z" fill="#FFB82E"/></svg></em><span>Gift<b id="cGift"></b></span></button>
     <button data-edit="height"><em><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="13" y="4" width="14" height="33" rx="4" fill="#E0961A" transform="translate(1 1)"/><rect x="13" y="4" width="14" height="33" rx="4" fill="#FFB82E"/><path d="M13 10h6M13 16h4M13 22h6M13 28h4" stroke="#2D1838" stroke-width="2" stroke-linecap="round"/></svg></em><span>Height<b id="cHeight"></b></span></button>
     <button data-edit="trim"><em><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="11" width="32" height="19" rx="4" fill="#2D1838"/><rect x="8" y="15" width="7" height="11" rx="1.5" fill="#9ED8F5"/><rect x="16.5" y="15" width="7" height="11" rx="1.5" fill="#F98BA0"/><rect x="25" y="15" width="7" height="11" rx="1.5" fill="#9ED8F5"/><path d="M9 9h-3v23h3M31 9h3v23h-3" stroke="#FFB82E" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></em><span>Length<b id="cTrim"></b></span></button>
   </div>
-  <button class="gthx" id="gthx"><em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></em><span><b id="thxT">Add your name</b><span id="thxS">So they know who it’s from</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
-  <button class="gthx ggrp" id="ggrp"><em><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/></svg></em><span><b id="grpT">Add more people</b><span id="grpS">Friends record their own part from a link</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
+  <button class="gthx" id="gthx"><span><b id="thxT">Add your name</b><span id="thxS">So they know who it’s from</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
+  <button class="gthx ggrp" id="ggrp"><span><b id="grpT">Add more people</b><span id="grpS">Friends record their own part from a link</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
   <p class="err" id="msg2"></p>
-  <button class="cta send" id="send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 17-3-7z"/></svg><span id="sendT">Send it</span></button>
-  <button class="glink gprev" id="start">Preview it in my room</button>
+  <button class="cta send" id="send"><span id="sendT">Deliver it</span></button>
+  <button class="glink gprev" id="start" hidden>Preview in your room</button>
   <p class="gdemo" id="sendNote">Trial: for now this shares your video file.</p>
   <div class="tsheet" id="tsheet" hidden><div class="tsbg" id="tsbg"></div><div class="tsin">
     <div class="grab"></div>
@@ -1086,6 +1105,6 @@ h1{letter-spacing:-.025em}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=62"></script>
+<script type="module" src="./app.js?v=63"></script>
 </body>
 </html>
