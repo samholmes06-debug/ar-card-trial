@@ -737,15 +737,15 @@ h1{letter-spacing:-.025em}
 <section class="scr on" id="s-welcome">
   <div class="inner">
     <div class="logo">
-      <span class="wm"><span data-brand>name tbc</span><span class="fs">.</span></span>
+      <span class="wm"><span data-brand>dottio</span><span class="fs">.</span></span>
     </div>
     <div class="hero"><div class="dhero" id="dWel" aria-hidden="true"></div></div>
-    <h1>Send someone a moment<span class="fs">.</span></h1>
+    <h1>Say it in person<span class="fs">.</span></h1>
     <p>Record a message. They see you life-size in their room.</p>
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You recorded a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ">Make a card</button>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver">Trial, Version 56</span>
+    <span class="ver">Trial, Version 57</span>
   </div>
 </section>
 
@@ -835,7 +835,7 @@ h1{letter-spacing:-.025em}
   <div class="tsheet" id="tsheet" hidden><div class="tsbg" id="tsbg"></div><div class="tsin">
     <div class="grab"></div>
     <h2 id="tsT">Sign your card</h2>
-    <p class="sub" id="tsS">After your message, they get buttons to call or message you straight back.</p>
+    <p class="sub" id="tsS">Your name goes on the card. Add your number and Mum can ring or message you straight after.</p>
     <label class="lbl" for="fname">Your name</label>
     <div class="field"><input id="fname" placeholder="Sam" autocomplete="given-name"></div>
     <label class="lbl" for="fphone">Your mobile number (optional)</label>
@@ -849,14 +849,14 @@ h1{letter-spacing:-.025em}
   </div></div>
   <div class="tsheet" id="fsheet" hidden><div class="tsbg" id="fbg"></div><div class="tsin">
     <div class="grab"></div>
-    <h2>Pick a frame</h2>
+    <h2>Pick a frame<span class="fs">.</span></h2>
     <p class="sub">We chose one for the occasion. It goes on the card and on the clip they save.</p>
     <div class="fgrid" id="fgrid" role="radiogroup" aria-label="Frame"></div>
     <button class="cta" id="fDone">Done</button>
   </div></div>
   <div class="tsheet" id="hsheet" hidden><div class="tsbg" id="hbg"></div><div class="tsin">
     <div class="grab"></div>
-    <h2>How tall is the person in the video?</h2>
+    <h2>How tall are they<span class="fs">.</span></h2>
     <p class="sub">So they stand life-size in the room.</p>
     <div class="hpres" id="hpres">
       <button data-h="1.7"><svg viewBox="0 0 22 36"><circle cx="11" cy="5" r="4.2"/><rect x="6" y="10.5" width="10" height="25" rx="4"/></svg>Grown-up</button>
@@ -874,7 +874,7 @@ h1{letter-spacing:-.025em}
 <section class="scr" id="s-grp">
   <div class="top gtop"><button class="back" data-go="s-go" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="tsp"></span></div>
   <h1 class="grh" id="grH">Who's in it<span class="fs">.</span></h1>
-  <p class="sub grs" id="grS">Everyone records their own part from a link. You all stand together in their room and take turns.</p>
+  <p class="sub grs" id="grS">Everyone records their own bit from a link. You'll all stand together in their room and take turns, in this order.</p>
   <ol class="glist" id="glist" aria-label="Who's in it, in speaking order"></ol>
   <p class="gleft" id="gLeft"></p>
   <p class="err" id="msg3"></p>
@@ -887,8 +887,8 @@ h1{letter-spacing:-.025em}
   <p class="sub jsub" id="jS"></p>
   <div class="jfaces" id="jFaces"></div>
   <p class="err" id="msg4"></p>
-  <button class="cta" id="jGo">Record my part</button>
-  <p class="jnote">No app or sign-up. It takes about a minute.</p>
+  <button class="cta" id="jGo">Record my bit</button>
+  <p class="jnote">No app or sign-up. Takes about a minute.</p>
 </section>
 <section class="scr" id="s-jdone">
   <div class="jwrap" id="jForm">
@@ -956,7 +956,7 @@ h1{letter-spacing:-.025em}
     <span class="tkshadow" id="tkSh"></span>
     <div class="tkdot" id="tkDot" aria-hidden="true"></div>
   </div>
-  <div class="tkcap" id="tkCap"><b id="tkT"></b></div>
+  <div class="tkcap" id="tkCap"><b id="tkT"></b><span id="tkS"></span></div>
   <div class="tkbot" id="tkBot"><button class="cta" id="tkGo">Next, record your message</button><button class="glink" id="tkBack">Change the gift</button></div>
 </div>
 <div id="edit" role="dialog" aria-label="Trim your message">
@@ -978,7 +978,7 @@ h1{letter-spacing:-.025em}
   <video id="cv" playsinline muted></video>
   <svg viewBox="0 0 100 100" preserveAspectRatio="none" id="sil"></svg>
   <canvas id="bodyv"></canvas>
-  <div class="chead" id="chead"><div class="chtxt"><b id="chT">Record your message</b><span id="chS">Head to toe, talking to the camera. 10 to 20 seconds.</span><span class="cgtag" id="cGTag" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M3 9h18M12 9c-2-5-6-4-5-1M12 9c2-5 6-4 5-1"/></svg><em id="cGTagT"></em></span><ul class="cideas" id="cIdeas" hidden></ul></div><button class="cidea" id="cIdea" aria-expanded="false">Need ideas?</button></div>
+  <div class="chead" id="chead"><div class="chtxt"><b id="chT">Record your message</b><span id="chS">Step back so we see you head to toe. 10 to 20 seconds is plenty.</span><span class="cgtag" id="cGTag" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M3 9h18M12 9c-2-5-6-4-5-1M12 9c2-5 6-4 5-1"/></svg><em id="cGTagT"></em></span><ul class="cideas" id="cIdeas" hidden></ul></div><button class="cidea" id="cIdea" aria-expanded="false">Need ideas?</button></div>
   <div class="cbar" id="cbar"><i id="cbarI"></i><b style="left:33.3%"></b><b style="left:66.6%"></b></div>
   <div class="ctopbar"><button class="cic" id="cClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="ctime" id="ctime"></div><button class="cic" id="cLens" style="display:none" aria-label="Switch lens"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></button></div>
   <div class="ctop"><span class="ctip" id="ctip"></span><span class="cwarn" id="cwarn" hidden></span></div>
@@ -1019,6 +1019,6 @@ h1{letter-spacing:-.025em}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=56"></script>
+<script type="module" src="./app.js?v=57"></script>
 </body>
 </html>
