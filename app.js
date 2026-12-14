@@ -3,7 +3,7 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=50';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=51';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -25,7 +25,7 @@ const OCC = {
   justbecause: { name: 'Just because',    icon: 'M12 3a5 5 0 0 1 5 5c0 4-5 7-5 7s-5-3-5-7a5 5 0 0 1 5-5zM12 15c-1 3 1 4 0 6', cols: [0xFF5A4E, 0xFFB82E, 0xFFE9E1], snow: false },
 };
 const SCN = { garland: { name: 'Balloon garland' }, shimmer: { name: 'Shimmer wall' }, number: { name: 'Big number' }, lights: { name: 'Fairy lights' }, none: { name: 'Nothing' } };
-const st = { occ: 'birthday', scn: 'garland', num: '', items: [], fx: new Set(), height: 1.7, gift: 'none', amt: 20 };
+const st = { occ: 'birthday', scn: 'garland', num: '', items: [], fx: new Set(), height: 1.7, gift: 'coffee', amt: 20 };
 
 // ---------- gift (demo) ----------
 const GIFTS = {
@@ -61,7 +61,7 @@ chips($('occ'), OCC, k => st.occ === k, k => { st.occ = k; });
     const none = st.gift === 'none';
     $('gopts').classList.toggle('off', none); $('gNoneMsg').hidden = !none;
     $('gWhere').textContent = WHERE[st.gift] || '';
-    $('gnext').textContent = none ? 'Done' : 'Add the gift';
+    $('gnext').textContent = none ? (editFromGo ? 'Done' : 'Next: film your message') : 'Add the gift';
     hero();
   };
   gEl.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === st.gift) return; st.gift = b.dataset.k; buzz(8); drawG(); hero(true); });
@@ -69,8 +69,8 @@ chips($('occ'), OCC, k => st.occ === k, k => { st.occ = k; });
   $('gMinus').onclick = () => step(-1); $('gPlus').onclick = () => step(1);
   $('gSkip').onclick = () => { st.gift = 'none'; drawG(); $('gnext').click(); };
   let before = null;
-  window.drawGift = () => { before = { gift: st.gift, amt: st.amt, note: $('gnote').value }; if (st.gift === 'none') st.gift = 'coffee'; drawG(); drawAmt(); };
-  $('gBack').onclick = () => { if (before) { st.gift = before.gift; st.amt = before.amt; $('gnote').value = before.note; } go(ready ? 's-go' : 's-occ'); };
+  window.drawGift = () => { before = { gift: st.gift, amt: st.amt, note: $('gnote').value }; if (st.gift === 'none' && editFromGo) st.gift = 'coffee'; drawG(); drawAmt(); };
+  $('gBack').onclick = () => { if (editFromGo && ready) { if (before) { st.gift = before.gift; st.amt = before.amt; $('gnote').value = before.note; } editFromGo = false; go('s-go'); } else go('s-occ'); };
   drawG(); drawAmt();
 }
 // height lives in Decorate: three presets and a slider. We can't measure real height
@@ -114,8 +114,8 @@ function go(id) {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 nextBtn.onclick = () => go('s-deco');
-$('gnext').onclick = () => { editFromGo = false; buzz(8); go(ready ? 's-go' : 's-occ'); };
-$('occNext').onclick = () => openFilm();
+$('gnext').onclick = () => { buzz(8); if (editFromGo && ready) { editFromGo = false; go('s-go'); } else { editFromGo = false; openFilm(); } };
+$('occNext').onclick = () => { editFromGo = false; go('s-gift'); };
 const FILM_T = { birthday: ['Say happy birthday to', 'Happy birthday to'], wedding: ['Say congratulations to', 'Congratulations to'], newbaby: ['Welcome the new baby with', 'Welcome baby, from'], newhome: ['Wish a happy new home to', 'Happy new home to'], christmas: ['Wish a merry Christmas to', 'Merry Christmas to'], congrats: ['Say congratulations to', 'Congratulations to'], thanks: ['Say thank you to', 'Thank you to'], justbecause: ['Say hello to', 'Hello to'] };
 const FILM_W = { birthday: 'birthday ', wedding: 'wedding ', newbaby: 'new baby ', newhome: 'new home ', christmas: 'Christmas ', congrats: 'congratulations ', thanks: 'thank-you ', justbecause: '' };
 const filmLabel = () => { const w = $('who').value.trim(), t = FILM_T[st.occ] || FILM_T.justbecause; return w ? [t[0] + ' ' + w, t[1] + ' ' + w] : ['Film your ' + (FILM_W[st.occ] || '') + 'message', 'Your message']; };
@@ -746,7 +746,7 @@ const TIPS = {
   },
 };
 const tipT = k => TIPS[filmMode][k];
-$('cClose').onclick = () => { closeCam(); if (!$('prev').classList.contains('busy')) go(ready ? 's-deco' : 's-occ'); };
+$('cClose').onclick = () => { closeCam(); if (!$('prev').classList.contains('busy')) go(ready ? 's-deco' : 's-gift'); };
 $('cVoice').onclick = () => { voiceOn = !voiceOn; $('cVoice').textContent = voiceOn ? 'Voice on' : 'Voice off'; if (!voiceOn && 'speechSynthesis' in window) speechSynthesis.cancel(); lastSaid = ''; };
 $('cLens').onclick = () => { if (rec || !backCams.length) return; lensIdx = (lensIdx + 1) % backCams.length; openCam(); };
 $('cFlip').onclick = () => { if (rec || counting) return; flipBlur(); facing = facing === 'user' ? 'environment' : 'user'; lensIdx = 0; cap.className = facing === 'user' ? 'mirror' : ''; openCam(); };
