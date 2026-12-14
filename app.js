@@ -3,8 +3,8 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=66';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=66';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=67';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=67';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -29,6 +29,7 @@ const SCN = { garland: { name: 'Balloon garland' }, shimmer: { name: 'Shimmer wa
 const st = { group: null, grpSeen: false, frame: null, occ: 'birthday', scn: 'none', num: '', items: [], fx: new Set(), height: 1.7, gift: 'coffee', amt: 20 };
 // group cards: friends add their own part from a link, and everyone stands together in the room
 const QS = new URLSearchParams(location.search);
+if (QS.get('free')) { const v = document.getElementById('ver'); if (v) v.textContent += ', free test mode'; }
 const G = { id: null, key: null, mine: null, card: null, parts: [], on: false, mem: [], k: 0, join: QS.get('join'), recv: QS.get('card') };
 
 // ---------- gift (demo) ----------
