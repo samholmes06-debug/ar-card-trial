@@ -2,7 +2,7 @@
 // with a pretend room. app.js gathers the measurements from the phone and asks here.
 
 export const RULES = {
-  floorTol: 0.08,     // a spot more than 8cm above the lowest floor seen is a sofa, a step, a toy...
+  floorTol: 0.1,      // a spot more than 10cm (rugs are up to ~4cm) above the lowest floor seen is a sofa, a step, a toy...
   minCamH: 0.6,       // the phone is at least 60cm above the floor (standing or sitting)
   minDist: 0.9,       // closer than this and they'd be in your face
   maxDist: 3.6,       // further than this and they look tiny and the floor gets unreliable
@@ -25,7 +25,7 @@ export function bodyPoints(spot, cam, height) {
     }
   }
   // just behind them: so their back isn't inside a wall or a cupboard
-  for (const yk of [0.3, 0.55, 0.8]) for (const s of [-0.5, 0.5]) pts.push({ x: spot.x - fx * 0.3 + sx * s * r, y: spot.y + yk * H, z: spot.z - fz * 0.3 + sz * s * r, w: 2 });
+  for (const yk of [0.03, 0.1, 0.3, 0.55, 0.8]) for (const s of [-0.5, 0.5]) pts.push({ x: spot.x - fx * 0.3 + sx * s * r, y: spot.y + Math.max(0.04, yk * H), z: spot.z - fz * 0.3 + sz * s * r, w: 2 });
   // the envelope lands a little in front and to one side of their feet
   for (const s of [-0.36, -0.2]) pts.push({ x: spot.x + fx * 0.36 + sx * s, y: spot.y + 0.03, z: spot.z + fz * 0.36 + sz * s, w: 1.5 });
   return pts;
@@ -65,7 +65,11 @@ export const SAY = {
   far: 'Come a little closer',
   blocked: 'Something’s in the way. Try a clearer spot',
   edge: 'Move your phone slowly to see more floor',
-  ok: 'Perfect. Hold still…',
+  ok: 'Here’s a good spot. Hold still…',
+  look: 'Hold your phone up and look where you’d like them',
+  tilt: 'Tilt down a little so I can see the floor',
+  tapok: 'Tap to put them here',
+  noroom: 'Not enough room here. Turn towards a clearer bit',
 };
 
 // Is the point (x,z) inside a polygon of {x,z}?
@@ -76,4 +80,28 @@ export function inPoly(x, z, poly) {
     if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) c = !c;
   }
   return c;
+}
+
+// Hold the phone up naturally and look where you'd like them: we pick the spot for you.
+// Try distances and small steps left/right around where you're facing, nearest-to-ideal
+// first, and take the first one that's clear. test(spot) -> judgeSpot verdict.
+export function chooseSpot(cam, heading, floorY, test) {
+  const hx = heading.x, hz = heading.z, sx = -hz, sz = hx, tried = [];
+  for (const D of [1.8, 1.55, 2.1, 1.3, 2.4]) for (const L of [0, -0.3, 0.3, -0.6, 0.6]) {
+    const spot = { x: cam.x + hx * D + sx * L, y: floorY, z: cam.z + hz * D + sz * L };
+    const v = test(spot);
+    if (v.ok && (v.blocked == null || v.blocked < 0.04)) return { spot, v, D, L };   // completely clear: take it
+    if (v.ok) tried.push({ spot, v, D, L });
+  }
+  // nothing completely clear: the least cluttered spot that still passes
+  tried.sort((a, b) => a.v.blocked - b.v.blocked);
+  return tried[0] || null;
+}
+
+// The floor height: from many glimpses (hits and plane shapes well below the phone).
+// The lowest fifth, not the very lowest, so one bad reading can't drag it down.
+export function floorFrom(ys) {
+  if (!ys.length) return null;
+  const s = [...ys].sort((a, b) => a - b);
+  return s[Math.floor((s.length - 1) * 0.2)];
 }

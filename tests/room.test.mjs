@@ -1,9 +1,9 @@
-import { judgeSpot, bodyPoints } from '../place.js';
+import { judgeSpot, bodyPoints, chooseSpot, floorFrom } from '../place.js';
 // A pretend living room. Camera = phone held at 1.45m, at the origin, facing -z.
 const boxes = [
   { name: 'sofa', min: [-1.4, 0, -2.6], max: [-0.35, 0.45, -1.8] },
   { name: 'sofa back', min: [-1.4, 0, -2.8], max: [-0.35, 0.85, -2.6] },
-  { name: 'wall', min: [-5, 0, -3.6], max: [5, 2.6, -3.5] },
+  { name: 'wall', min: [-5, 0, -4.5], max: [5, 2.6, -3.5] },
   { name: 'coffee table', min: [1.0, 0, -1.6], max: [1.8, 0.42, -1.0] },
 ];
 const pit = { c: [0.75, -2.3], r: 0.5, h: 0.32 };
@@ -14,7 +14,7 @@ function rayPit(o, d) { // vertical cylinder, closed top
   const tt = (pit.h - o[1]) / d[1]; if (tt > 0) { const x = o[0] + tt * d[0] - pit.c[0], z = o[2] + tt * d[2] - pit.c[1]; if (x * x + z * z <= pit.r ** 2) best = best == null ? tt : Math.min(best, tt); }
   return best;
 }
-const cam = { x: 0, y: 1.45, z: 0 };
+let cam = { x: 0, y: 1.45, z: 0 };
 function samplesFor(spot, h = 1.75) {
   return bodyPoints(spot, cam, h).map(p => {
     const o = [cam.x, cam.y, cam.z], v = [p.x - o[0], p.y - o[1], p.z - o[2]], L = Math.hypot(...v), d = v.map(x => x / L);
@@ -58,3 +58,23 @@ for (const [name, spot, upY, want, why, h] of cases) {
   }
   console.log(`noisy  ${name.padEnd(42)} right ${Math.round(right / 3)}%`);
 }
+
+// Phone held up naturally: we pick the spot. Where would they end up?
+const inside = sp => (Math.hypot(sp.x - pit.c[0], sp.z - pit.c[1]) < pit.r + 0.2) || boxes.some(b => sp.x > b.min[0] - 0.2 && sp.x < b.max[0] + 0.2 && sp.z > b.min[2] - 0.2 && sp.z < b.max[2] + 0.2);
+const look = [
+  ['standing in the room, looking ahead', { x: 0, y: 1.45, z: 0 }, [0, -1], true],
+  ['looking straight at the ball pit', { x: 0, y: 1.45, z: 0 }, [0.75, -2.3], true],
+  ['looking at the sofa', { x: 0, y: 1.45, z: 0 }, [-0.9, -2.2], true],
+  ['sitting on the sofa arm, looking at the rug', { x: -0.3, y: 1.0, z: -1.5 }, [0.2, -1], false],
+  ['facing the wall from 80cm', { x: 0, y: 1.45, z: -2.7 }, [0, -1], false],
+];
+let lp = 0;
+for (const [name, c, dir, want] of look) {
+  cam = c; const L = Math.hypot(...dir), head = { x: dir[0] / L, z: dir[1] / L };
+  const pick = chooseSpot(cam, head, 0, spot => judgeSpot({ spot, upY: 1, cam, floorY: 0, samples: samplesFor(spot), inPlane: null }));
+  const good = pick ? !inside(pick.spot) : true;
+  const ok = good && (want === null || !!pick === want || (!want && pick && !inside(pick.spot)));
+  lp += ok; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(44)} -> ${pick ? `stands ${pick.D}m ahead, ${pick.L}m to the side at (${pick.spot.x.toFixed(2)}, ${pick.spot.z.toFixed(2)})` : 'no clear spot: asks you to turn'}`);
+}
+console.log(`${lp}/${look.length} look-ahead cases passed`);
+console.log('floor from glimpses with 2 bad readings:', floorFrom([0.01, 0.02, 0.0, 0.03, 0.02, -0.35, 0.01, 0.02, 0.45, 0.02, 0.01]).toFixed(2));

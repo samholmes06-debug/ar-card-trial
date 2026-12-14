@@ -3,9 +3,9 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=71';
-import { judgeSpot, bodyPoints, inPoly, SAY } from './place.js?v=71';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=71';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=72';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=72';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=72';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -2149,19 +2149,21 @@ async function startAR() {
   } catch (e) { console.warn('xr extras', e); session = await navigator.xr.requestSession('immersive-ar', base); }
   const ef = session.enabledFeatures || [];
   room.depth = ef.includes('depth-sensing') || (ef.length === 0 && 'depthUsage' in session); room.planes = ef.includes('plane-detection');
-  room.floorY = null; room.why = 'find'; room.whyT = 0; room.okN = 0; room.spot = null; room.verdict = null; occU.dOn.value = 0;
-  ov.style.display = 'block'; tip.parentElement.style.display = ''; { const n = $('fname').value.trim(); tip.textContent = 'Point your phone at a clear bit of floor…'; }
+  room.floorY = null; room.ys = []; room.pick = null; room.stable = 0; room.n = 0; room.head = null; room.why = 'find'; room.whyT = 0; room.okN = 0; room.spot = null; room.verdict = null; occU.dOn.value = 0;
+  ov.style.display = 'block'; tip.parentElement.style.display = ''; { const n = $('fname').value.trim(); tip.textContent = SAY.look; }
   floorLast = null; floorSteady = 0; autoPlace = true; bRecShown = null; $('bRec').hidden = true; $('recOk').hidden = true;
   $('tilt').hidden = false; $('bAnyway').hidden = true; $('more').hidden = true; $('bMore').setAttribute('aria-expanded', false); $('bUnmute').hidden = true; ov.classList.add('finding'); ov.classList.remove('playing', 'rec'); searchT = 0;
   // say it out loud too, for people who won't read the screen
-  if ('speechSynthesis' in window) { speechSynthesis.cancel(); speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance('Point your phone at a clear bit of floor'), { lang: 'en-GB' })); }
+  if ('speechSynthesis' in window) { speechSynthesis.cancel(); speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance('Hold your phone up and look where you\'d like them'), { lang: 'en-GB' })); }
   renderer.xr.setReferenceSpaceType('local');
   await renderer.xr.setSession(session);
   const viewer = await session.requestReferenceSpace('viewer');
   hitSrc = await session.requestHitTestSource({ space: viewer });
   // four more rays around the middle one, to check there is a clear, flat patch of floor
   hitSide = [];
-  try { for (const [x, y] of [[0.27, 0], [-0.27, 0], [0, 0.22], [0, -0.22]]) { const d = Math.hypot(x, y, 1); hitSide.push(await session.requestHitTestSource({ space: viewer, offsetRay: new XRRay({}, { x: x / d, y: y / d, z: -1 / d, w: 0 }) })); } } catch (e) { console.warn('side rays', e); hitSide = []; }
+  // rays aimed below the middle of the view: they find the floor at the bottom of the picture
+  // while you hold the phone up naturally
+  try { for (const [yaw, pitch] of [[0, 15], [0, 30], [0, 45], [-20, 30], [20, 30]]) { const p = pitch * Math.PI / 180, y = yaw * Math.PI / 180; hitSide.push(await session.requestHitTestSource({ space: viewer, offsetRay: new XRRay({}, { x: Math.sin(y) * Math.cos(p), y: -Math.sin(p), z: -Math.cos(y) * Math.cos(p), w: 0 }) })); } } catch (e) { console.warn('down rays', e); hitSide = []; }
   session.addEventListener('select', place);
   session.addEventListener('end', () => {
     stopARRec(); ov.style.display = 'none'; if (video) video.pause(); G.mem.forEach(m => m.v.pause()); hitSrc = null; hitSide = []; session = null; renderer.setAnimationLoop(null);
@@ -2204,7 +2206,7 @@ $('szchip').onclick = szOpen; $('bSize').onclick = szOpen;
 $('zDone').onclick = () => { $('szs').hidden = true; buzz(8); };
 $('zpres').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b) { buzz(8); arSize(+b.dataset.h); } });
 $('zslide').addEventListener('input', () => arSize(+$('zslide').value / 100));
-$('bMove').onclick = () => { $('ov').classList.remove('nudging'); hinted = false; if (envelope) envelope.userData.nudge = 0; $('szchip').hidden = true; occU.dOn.value = 0; room.why = 'find'; room.okN = 0; $('more').hidden = true; $('bMore').setAttribute('aria-expanded', false); $('gcard').classList.remove('on'); placed = false; world.visible = false; tip.parentElement.style.display = ''; tip.textContent = 'Tap the floor where they should stand'; autoPlace = false; video.pause(); ov.classList.add('finding'); searchT = 0; };
+$('bMove').onclick = () => { $('ov').classList.remove('nudging'); hinted = false; if (envelope) envelope.userData.nudge = 0; $('szchip').hidden = true; occU.dOn.value = 0; room.why = 'find'; room.okN = 0; $('more').hidden = true; $('bMore').setAttribute('aria-expanded', false); $('gcard').classList.remove('on'); placed = false; world.visible = false; tip.parentElement.style.display = ''; tip.textContent = 'Look where you’d like them, then tap'; autoPlace = false; room.stable = 0; room.pick = null; video.pause(); ov.classList.add('finding'); searchT = 0; };
 $('bMore').onclick = () => { $('szchip').hidden = true; const open = $('more').hidden; $('more').hidden = !open; $('bMore').setAttribute('aria-expanded', open); buzz(6); };
 // No floor found: stand them a conversation distance away, at a typical standing height below the phone
 $('bAnyway').onclick = () => {
@@ -2399,7 +2401,7 @@ function syncSound() { $('bSound').textContent = userMuted ? 'Sound on' : 'Sound
 let lastFrame = null, hitSide = [], roomBadT = 0;
 const OKC = new THREE.Color(0x3DBE7A), BADC = new THREE.Color(0xF5476A), WAITC = new THREE.Color(0xFFFFFF);
 // What we know about the room this session
-const room = { depth: false, planes: false, floorY: null, why: 'find', whyT: 0, okN: 0, spot: null, verdict: null, di: null, dbg: QS.get('debug') };
+const room = { depth: false, planes: false, floorY: null, ys: [], pick: null, stable: 0, n: 0, head: null, why: 'find', whyT: 0, okN: 0, spot: null, verdict: null, di: null, dbg: QS.get('debug') };
 // Occlusion: shared by every material that should hide behind real things
 const occU = { dTex: { value: null }, dOn: { value: 0 }, dM: { value: new THREE.Matrix4() }, scr: { value: new THREE.Vector2(1, 1) }, dSz: { value: new THREE.Vector2(1, 1) } };
 const VS_OCC = 'varying vec2 vUv; varying float vOccZ; void main(){ vUv=uv; vec4 mv = modelViewMatrix*vec4(position,1.0); vOccZ = -mv.z; gl_Position=projectionMatrix*mv; }';
@@ -2442,16 +2444,6 @@ function depthSamples(view, pts) {
     return { exp, real, w: p.w };
   });
 }
-// the floor is the lowest flat surface the phone has seen, and only that
-function seeFloor(frame, ref, cam) {
-  const ys = [];
-  if (room.planes && frame.detectedPlanes) for (const pl of frame.detectedPlanes) {
-    if (pl.orientation !== 'horizontal' && pl.orientation !== 'Horizontal') continue;
-    const p = frame.getPose(pl.planeSpace, ref); if (!p) continue;
-    if (cam.y - p.transform.position.y > 0.6) ys.push(p.transform.position.y);
-  }
-  return ys.length ? Math.min(...ys) : null;
-}
 function inFloorPlane(frame, ref, spot) {
   if (!room.planes || !frame.detectedPlanes) return null;
   for (const pl of frame.detectedPlanes) {
@@ -2470,44 +2462,59 @@ function setWhy(w, t) {
 function dbg(txt) { if (!room.dbg) return; let d = $('arDbg'); if (!d) { d = document.createElement('pre'); d.id = 'arDbg'; d.style.cssText = 'position:absolute;left:8px;bottom:calc(150px + env(safe-area-inset-bottom));margin:0;padding:6px 8px;background:rgba(0,0,0,.6);color:#fff;font:11px/1.35 monospace;border-radius:8px;pointer-events:none;z-index:9'; ov.appendChild(d); } d.textContent = txt; }
 const camPos = new THREE.Vector3(), wp = new THREE.Vector3();
 const floorP = new THREE.Vector3(); let floorLast = null, floorSteady = 0, autoPlace = true;
+function polyArea(poly) { let s = 0; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) s += (poly[j].x + poly[i].x) * (poly[j].z - poly[i].z); return Math.abs(s / 2); }
+const _q = new THREE.Quaternion(), _f = new THREE.Vector3();
+function placingTick(t, frame, ref, vpose, view) {
+  if (!vpose) return;
+  const cam = vpose.transform.position, o = vpose.transform.orientation;
+  // 1. learn the floor from every glimpse: the rays, and the plane shapes the phone has found
+  const add = y => { if (cam.y - y > 0.6) { room.ys.push(y); if (room.ys.length > 240) room.ys.shift(); } };
+  for (const src of [hitSrc, ...hitSide]) {
+    const h = frame.getHitTestResults(src); if (!h.length) continue;
+    const p = h[0].getPose(ref); if (!p) continue;
+    const m = new THREE.Matrix4().fromArray(p.transform.matrix);
+    if (new THREE.Vector3(0, 1, 0).applyMatrix4(new THREE.Matrix4().extractRotation(m)).y > 0.9) add(p.transform.position.y);
+  }
+  if (room.planes && frame.detectedPlanes && (room.n++ % 10 === 0)) for (const pl of frame.detectedPlanes) {
+    if (!/horizontal/i.test(pl.orientation)) continue;
+    const p = frame.getPose(pl.planeSpace, ref); if (!p) continue;
+    if (polyArea(pl.polygon) > 0.2) add(p.transform.position.y);
+  }
+  room.floorY = floorFrom(room.ys);
+  // 2. which way you're facing, flat along the floor
+  _f.set(0, 0, -1).applyQuaternion(_q.set(o.x, o.y, o.z, o.w)); _f.y = 0;
+  if (_f.length() > 0.25) room.head = _f.clone().normalize();
+  if (room.floorY == null || !room.head) {
+    reticle.visible = false; $('tilt').hidden = false; setWhy('tilt', t); room.verdict = null;
+    if (!searchT) searchT = t; else if (t - searchT > 10) $('bAnyway').hidden = false;
+    dbg(`depth ${room.depth ? 'yes' : 'no'}  planes ${room.planes ? 'yes' : 'no'}\nfloor not seen yet (${room.ys.length} glimpses)`);
+    return;
+  }
+  searchT = 0; $('tilt').hidden = true;
+  // 3. pick a clear spot where you're looking (checked a few times a second)
+  if (room.n % 3 === 0 || !room.pick) {
+    const test = spot => judgeSpot({ spot, upY: 1, cam, floorY: room.floorY, samples: depthSamples(view, bodyPoints(spot, cam, st.height)), inPlane: room.di ? null : inFloorPlane(frame, ref, spot) });
+    const pick = chooseSpot(cam, room.head, room.floorY, test);
+    if (pick && room.pick && Math.hypot(pick.spot.x - room.pick.spot.x, pick.spot.z - room.pick.spot.z) < 0.2) room.stable += 3; else room.stable = 0;
+    room.pick = pick; room.verdict = pick ? pick.v : { ok: false, why: 'noroom' };
+  }
+  room.n++;
+  const pick = room.pick, sp = pick ? pick.spot : { x: cam.x + room.head.x * 1.8, y: room.floorY, z: cam.z + room.head.z * 1.8 };
+  // the ring glides to the spot rather than jumping
+  if (!room.ring) room.ring = new THREE.Vector3(sp.x, sp.y, sp.z); else room.ring.lerp(new THREE.Vector3(sp.x, sp.y, sp.z), 0.2);
+  reticle.matrix.makeTranslation(room.ring.x, room.ring.y, room.ring.z); reticle.visible = true;
+  reticle.material.color.copy(pick ? (room.stable > 9 ? OKC : WAITC) : BADC);
+  setWhy(pick ? (room.stable > 9 ? (autoPlace ? 'ok' : 'tapok') : 'look') : 'noroom', t);
+  if (!pick) { if (!roomBadT) roomBadT = t; else if (t - roomBadT > 4) $('bAnyway').hidden = false; } else roomBadT = 0;
+  // 4. like Apple's and Google's viewers: once the spot is steady, they just appear there
+  if (autoPlace && pick && room.stable > 24) { room.stable = 0; reticle.matrix.makeTranslation(sp.x, sp.y, sp.z); place(true); }
+  dbg(`depth ${room.depth ? (room.di ? room.di.width + 'x' + room.di.height : 'waiting') : 'no'}  planes ${room.planes ? 'yes' : 'no'}\nfloor ${room.floorY.toFixed(2)} (${room.ys.length})  phone ${(cam.y - room.floorY).toFixed(2)} above\n${pick ? `spot ${pick.D}m ahead, ${pick.L}m side  blocked ${pick.v.blocked == null ? '-' : Math.round(pick.v.blocked * 100) + '%'}` : 'no clear spot ahead'}  steady ${room.stable}`);
+}
 function render(t, frame) {
   t /= 1000;
   const ref = renderer.xr.getReferenceSpace(), vpose = frame && ref ? frame.getViewerPose(ref) : null, view = vpose && vpose.views[0];
   if (frame) readDepth(frame, view);
-  if (frame && hitSrc && !placed) {
-    const hits = frame.getHitTestResults(hitSrc), cam = vpose ? vpose.transform.position : { x: 0, y: 1.4, z: 0 };
-    { const fy = seeFloor(frame, ref, cam); if (fy != null) room.floorY = room.floorY == null ? fy : Math.min(room.floorY, fy); }
-    if (hits.length) {
-      const pose = hits[0].getPose(ref);
-      reticle.visible = true; reticle.matrix.fromArray(pose.transform.matrix);
-      searchT = 0;
-      const sp = pose.transform.position, m = new THREE.Matrix4().fromArray(pose.transform.matrix);
-      const upY = new THREE.Vector3(0, 1, 0).applyMatrix4(new THREE.Matrix4().extractRotation(m)).y;
-      // no plane shapes: learn the floor from the hits themselves (lowest flat one, well below the phone)
-      if (!room.planes && upY > 0.9 && cam.y - sp.y > 0.6) room.floorY = room.floorY == null ? sp.y : Math.min(room.floorY, sp.y);
-      const spot = { x: sp.x, y: sp.y, z: sp.z };
-      const sides = room.di ? null : hitSide.map(s => { const h = frame.getHitTestResults(s); if (!h.length) return null; const p = h[0].getPose(ref); if (!p) return null; const mm = new THREE.Matrix4().fromArray(p.transform.matrix); return { y: p.transform.position.y, upY: new THREE.Vector3(0, 1, 0).applyMatrix4(new THREE.Matrix4().extractRotation(mm)).y }; });
-      const samples = depthSamples(view, bodyPoints(spot, cam, st.height));
-      const v = judgeSpot({ spot, upY, cam, floorY: room.floorY, sides, samples, inPlane: room.di ? null : inFloorPlane(frame, ref, spot) });
-      room.verdict = v; room.spot = spot;
-      // the ring: green when they can stand there, red when they can't
-      if (v.ok) room.okN++; else room.okN = 0;
-      reticle.material.color.copy(v.ok ? (room.okN > 4 ? OKC : WAITC) : BADC);
-      setWhy(v.ok ? 'ok' : v.why, t);
-      if (!v.ok) { if (!roomBadT) roomBadT = t; else if (t - roomBadT > 4) $('bAnyway').hidden = false; } else roomBadT = 0;
-      // Like Google's "View in your space": once the spot is good and the phone is fairly
-      // still, they appear by themselves, exactly on the ring
-      floorP.set(sp.x, sp.y, sp.z);
-      if (floorLast && floorP.distanceTo(floorLast) < 0.05 && v.ok) floorSteady += 1; else floorSteady = 0;
-      floorLast = (floorLast || new THREE.Vector3()).copy(floorP);
-      if (autoPlace && floorSteady > 22) { floorSteady = 0; place(true); }
-      dbg(`depth ${room.depth ? (room.di ? room.di.width + 'x' + room.di.height : 'waiting') : 'no'}  planes ${room.planes ? 'yes' : 'no'}\nfloor ${room.floorY == null ? '?' : room.floorY.toFixed(2)}  spot ${sp.y.toFixed(2)}  phone ${(cam.y - sp.y).toFixed(2)} above\ndist ${Math.hypot(cam.x - sp.x, cam.z - sp.z).toFixed(2)}  up ${upY.toFixed(2)}  blocked ${v.blocked == null ? '-' : Math.round(v.blocked * 100) + '%'}\n=> ${v.why}`);
-    } else {
-      reticle.visible = false; roomBadT = 0; room.verdict = null; room.okN = 0;
-      if (!searchT) searchT = t; else if (t - searchT > 8 && $('bAnyway').hidden) { tip.textContent = 'Can\'t quite see the floor. Try somewhere brighter'; room.why = 'dark'; $('bAnyway').hidden = false; }
-      dbg(`depth ${room.depth ? 'yes' : 'no'}  planes ${room.planes ? 'yes' : 'no'}\nno floor under the ring`);
-    }
-  }
+  if (frame && hitSrc && !placed) placingTick(t, frame, ref, vpose, view);
   if (placed && G.on) groupTick(t, renderer.xr.isPresenting ? renderer.xr.getCamera() : camera);
   else if (placed) {
     // match the cut-out to the current video frame
@@ -2857,4 +2864,4 @@ async function startRecv() {
 if (G.join) startJoin();
 else if (G.recv) startRecv();
 // test hook for the automated checks (only with ?selftest=1)
-if (QS.get('selftest')) window.__t = { openDeco: () => { go('s-deco'); return openDeco(); }, occU, room, THREE, get camera() { return camera; }, get renderer() { return renderer; }, get person() { return person; }, get envelope() { return envelope; }, get world() { return world; } };
+if (QS.get('selftest')) window.__t = { setSide: s => { hitSide = s; }, sim: (f, vp, n = 1) => { if (!renderer) initThree(); if (!person) buildWorld(); hitSrc = hitSrc || { fake: 1 }; ov.style.display = 'block'; ov.classList.add('finding'); let r; for (let i = 0; i < n; i++) { placingTick(1 + i / 60, f, {}, vp, null); } return { why: room.why, tip: tip.textContent, floorY: room.floorY, pick: room.pick && room.pick.spot, stable: room.stable, placed, ring: reticle.visible }; }, openDeco: () => { go('s-deco'); return openDeco(); }, occU, room, THREE, get camera() { return camera; }, get renderer() { return renderer; }, get person() { return person; }, get envelope() { return envelope; }, get world() { return world; } };
