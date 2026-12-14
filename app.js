@@ -3,8 +3,9 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=69';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=69';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=70';
+import { judgeSpot, bodyPoints, inPoly, SAY } from './place.js?v=70';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=70';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -1318,7 +1319,7 @@ function initThree() {
   });
 
   ctrl = renderer.xr.getController(0); scene.add(ctrl);
-  reticle = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.15, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xFFB82E }));
+  reticle = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.28, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.92, depthTest: false }));
   reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
 }
 
@@ -1335,12 +1336,13 @@ function buildWorld() {
   maskTex = new THREE.DataTexture(new Uint8Array(MS * MS), MS, MS, THREE.RedFormat, THREE.UnsignedByteType);
   maskTex.magFilter = maskTex.minFilter = THREE.LinearFilter; maskTex.needsUpdate = true;
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: vt }, mask: { value: maskTex }, tx: { value: new THREE.Vector2(1 / MS, 1 / MS) }, tint: { value: new THREE.Vector3(1, 1, 1) } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    uniforms: { map: { value: vt }, mask: { value: maskTex }, tx: { value: new THREE.Vector2(1 / MS, 1 / MS) }, tint: { value: new THREE.Vector3(1, 1, 1) }, ...occU },
+    vertexShader: VS_OCC,
     // Edge-aware smoothing: the cut-out mask is low resolution, so each edge pixel looks at
     // its neighbours and trusts the ones whose colour matches its own. Edges snap to
     // real edges in the video instead of showing the mask's blocky steps.
-    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform vec2 tx; uniform vec3 tint; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform vec2 tx; uniform vec3 tint; varying vec2 vUv; varying float vOccZ;
+      ${OCC_DECL}
       void main(){
         #if defined(ALPHA)
         vec4 t0 = texture2D(map, vUv); vec3 c0 = t0.rgb;
@@ -1359,6 +1361,7 @@ function buildWorld() {
         }
         float a = smoothstep(0.42, 0.68, s / w);
         #endif
+        a *= 1.0 - occAmt(vOccZ);   // hidden behind real things in the room
         if (a < 0.02) discard;
         // the video's colours are already sRGB: turn them into linear light first, or the
         // output step brightens them a second time and the person looks washed out
@@ -1374,6 +1377,7 @@ function buildWorld() {
   person.position.set((0.5 - s.cx) * W, H / 2 - (1 - s.bot) * H, 0);
   person.renderOrder = 2;
   personPivot = new THREE.Group(); personPivot.add(person); world.add(personPivot);
+  personPivot.position.y = -0.012;   // the cut-out's soft edge stops just short of the soles: sink a touch so they stand ON the floor
   personPivot.userData = { W, H }; arBase = st.height;
 
   // soft shadow on the floor
@@ -1381,11 +1385,11 @@ function buildWorld() {
   const sx = sc.getContext('2d'), g = sx.createRadialGradient(64, 64, 0, 64, 64, 64);
   g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); sx.fillStyle = g; sx.fillRect(0, 0, 128, 128);
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.5).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
+    occlude(new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false })));
   sh.position.y = 0.003; world.add(sh); arSh = [sh];
   // a tighter, darker shadow right under the feet so they look planted on the floor
   const sh2 = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.2).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ map: sh.material.map, transparent: true, opacity: 0.8, depthWrite: false }));
+    occlude(new THREE.MeshBasicMaterial({ map: sh.material.map, transparent: true, opacity: 0.8, depthWrite: false })));
   sh2.position.y = 0.004; world.add(sh2); arSh.push(sh2);
   }
 
@@ -1397,6 +1401,7 @@ function buildWorld() {
   items3d = []; lastFrame = null; stdy = null;
   for (const rec of st.items) addItem(rec);
   envelope = st.gift === 'none' ? null : makeEnvelope();
+  if (envelope) envelope.traverse(o => { if (o.material) [].concat(o.material).forEach(occlude); });
   if (envelope && G.on) envelope.position.set(0, 0, 0.55 + 0.1 * G.mem.length);
   giftOpen = false; hinted = false; leaveAsked = false; $('ov').classList.remove('nudging');
 }
@@ -2135,9 +2140,16 @@ async function startAR() {
   if (!renderer) initThree();
   buildWorld();
   placed = false;
-  session = await navigator.xr.requestSession('immersive-ar', {
-    requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'light-estimation', 'camera-access'], domOverlay: { root: ov },
-  });
+  // depth-sensing: the phone's depth camera, to hide them behind furniture and spot things in the way.
+  // plane-detection: the shapes of the floor the phone has found.
+  const base = { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'light-estimation', 'camera-access'], domOverlay: { root: ov } };
+  try {
+    session = await navigator.xr.requestSession('immersive-ar', { ...base, optionalFeatures: [...base.optionalFeatures, 'depth-sensing', 'plane-detection'],
+      depthSensing: { usagePreference: ['cpu-optimized'], dataFormatPreference: ['luminance-alpha', 'float32'] } });
+  } catch (e) { console.warn('xr extras', e); session = await navigator.xr.requestSession('immersive-ar', base); }
+  const ef = session.enabledFeatures || [];
+  room.depth = ef.includes('depth-sensing') || (ef.length === 0 && 'depthUsage' in session); room.planes = ef.includes('plane-detection');
+  room.floorY = null; room.why = 'find'; room.whyT = 0; room.okN = 0; room.spot = null; room.verdict = null; occU.dOn.value = 0;
   ov.style.display = 'block'; tip.parentElement.style.display = ''; { const n = $('fname').value.trim(); tip.textContent = 'Point your phone at a clear bit of floor…'; }
   floorLast = null; floorSteady = 0; autoPlace = true; bRecShown = null; $('bRec').hidden = true; $('recOk').hidden = true;
   $('tilt').hidden = false; $('bAnyway').hidden = true; $('more').hidden = true; $('bMore').setAttribute('aria-expanded', false); $('bUnmute').hidden = true; ov.classList.add('finding'); ov.classList.remove('playing', 'rec'); searchT = 0;
@@ -2162,18 +2174,14 @@ async function startAR() {
 function place(auto) {
   if (placed) { if (auto !== true) tapEnvelope(); return; }
   if (!reticle.visible) return;
+  // a tap on a spot that isn't clear: say why, and offer "Put them here anyway"
+  if (auto !== true && auto !== 'force' && room.verdict && !room.verdict.ok) { buzz([8, 40, 8]); $('bAnyway').hidden = false; tip.parentElement.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(0)' }], { duration: 260 }); return; }
+  // exactly where the ring is: never moved somewhere we haven't checked
   world.position.setFromMatrixPosition(reticle.matrix);
   const cam = renderer.xr.getCamera();
   const cp = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
-  if (auto === true) {
-    // stand them a comfortable conversation distance in front of you, on the floor we found
-    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(cam.matrixWorld));
-    fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1); fwd.normalize();
-    const d = Math.hypot(world.position.x - cp.x, world.position.z - cp.z);
-    if (d < 1.3 || d > 2.6) world.position.set(cp.x + fwd.x * 1.6, world.position.y, cp.z + fwd.z * 1.6);
-  }
   propsRoot.rotation.y = Math.atan2(cp.x - world.position.x, cp.z - world.position.z);
-  world.visible = true; reticle.visible = false; placed = true; confettiReset(); clearDraft();
+  world.visible = true; reticle.visible = false; placed = true; confettiReset(); clearDraft(); dbg(''); occU.dOn.value = room.di ? 1 : 0;
   $('tilt').hidden = true; $('bAnyway').hidden = true; ov.classList.remove('finding'); if (envelope) envelope.visible = false;
   tip.textContent = 'Walk round. They\'re really here.';
   setTimeout(() => { if (placed) tip.parentElement.style.display = 'none'; }, 2500);
@@ -2196,13 +2204,14 @@ $('szchip').onclick = szOpen; $('bSize').onclick = szOpen;
 $('zDone').onclick = () => { $('szs').hidden = true; buzz(8); };
 $('zpres').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b) { buzz(8); arSize(+b.dataset.h); } });
 $('zslide').addEventListener('input', () => arSize(+$('zslide').value / 100));
-$('bMove').onclick = () => { $('more').hidden = true; $('bMore').setAttribute('aria-expanded', false); $('gcard').classList.remove('on'); placed = false; world.visible = false; tip.parentElement.style.display = ''; tip.textContent = 'Tap the floor where they should stand'; autoPlace = false; video.pause(); ov.classList.add('finding'); searchT = 0; };
-$('bMore').onclick = () => { const open = $('more').hidden; $('more').hidden = !open; $('bMore').setAttribute('aria-expanded', open); buzz(6); };
+$('bMove').onclick = () => { $('ov').classList.remove('nudging'); hinted = false; if (envelope) envelope.userData.nudge = 0; $('szchip').hidden = true; occU.dOn.value = 0; room.why = 'find'; room.okN = 0; $('more').hidden = true; $('bMore').setAttribute('aria-expanded', false); $('gcard').classList.remove('on'); placed = false; world.visible = false; tip.parentElement.style.display = ''; tip.textContent = 'Tap the floor where they should stand'; autoPlace = false; video.pause(); ov.classList.add('finding'); searchT = 0; };
+$('bMore').onclick = () => { $('szchip').hidden = true; const open = $('more').hidden; $('more').hidden = !open; $('bMore').setAttribute('aria-expanded', open); buzz(6); };
 // No floor found: stand them a conversation distance away, at a typical standing height below the phone
 $('bAnyway').onclick = () => {
+  if (reticle.visible) { place('force'); return; }
   const cam = renderer.xr.getCamera(), cp = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
   const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(cam.matrixWorld)); fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1); fwd.normalize();
-  reticle.matrix.makeTranslation(cp.x + fwd.x * 1.6, cp.y - 1.4, cp.z + fwd.z * 1.6); reticle.visible = true; place(true);
+  reticle.matrix.makeTranslation(cp.x + fwd.x * 1.6, room.floorY != null ? room.floorY : cp.y - 1.4, cp.z + fwd.z * 1.6); reticle.visible = true; place('force');
 };
 $('bUnmute').onclick = () => { if (G.on) { userMuted = false; groupVol(); $('bUnmute').hidden = true; syncSound(); return; } userMuted = false; video.muted = false; video.play().catch(() => {}); $('bUnmute').hidden = true; syncSound(); };
 $('bAgain').onclick = playMessage;
@@ -2377,44 +2386,116 @@ $('recSave').onclick = () => { saveBlob(arClip, 'in-my-room'); $('recOk').hidden
 $('recX').onclick = () => { $('recOk').hidden = true; };
 function syncSound() { $('bSound').textContent = userMuted ? 'Sound on' : 'Sound off'; $('bUnmute').hidden = !(userMuted && phase === 'msg' && placed); }
 
-let lastFrame = null, hitSide = [], roomOK = true, roomBadT = 0;
-const OKC = new THREE.Color(0x3DBE7A), BADC = new THREE.Color(0xF5476A), GOLDC = new THREE.Color(0xFFB82E);
-// Is there room? Every ray must land on the same flat floor (within 6cm) and not on a wall.
-function floorClear(frame, ref, pose) {
-  if (hitSide.length < 4) return true;
-  const y0 = pose.transform.position.y;
-  for (const s of hitSide) {
-    const h = frame.getHitTestResults(s);
-    if (!h.length) return false;
-    const p = h[0].getPose(ref); if (!p) return false;
-    const m = new THREE.Matrix4().fromArray(p.transform.matrix), up = new THREE.Vector3(0, 1, 0).applyMatrix4(new THREE.Matrix4().extractRotation(m));
-    if (up.y < 0.9 || Math.abs(p.transform.position.y - y0) > 0.06) return false;
-  }
-  return true;
+let lastFrame = null, hitSide = [], roomBadT = 0;
+const OKC = new THREE.Color(0x3DBE7A), BADC = new THREE.Color(0xF5476A), WAITC = new THREE.Color(0xFFFFFF);
+// What we know about the room this session
+const room = { depth: false, planes: false, floorY: null, why: 'find', whyT: 0, okN: 0, spot: null, verdict: null, di: null, dbg: QS.get('debug') };
+// Occlusion: shared by every material that should hide behind real things
+const occU = { dTex: { value: null }, dOn: { value: 0 }, dM: { value: new THREE.Matrix4() }, scr: { value: new THREE.Vector2(1, 1) }, dSz: { value: new THREE.Vector2(1, 1) } };
+const VS_OCC = 'varying vec2 vUv; varying float vOccZ; void main(){ vUv=uv; vec4 mv = modelViewMatrix*vec4(position,1.0); vOccZ = -mv.z; gl_Position=projectionMatrix*mv; }';
+const OCC_DECL = 'uniform sampler2D dTex; uniform float dOn; uniform mat4 dM; uniform vec2 scr; uniform vec2 dSz;\n float occ1(vec2 q, float zz){ float real = texture2D(dTex, q).r; return real <= 0.0 ? 0.0 : smoothstep(0.03, 0.12, zz - real); }\n float occAmt(float zz){ if (dOn < 0.5) return 0.0; vec2 nv = vec2(gl_FragCoord.x / scr.x, 1.0 - gl_FragCoord.y / scr.y); vec2 du = (dM * vec4(nv, 0.0, 1.0)).xy; if (du.x < 0.0 || du.y < 0.0 || du.x > 1.0 || du.y > 1.0) return 0.0;\n  vec2 p = du * dSz - 0.5, f = fract(p), b = (floor(p) + 0.5) / dSz, s = 1.0 / dSz;\n  return mix(mix(occ1(b, zz), occ1(b + vec2(s.x, 0.0), zz), f.x), mix(occ1(b + vec2(0.0, s.y), zz), occ1(b + s, zz), f.x), f.y); }\n';
+
+function occlude(m) {
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, occU);
+    sh.vertexShader = 'varying float vOccZ;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vOccZ = -mvPosition.z;');
+    sh.fragmentShader = 'varying float vOccZ;\n' + sh.fragmentShader.replace('void main() {', OCC_DECL + 'void main() {').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a *= 1.0 - occAmt(vOccZ); if (gl_FragColor.a < 0.01) discard;');
+  };
+  m.needsUpdate = true; return m;
 }
+let dBuf = null;
+// The depth camera, once per frame: a texture for hiding them, and a lookup for checking spots
+function readDepth(frame, view) {
+  room.di = null;
+  if (!room.depth || !view) return;
+  let di; try { di = frame.getDepthInformation(view); } catch (e) { room.depth = false; console.warn('depth', e); return; }
+  if (!di || !di.width) return;
+  room.di = di;
+  const w = di.width, h = di.height, n = w * h, k = di.rawValueToMeters;
+  if (!dBuf || dBuf.length !== n) { dBuf = new Float32Array(n); occU.dTex.value = new THREE.DataTexture(dBuf, w, h, THREE.RedFormat, THREE.FloatType); occU.dTex.value.magFilter = occU.dTex.value.minFilter = THREE.NearestFilter; occU.dSz.value.set(w, h); }
+  const src = session.depthDataFormat === 'float32' ? new Float32Array(di.data) : new Uint16Array(di.data);
+  for (let i = 0; i < n; i++) dBuf[i] = src[i] * k;
+  occU.dTex.value.needsUpdate = true;
+  occU.dM.value.fromArray(di.normDepthBufferFromNormView.matrix);
+  const vpt = renderer.xr.getCamera().cameras[0]; if (vpt && vpt.viewport) occU.scr.value.set(vpt.viewport.z, vpt.viewport.w);
+  occU.dOn.value = placed ? 1 : 0;
+}
+const _v = new THREE.Vector4(), _V = new THREE.Matrix4(), _P = new THREE.Matrix4();
+function depthSamples(view, pts) {
+  if (!room.di || !view) return null;
+  _V.fromArray(view.transform.inverse.matrix); _P.fromArray(view.projectionMatrix);
+  return pts.map(p => {
+    _v.set(p.x, p.y, p.z, 1).applyMatrix4(_V); const exp = -_v.z; if (exp <= 0.05) return null;
+    _v.applyMatrix4(_P); const x = (_v.x / _v.w + 1) / 2, y = (1 - _v.y / _v.w) / 2;
+    if (x < 0.02 || x > 0.98 || y < 0.02 || y > 0.98) return null;
+    let real = 0; try { real = room.di.getDepthInMeters(x, y); } catch { return null; }
+    return { exp, real, w: p.w };
+  });
+}
+// the floor is the lowest flat surface the phone has seen, and only that
+function seeFloor(frame, ref, cam) {
+  const ys = [];
+  if (room.planes && frame.detectedPlanes) for (const pl of frame.detectedPlanes) {
+    if (pl.orientation !== 'horizontal' && pl.orientation !== 'Horizontal') continue;
+    const p = frame.getPose(pl.planeSpace, ref); if (!p) continue;
+    if (cam.y - p.transform.position.y > 0.6) ys.push(p.transform.position.y);
+  }
+  return ys.length ? Math.min(...ys) : null;
+}
+function inFloorPlane(frame, ref, spot) {
+  if (!room.planes || !frame.detectedPlanes) return null;
+  for (const pl of frame.detectedPlanes) {
+    const p = frame.getPose(pl.planeSpace, ref); if (!p || Math.abs(p.transform.position.y - spot.y) > 0.06) continue;
+    const m = new THREE.Matrix4().fromArray(p.transform.matrix), poly = pl.polygon.map(q => { const v = new THREE.Vector3(q.x, q.y, q.z).applyMatrix4(m); return { x: v.x, z: v.z }; });
+    let all = true; for (let a2 = 0; a2 < 8 && all; a2++) { const an = a2 * Math.PI / 4; if (!inPoly(spot.x + Math.cos(an) * 0.2, spot.z + Math.sin(an) * 0.2, poly)) all = false; }
+    if (all) return true;
+  }
+  return false;
+}
+function setWhy(w, t) {
+  // hold each message at least 0.9s so it doesn't flicker
+  if (w === room.why || (t - room.whyT < 0.9 && room.why !== 'find')) return;
+  room.why = w; room.whyT = t; tip.textContent = SAY[w] || SAY.find;
+}
+function dbg(txt) { if (!room.dbg) return; let d = $('arDbg'); if (!d) { d = document.createElement('pre'); d.id = 'arDbg'; d.style.cssText = 'position:absolute;left:8px;bottom:calc(150px + env(safe-area-inset-bottom));margin:0;padding:6px 8px;background:rgba(0,0,0,.6);color:#fff;font:11px/1.35 monospace;border-radius:8px;pointer-events:none;z-index:9'; ov.appendChild(d); } d.textContent = txt; }
 const camPos = new THREE.Vector3(), wp = new THREE.Vector3();
 const floorP = new THREE.Vector3(); let floorLast = null, floorSteady = 0, autoPlace = true;
 function render(t, frame) {
   t /= 1000;
+  const ref = renderer.xr.getReferenceSpace(), vpose = frame && ref ? frame.getViewerPose(ref) : null, view = vpose && vpose.views[0];
+  if (frame) readDepth(frame, view);
   if (frame && hitSrc && !placed) {
-    const hits = frame.getHitTestResults(hitSrc);
+    const hits = frame.getHitTestResults(hitSrc), cam = vpose ? vpose.transform.position : { x: 0, y: 1.4, z: 0 };
+    { const fy = seeFloor(frame, ref, cam); if (fy != null) room.floorY = room.floorY == null ? fy : Math.min(room.floorY, fy); }
     if (hits.length) {
-      const pose = hits[0].getPose(renderer.xr.getReferenceSpace());
+      const pose = hits[0].getPose(ref);
       reticle.visible = true; reticle.matrix.fromArray(pose.transform.matrix);
       searchT = 0;
-      // Like Google's "View in your space": as soon as the floor is found and the phone is
-      // fairly still, they appear by themselves. No tapping needed (a tap still works).
-      floorP.setFromMatrixPosition(reticle.matrix);
-      const ok = floorClear(frame, renderer.xr.getReferenceSpace(), pose);
-      roomOK = ok; reticle.material.color.copy(ok ? OKC : BADC);
-      if (!ok) { if (!roomBadT) roomBadT = t; else if (t - roomBadT > 3 && $('bAnyway').hidden) { tip.textContent = 'Not enough room here. Try a clearer spot'; $('bAnyway').hidden = false; } }
-      else { roomBadT = 0; if (!$('bAnyway').hidden && searchT === 0 && tip.textContent.startsWith('Not enough')) { tip.textContent = 'Point your phone at a clear bit of floor'; $('bAnyway').hidden = true; } }
-      if (floorLast && floorP.distanceTo(floorLast) < 0.04 && ok) floorSteady += 1; else floorSteady = 0;
+      const sp = pose.transform.position, m = new THREE.Matrix4().fromArray(pose.transform.matrix);
+      const upY = new THREE.Vector3(0, 1, 0).applyMatrix4(new THREE.Matrix4().extractRotation(m)).y;
+      // no plane shapes: learn the floor from the hits themselves (lowest flat one, well below the phone)
+      if (!room.planes && upY > 0.9 && cam.y - sp.y > 0.6) room.floorY = room.floorY == null ? sp.y : Math.min(room.floorY, sp.y);
+      const spot = { x: sp.x, y: sp.y, z: sp.z };
+      const sides = room.di ? null : hitSide.map(s => { const h = frame.getHitTestResults(s); if (!h.length) return null; const p = h[0].getPose(ref); if (!p) return null; const mm = new THREE.Matrix4().fromArray(p.transform.matrix); return { y: p.transform.position.y, upY: new THREE.Vector3(0, 1, 0).applyMatrix4(new THREE.Matrix4().extractRotation(mm)).y }; });
+      const samples = depthSamples(view, bodyPoints(spot, cam, st.height));
+      const v = judgeSpot({ spot, upY, cam, floorY: room.floorY, sides, samples, inPlane: room.di ? null : inFloorPlane(frame, ref, spot) });
+      room.verdict = v; room.spot = spot;
+      // the ring: green when they can stand there, red when they can't
+      if (v.ok) room.okN++; else room.okN = 0;
+      reticle.material.color.copy(v.ok ? (room.okN > 4 ? OKC : WAITC) : BADC);
+      setWhy(v.ok ? 'ok' : v.why, t);
+      if (!v.ok) { if (!roomBadT) roomBadT = t; else if (t - roomBadT > 4) $('bAnyway').hidden = false; } else roomBadT = 0;
+      // Like Google's "View in your space": once the spot is good and the phone is fairly
+      // still, they appear by themselves, exactly on the ring
+      floorP.set(sp.x, sp.y, sp.z);
+      if (floorLast && floorP.distanceTo(floorLast) < 0.05 && v.ok) floorSteady += 1; else floorSteady = 0;
       floorLast = (floorLast || new THREE.Vector3()).copy(floorP);
-      if (autoPlace && floorSteady > 25) { floorSteady = 0; place(true); }
+      if (autoPlace && floorSteady > 22) { floorSteady = 0; place(true); }
+      dbg(`depth ${room.depth ? (room.di ? room.di.width + 'x' + room.di.height : 'waiting') : 'no'}  planes ${room.planes ? 'yes' : 'no'}\nfloor ${room.floorY == null ? '?' : room.floorY.toFixed(2)}  spot ${sp.y.toFixed(2)}  phone ${(cam.y - sp.y).toFixed(2)} above\ndist ${Math.hypot(cam.x - sp.x, cam.z - sp.z).toFixed(2)}  up ${upY.toFixed(2)}  blocked ${v.blocked == null ? '-' : Math.round(v.blocked * 100) + '%'}\n=> ${v.why}`);
     } else {
-      reticle.visible = false; roomBadT = 0;
-      if (!searchT) searchT = t; else if (t - searchT > 8 && $('bAnyway').hidden) { tip.textContent = 'Can\'t quite see the floor. Try somewhere brighter'; $('bAnyway').hidden = false; }
+      reticle.visible = false; roomBadT = 0; room.verdict = null; room.okN = 0;
+      if (!searchT) searchT = t; else if (t - searchT > 8 && $('bAnyway').hidden) { tip.textContent = 'Can\'t quite see the floor. Try somewhere brighter'; room.why = 'dark'; $('bAnyway').hidden = false; }
+      dbg(`depth ${room.depth ? 'yes' : 'no'}  planes ${room.planes ? 'yes' : 'no'}\nno floor under the ring`);
     }
   }
   if (placed && G.on) groupTick(t, renderer.xr.isPresenting ? renderer.xr.getCamera() : camera);
@@ -2631,10 +2712,11 @@ function buildGroup() {
   G.mem.forEach((m, i) => {
     const vt = new THREE.VideoTexture(m.v); vt.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: vt }, tint: { value: new THREE.Vector3(1, 1, 1) } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: `uniform sampler2D map; uniform vec3 tint; varying vec2 vUv;
-        void main(){ vec4 t0 = texture2D(map, vUv); float a = smoothstep(0.06, 0.94, t0.a); if (a < 0.02) discard;
+      uniforms: { map: { value: vt }, tint: { value: new THREE.Vector3(1, 1, 1) }, ...occU },
+      vertexShader: VS_OCC,
+      fragmentShader: `uniform sampler2D map; uniform vec3 tint; varying vec2 vUv; varying float vOccZ;
+        ${OCC_DECL}
+        void main(){ vec4 t0 = texture2D(map, vUv); float a = smoothstep(0.06, 0.94, t0.a) * (1.0 - occAmt(vOccZ)); if (a < 0.02) discard;
           vec3 c0 = sRGBTransferEOTF(vec4(t0.rgb, 1.0)).rgb; gl_FragColor = vec4(c0 * tint, a);
           #include <colorspace_fragment>
         }`,
@@ -2764,3 +2846,5 @@ async function startRecv() {
 }
 if (G.join) startJoin();
 else if (G.recv) startRecv();
+// test hook for the automated checks (only with ?selftest=1)
+if (QS.get('selftest')) window.__t = { openDeco: () => { go('s-deco'); return openDeco(); }, occU, room, THREE, get camera() { return camera; }, get renderer() { return renderer; }, get person() { return person; }, get envelope() { return envelope; }, get world() { return world; } };

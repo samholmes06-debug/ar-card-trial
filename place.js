@@ -1,0 +1,79 @@
+// Where can a person stand? Pure logic (no WebXR), so it can be tested on a computer
+// with a pretend room. app.js gathers the measurements from the phone and asks here.
+
+export const RULES = {
+  floorTol: 0.08,     // a spot more than 8cm above the lowest floor seen is a sofa, a step, a toy...
+  minCamH: 0.6,       // the phone is at least 60cm above the floor (standing or sitting)
+  minDist: 0.9,       // closer than this and they'd be in your face
+  maxDist: 3.6,       // further than this and they look tiny and the floor gets unreliable
+  sideTol: 0.06,      // the patch around the spot must be flat to within 6cm
+  blockTol: 0.08,     // something more than 8cm (+2.5cm per metre) in front of where they'd be = in the way
+  blockFrac: 0.12,    // more than 12% of their body blocked = not a clear spot
+  radius: 0.24,       // half a person's width, roughly
+};
+
+// Points to check with the depth camera: a column the size of the person (and the
+// envelope's spot at their feet), as seen from the phone.
+export function bodyPoints(spot, cam, height) {
+  const dx = cam.x - spot.x, dz = cam.z - spot.z, d = Math.hypot(dx, dz) || 1;
+  const fx = dx / d, fz = dz / d;            // towards the phone
+  const sx = -fz, sz = fx;                   // sideways
+  const pts = [], H = Math.min(height, 1.9), r = RULES.radius;
+  for (const yk of [0.03, 0.12, 0.3, 0.5, 0.7, 0.88]) {
+    for (const s of [-1, -0.5, 0, 0.5, 1]) {
+      pts.push({ x: spot.x + sx * s * r, y: spot.y + Math.max(0.04, yk * H), z: spot.z + sz * s * r, w: yk < 0.2 ? 1.5 : 1 });
+    }
+  }
+  // just behind them: so their back isn't inside a wall or a cupboard
+  for (const yk of [0.3, 0.55, 0.8]) for (const s of [-0.5, 0.5]) pts.push({ x: spot.x - fx * 0.3 + sx * s * r, y: spot.y + yk * H, z: spot.z - fz * 0.3 + sz * s * r, w: 2 });
+  // the envelope lands a little in front and to one side of their feet
+  for (const s of [-0.36, -0.2]) pts.push({ x: spot.x + fx * 0.36 + sx * s, y: spot.y + 0.03, z: spot.z + fz * 0.36 + sz * s, w: 1.5 });
+  return pts;
+}
+
+// in: { spot:{x,y,z}, upY, cam:{x,y,z}, floorY, sides:[{y,upY}|null], samples:[{exp,real}|null], inPlane:true|false|null }
+// out: { ok, why, blocked }
+export function judgeSpot(i) {
+  const R = RULES;
+  if (i.upY < 0.9) return { ok: false, why: 'wall' };
+  if (i.floorY != null && i.spot.y > i.floorY + R.floorTol) return { ok: false, why: 'raised' };
+  if (i.cam.y - i.spot.y < R.minCamH) return { ok: false, why: 'raised' };
+  const d = Math.hypot(i.cam.x - i.spot.x, i.cam.z - i.spot.z);
+  if (d < R.minDist) return { ok: false, why: 'close' };
+  if (d > R.maxDist) return { ok: false, why: 'far' };
+  let blocked = null;
+  const ss = (i.samples || []).filter(Boolean);
+  if (ss.length >= 8) {
+    // depth camera: is anything real where they'd stand, or between you and them?
+    let bad = 0, all = 0;
+    for (const s of ss) { const w = s.w || 1; all += w; if (s.real > 0 && s.real < s.exp - (R.blockTol + 0.025 * s.exp)) bad += w; }   // the depth camera gets less sure further away
+    blocked = all ? bad / all : 0;
+    if (blocked > R.blockFrac) return { ok: false, why: 'blocked', blocked };
+  } else if (i.sides && i.sides.length) {
+    // no depth camera: the floor all round the spot must be the same flat floor
+    for (const s of i.sides) if (!s || s.upY < 0.9 || Math.abs(s.y - i.spot.y) > R.sideTol) return { ok: false, why: 'blocked' };
+  }
+  if (i.inPlane === false) return { ok: false, why: 'edge' };
+  return { ok: true, why: 'ok', blocked };
+}
+
+export const SAY = {
+  find: 'Point your phone at a clear bit of floor',
+  wall: 'Point down at the floor',
+  raised: 'That’s not the floor. Aim at the floor',
+  close: 'A bit further away',
+  far: 'Come a little closer',
+  blocked: 'Something’s in the way. Try a clearer spot',
+  edge: 'Move your phone slowly to see more floor',
+  ok: 'Perfect. Hold still…',
+};
+
+// Is the point (x,z) inside a polygon of {x,z}?
+export function inPoly(x, z, poly) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) c = !c;
+  }
+  return c;
+}

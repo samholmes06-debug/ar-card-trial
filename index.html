@@ -822,7 +822,7 @@ h1{letter-spacing:-.025em}
 #s-go #start{margin-top:auto;min-height:50px}#s-go #send{min-height:52px}#s-go #send{margin-top:0}
 #s-go #start.wait{opacity:.7}
 .tb.line#tSave{background:var(--gold);box-shadow:none}
-#ov .szchip{position:absolute;left:50%;transform:translateX(-50%);top:calc(124px + env(safe-area-inset-top));background:rgba(25,12,32,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;border:0;border-radius:999px;font:700 14px 'DM Sans',sans-serif;padding:10px 16px;min-height:44px;white-space:nowrap;animation:rise .3s cubic-bezier(.2,.8,.2,1) both}
+#ov .szchip{position:absolute;left:0;right:0;margin:0 auto;width:max-content;bottom:calc(104px + env(safe-area-inset-bottom));background:rgba(25,12,32,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;border:0;border-radius:999px;font:700 14px 'DM Sans',sans-serif;padding:10px 16px;min-height:44px;white-space:nowrap;animation:rise .3s cubic-bezier(.2,.8,.2,1) both}
 #ov .szchip[hidden],#ov .szs[hidden]{display:none}
 #ov .szs{position:absolute;inset:0;display:flex;align-items:flex-end}
 #ov .szin{width:100%;background:var(--paper);border-radius:28px 28px 0 0;padding:10px 20px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;animation:rise .3s cubic-bezier(.2,.8,.2,1) both;box-shadow:0 -10px 40px rgba(25,12,32,.3)}
@@ -843,6 +843,7 @@ h1{letter-spacing:-.025em}
 @media (prefers-reduced-motion:reduce){.cfx{display:none}}
 .sentov .sdot svg{position:absolute;right:0;top:-22px;width:84px;height:84px;overflow:visible}
 .sentov .sdot{margin-top:auto}
+#ov.finding .nudge,#ov.finding .nfade{opacity:0!important}
 </style>
 </head>
 <body>
@@ -858,7 +859,7 @@ h1{letter-spacing:-.025em}
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You recorded a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ">Start a moment</button>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver" id="ver">Trial, Version 69</span>
+    <span class="ver" id="ver">Trial, Version 70</span>
   </div>
 </section>
 
@@ -1154,6 +1155,6 @@ h1{letter-spacing:-.025em}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=69"></script>
+<script type="module" src="./app.js?v=70"></script>
 </body>
 </html>
