@@ -3,8 +3,8 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=53';
-import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=53';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=54';
+import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=54';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -121,7 +121,48 @@ function go(id) {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 nextBtn.onclick = () => go('s-go');
-$('gnext').onclick = () => { buzz(8); if (editFromGo && ready) { editFromGo = false; go('s-go'); } else { editFromGo = false; openFilm(); } };
+const giftNext = () => { if (editFromGo && ready) { editFromGo = false; go('s-go'); } else { editFromGo = false; openFilm(); } };
+$('gnext').onclick = () => { buzz(8); if (st.gift !== 'none') tuckGift(giftNext); else giftNext(); };
+// "Gift added": the gift card slides into the same cream envelope they'll open later, the
+// flap shuts with a little buzz, and Dot looks pleased. Like Apple Wallet sliding a new card
+// in, you see the money go somewhere, so you know it worked. Then straight on, no extra tap.
+function tuckGift(then) {
+  const back = editFromGo && ready, el = $('tuck');
+  $('tkIc').innerHTML = GIC[st.gift] || ''; $('tkAmt').textContent = AMTS[st.amt];
+  fstop($('tkT'), `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()} gift tucked in`);
+  $('tkS').textContent = back ? 'Back to your card' : 'Now film your message';
+  $('tkDot').innerHTML = dSvg(DOTX.aww);
+  ['tkVeil', 'tkStage', 'tkEnv', 'tkFlap', 'tkCard', 'tkDot', 'tkCap', 'tkSh'].forEach(id => $(id).getAnimations().forEach(a => a.cancel()));
+  el.hidden = false; $('gnext').disabled = true;
+  const A = (id, kf, o) => $(id).animate(kf, Object.assign({ fill: 'both' }, o));
+  const OUT = 'cubic-bezier(.22,1,.36,1)', IO = 'cubic-bezier(.65,0,.35,1)', SPRING = 'cubic-bezier(.34,1.5,.64,1)';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) {
+    A('tkVeil', [{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+    A('tkCard', [{ transform: 'translateY(14px)' }, { transform: 'translateY(14px)' }], { duration: 1 });
+    A('tkFlap', [{ transform: 'rotateX(0deg)', zIndex: 3 }, { transform: 'rotateX(0deg)', zIndex: 3 }], { duration: 1 });
+  } else {
+    A('tkVeil', [{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+    // the envelope rises in, open
+    A('tkStage', [{ transform: 'translateY(46px) scale(.9)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 460, easing: SPRING });
+    // the gift card arrives above it, then slides down inside
+    A('tkCard', [{ transform: 'translateY(-150px) rotate(-5deg)', opacity: 0, offset: 0 }, { transform: 'translateY(-126px) rotate(-2deg)', opacity: 1, offset: .32 }, { transform: 'translateY(-118px) rotate(0deg)', opacity: 1, offset: .45 }, { transform: 'translateY(14px)', opacity: 1 }], { duration: 900, delay: 80, easing: IO });
+    // the flap folds over and shuts
+    A('tkFlap', [{ transform: 'rotateX(180deg)', zIndex: 0 }, { transform: 'rotateX(90deg)', zIndex: 0, offset: .5 }, { transform: 'rotateX(90deg)', zIndex: 3, offset: .501 }, { transform: 'rotateX(0deg)', zIndex: 3 }], { duration: 340, delay: 960, easing: IO });
+    // a little press as it seals, and the shadow tightens
+    A('tkEnv', [{ transform: 'none' }, { transform: 'scale(.97) translateY(2px)', offset: .35 }, { transform: 'none' }], { duration: 380, delay: 1260, easing: SPRING });
+    A('tkSh', [{ transform: 'scaleX(1)' }, { transform: 'scaleX(.9)', offset: .35 }, { transform: 'scaleX(1)' }], { duration: 380, delay: 1260 });
+    A('tkDot', [{ transform: 'scale(0) rotate(-12deg)', opacity: 0 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { duration: 420, delay: 1330, easing: SPRING });
+    A('tkCap', [{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, delay: 1300, easing: OUT });
+  }
+  setTimeout(() => buzz(12), reduce ? 100 : 1290);
+  const hold = reduce ? 900 : 2250;
+  setTimeout(() => {
+    then();
+    const f = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-in' });
+    f.onfinish = () => { el.hidden = true; $('gnext').disabled = false; };
+  }, hold);
+}
 $('occNext').onclick = () => { editFromGo = false; go('s-gift'); };
 const FILM_T = { birthday: ['Say happy birthday to', 'Happy birthday to'], wedding: ['Say congratulations to', 'Congratulations to'], newbaby: ['Welcome the new baby with', 'Welcome baby, from'], newhome: ['Wish a happy new home to', 'Happy new home to'], christmas: ['Wish a merry Christmas to', 'Merry Christmas to'], congrats: ['Say congratulations to', 'Congratulations to'], thanks: ['Say thank you to', 'Thank you to'], justbecause: ['Say hello to', 'Hello to'] };
 const FILM_W = { birthday: 'birthday ', wedding: 'wedding ', newbaby: 'new baby ', newhome: 'new home ', christmas: 'Christmas ', congrats: 'congratulations ', thanks: 'thank-you ', justbecause: '' };
@@ -142,7 +183,7 @@ function drawIdeas(open) {
   ul.hidden = !open; $('chS').hidden = open; b.setAttribute('aria-expanded', open); b.textContent = open ? 'Hide ideas' : 'Need ideas?';
 }
 $('cIdea').onclick = () => { buzz(6); drawIdeas($('cIdeas').hidden); };
-function openFilm() { drawIdeas(false); fstop($('chT'), filmLabel()[0]); filmIntro = true; go('s-you'); $('prev').classList.remove('done'); $('pst').textContent = ''; $('pnote').textContent = ''; $('pb').style.width = '0'; $('mkerr').hidden = true; setMode(filmMode === 'self' ? 'self' : 'helper'); }
+function openFilm() { $('cGTag').hidden = st.gift === 'none' || !GIFTS[st.gift]; if (!$('cGTag').hidden) $('cGTagT').textContent = `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()} gift inside`; drawIdeas(false); fstop($('chT'), filmLabel()[0]); filmIntro = true; go('s-you'); $('prev').classList.remove('done'); $('pst').textContent = ''; $('pnote').textContent = ''; $('pb').style.width = '0'; $('mkerr').hidden = true; setMode(filmMode === 'self' ? 'self' : 'helper'); }
 $('mkAgain').onclick = () => openFilm();
 // "See an example": a few seconds of what the person gets, because nobody can picture
 // a life-size message in their room from words alone

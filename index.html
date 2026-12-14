@@ -711,6 +711,24 @@ h1{letter-spacing:-.025em}
 .jwrap[hidden],.oback[hidden],.otrial[hidden]{display:none!important}
 #gInvite{gap:10px}
 #s-jdone{padding-top:calc(34px + env(safe-area-inset-top))}
+
+/* ---------- gift tucked into the envelope (v54) ---------- */
+.tuck{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;pointer-events:auto}
+.tuck[hidden]{display:none}
+.tkveil{position:absolute;inset:0;background:rgba(255,252,248,.9);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.tkstage{position:relative;width:240px;height:152px;margin-top:40px}
+.tkenv{position:absolute;inset:0;perspective:900px}
+.tkflap{position:absolute;left:0;right:0;top:0;height:84px;transform-origin:50% 0;clip-path:polygon(0 0,100% 0,50% 100%);background:linear-gradient(180deg,#F8F0E4,#EFE1D0);border-radius:9px 9px 0 0;transform:rotateX(180deg);z-index:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}
+.tkcard{position:absolute;left:22px;right:22px;top:10px;height:128px;border-radius:12px;background:#FFF4DC;box-shadow:0 4px 14px rgba(45,24,56,.14);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;z-index:1}
+.tkcard svg{width:62px;height:62px}.tkcard b{font:800 28px 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em;color:var(--plum)}
+.tkenv .efront{z-index:2}
+.tkshadow{position:absolute;left:12%;right:12%;bottom:-26px;height:18px;border-radius:50%;background:rgba(45,24,56,.13);filter:blur(6px)}
+.tkdot{position:absolute;right:-58px;bottom:-34px;width:112px;height:112px;z-index:4}
+.tkdot svg{width:100%;height:100%;overflow:visible}
+.tkcap{position:relative;text-align:center;display:flex;flex-direction:column;gap:6px;padding:0 28px}
+.tkcap b{font:800 24px 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em;color:var(--plum)}.tkcap span{font-size:16px;color:var(--mute)}
+.chtxt .cgtag{display:inline-flex;align-self:flex-start;width:auto;align-items:center;gap:8px;margin-top:10px;background:rgba(255,255,255,.14);border-radius:999px;padding:6px 12px 6px 10px;font-size:14px;font-weight:700;color:#fff}
+.chtxt .cgtag[hidden]{display:none}.cgtag svg{width:16px;height:16px;fill:none;stroke:#FFB82E;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.cgtag em{font-style:normal}
 </style>
 </head>
 <body>
@@ -726,7 +744,7 @@ h1{letter-spacing:-.025em}
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You filmed a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ">Make a card</button>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver">Trial, Version 53</span>
+    <span class="ver">Trial, Version 54</span>
   </div>
 </section>
 
@@ -930,6 +948,15 @@ h1{letter-spacing:-.025em}
   <button class="tback" data-go="s-welcome"><span class="tbdot" id="dBack" aria-hidden="true"></span><span><b>Send one back<span class="fs">.</span></b><small>Make your own card in a minute</small></span></button>
 </section>
 
+<div class="tuck" id="tuck" hidden aria-live="polite">
+  <div class="tkveil" id="tkVeil"></div>
+  <div class="tkstage" id="tkStage">
+    <div class="tkenv" id="tkEnv"><span class="eback"></span><span class="tkflap" id="tkFlap"></span><span class="tkcard" id="tkCard"><svg viewBox="0 0 100 100" id="tkIc" aria-hidden="true"></svg><b id="tkAmt"></b></span><span class="efront"></span></div>
+    <span class="tkshadow" id="tkSh"></span>
+    <div class="tkdot" id="tkDot" aria-hidden="true"></div>
+  </div>
+  <div class="tkcap" id="tkCap"><b id="tkT"></b><span id="tkS">Now film your message</span></div>
+</div>
 <div id="edit" role="dialog" aria-label="Trim your message">
   <div class="edtop"><button class="txt" id="edReset">Reset</button><h1>Trim</h1><button class="done" id="edDone">Done</button></div>
   <div class="edvw" id="edvw"><video id="edv" playsinline></video><canvas id="edc"></canvas><i class="bigplay" id="bigplay"></i></div>
@@ -949,7 +976,7 @@ h1{letter-spacing:-.025em}
   <video id="cv" playsinline muted></video>
   <svg viewBox="0 0 100 100" preserveAspectRatio="none" id="sil"></svg>
   <canvas id="bodyv"></canvas>
-  <div class="chead" id="chead"><div class="chtxt"><b id="chT">Film your message</b><span id="chS">Head to toe, talking to the camera. 10 to 20 seconds.</span><ul class="cideas" id="cIdeas" hidden></ul></div><button class="cidea" id="cIdea" aria-expanded="false">Need ideas?</button></div>
+  <div class="chead" id="chead"><div class="chtxt"><b id="chT">Film your message</b><span id="chS">Head to toe, talking to the camera. 10 to 20 seconds.</span><span class="cgtag" id="cGTag" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M3 9h18M12 9c-2-5-6-4-5-1M12 9c2-5 6-4 5-1"/></svg><em id="cGTagT"></em></span><ul class="cideas" id="cIdeas" hidden></ul></div><button class="cidea" id="cIdea" aria-expanded="false">Need ideas?</button></div>
   <div class="cbar" id="cbar"><i id="cbarI"></i><b style="left:33.3%"></b><b style="left:66.6%"></b></div>
   <div class="ctopbar"><button class="cic" id="cClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="ctime" id="ctime"></div><button class="cic" id="cLens" style="display:none" aria-label="Switch lens"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></button></div>
   <div class="ctop"><span class="ctip" id="ctip"></span><span class="cwarn" id="cwarn" hidden></span></div>
@@ -990,6 +1017,6 @@ h1{letter-spacing:-.025em}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=53"></script>
+<script type="module" src="./app.js?v=54"></script>
 </body>
 </html>
