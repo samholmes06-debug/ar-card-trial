@@ -3,8 +3,8 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=57';
-import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=57';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=58';
+import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=58';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -26,7 +26,7 @@ const OCC = {
   justbecause: { name: 'Just because',    icon: 'M12 3a5 5 0 0 1 5 5c0 4-5 7-5 7s-5-3-5-7a5 5 0 0 1 5-5zM12 15c-1 3 1 4 0 6', cols: [0xFF5A4E, 0xFFB82E, 0xFFE9E1], snow: false },
 };
 const SCN = { garland: { name: 'Balloon garland' }, shimmer: { name: 'Shimmer wall' }, number: { name: 'Big number' }, lights: { name: 'Fairy lights' }, none: { name: 'Nothing' } };
-const st = { frame: null, occ: 'birthday', scn: 'none', num: '', items: [], fx: new Set(), height: 1.7, gift: 'coffee', amt: 20 };
+const st = { group: null, grpSeen: false, frame: null, occ: 'birthday', scn: 'none', num: '', items: [], fx: new Set(), height: 1.7, gift: 'coffee', amt: 20 };
 // group cards: friends add their own part from a link, and everyone stands together in the room
 const QS = new URLSearchParams(location.search);
 const G = { id: null, key: null, mine: null, card: null, parts: [], on: false, mem: [], k: 0, join: QS.get('join'), recv: QS.get('card') };
@@ -74,7 +74,7 @@ chips($('occ'), OCC, k => st.occ === k, k => { st.occ = k; });
   $('gSkip').onclick = () => { st.gift = 'none'; drawG(); $('gnext').click(); };
   let before = null;
   window.drawGift = () => { before = { gift: st.gift, amt: st.amt, note: $('gnote').value }; if (st.gift === 'none' && editFromGo) st.gift = 'coffee'; drawG(); drawAmt(); };
-  $('gBack').onclick = () => { if (editFromGo && ready) { if (before) { st.gift = before.gift; st.amt = before.amt; $('gnote').value = before.note; } editFromGo = false; go('s-go'); } else go('s-occ'); };
+  $('gBack').onclick = () => { if (editFromGo && ready) { if (before) { st.gift = before.gift; st.amt = before.amt; $('gnote').value = before.note; } editFromGo = false; go('s-go'); } else go('s-who'); };
   drawG(); drawAmt();
 }
 // height lives in Decorate: three presets and a slider. We can't measure real height
@@ -108,12 +108,14 @@ let thumbs = [], peaks = null, peaksDur = 1, srcFile = null, video = null, frame
 const msg = t => $('msg').textContent = t || '';
 const startBtn = $('start'), nextBtn = $('next4');
 function go(id) {
+  if (id === 's-go' && st.group && !st.grpSeen && !G.join && !G.recv && ready) { st.grpSeen = true; id = 's-grp'; }
   if (id === 's-go' && G.join) id = 's-jdone';
   if (id === 's-go' && G.recv) id = 's-open';
   document.querySelectorAll('.scr').forEach(x => { const on = x.id === id; if (on && !x.classList.contains('on')) { x.classList.remove('enter'); void x.offsetWidth; x.classList.add('enter'); clearTimeout(x._en); x._en = setTimeout(() => x.classList.remove('enter'), 1600); } x.classList.toggle('on', on); });
   scrollTo(0, 0);
   if (id === 's-welcome') $('dWel').innerHTML = dSvg(DOTX.wave);
   if (id === 's-thanks') { $('dThx').innerHTML = dSvg(DOTX.aww); $('dBack').innerHTML = dSvg(DOTX.wave); }
+  if (id === 's-who') drawWho();
   if (id === 's-gift' && window.drawGift) window.drawGift();
   if (id === 's-go') summary();
   if (id === 's-deco') openDeco(); else closeDeco();
@@ -131,7 +133,7 @@ function tuckGift(then) {
   $('tkIc').innerHTML = GIC[st.gift] || ''; $('tkAmt').textContent = AMTS[st.amt];
   fstop($('tkT'), `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()} gift tucked in`);
   const who = $('who').value.trim();
-  $('tkGo').textContent = back ? 'Back to my card' : 'Record your message';
+  $('tkGo').textContent = back ? 'Back to my moment' : 'Record your message';
   $('tkS').textContent = back ? '' : `Now record your message${who ? ' for ' + who : ''}.`;
   tuckThen = then;
   $('tkDot').innerHTML = dSvg(DOTX.aww);
@@ -172,7 +174,10 @@ function closeTuck(next) {
 $('tkGo').onclick = () => { buzz(8); const t = tuckThen; tuckThen = null; closeTuck(t); };
 $('tkBack').onclick = () => { buzz(6); tuckThen = null; closeTuck(null); };
 
-$('occNext').onclick = () => { editFromGo = false; go('s-gift'); };
+$('occNext').onclick = () => { editFromGo = false; go('s-who'); };
+function drawWho() { document.querySelectorAll('#s-who .ctile').forEach(b => b.setAttribute('aria-checked', String(st.group !== null && (b.dataset.g === 'true') === st.group))); $('whoNext').disabled = st.group === null; }
+document.querySelectorAll('#s-who .ctile').forEach(b => b.onclick = () => { st.group = b.dataset.g === 'true'; buzz(8); drawWho(); });
+$('whoNext').onclick = () => { buzz(8); go('s-gift'); };
 const FILM_T = { birthday: ['Say happy birthday to', 'Happy birthday to'], wedding: ['Say congratulations to', 'Congratulations to'], newbaby: ['Welcome the new baby with', 'Welcome baby, from'], newhome: ['Wish a happy new home to', 'Happy new home to'], christmas: ['Wish a merry Christmas to', 'Merry Christmas to'], congrats: ['Say congratulations to', 'Congratulations to'], thanks: ['Say thank you to', 'Thank you to'], justbecause: ['Say hello to', 'Hello to'] };
 const FILM_W = { birthday: 'birthday ', wedding: 'wedding ', newbaby: 'new baby ', newhome: 'new home ', christmas: 'Christmas ', congrats: 'congratulations ', thanks: 'thank-you ', justbecause: '' };
 const filmLabel = () => { const w = $('who').value.trim(), t = FILM_T[st.occ] || FILM_T.justbecause; return w ? [t[0] + ' ' + w, t[1] + ' ' + w] : ['Record your ' + (FILM_W[st.occ] || '') + 'message', 'Your message']; };
@@ -192,7 +197,7 @@ function drawIdeas(open) {
   ul.hidden = !open; $('chS').hidden = open; b.setAttribute('aria-expanded', open); b.textContent = open ? 'Hide ideas' : 'Need ideas?';
 }
 $('cIdea').onclick = () => { buzz(6); drawIdeas($('cIdeas').hidden); };
-function openFilm() { $('cGTag').hidden = st.gift === 'none' || !GIFTS[st.gift]; if (!$('cGTag').hidden) $('cGTagT').textContent = `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()} gift inside`; drawIdeas(false); fstop($('chT'), filmLabel()[0]); filmIntro = true; go('s-you'); $('prev').classList.remove('done'); $('pst').textContent = ''; $('pnote').textContent = ''; $('pb').style.width = '0'; $('mkerr').hidden = true; setMode(filmMode === 'self' ? 'self' : 'helper'); }
+function openFilm() { st.grpSeen = false; $('cGTag').hidden = st.gift === 'none' || !GIFTS[st.gift]; if (!$('cGTag').hidden) $('cGTagT').textContent = `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()} gift inside`; drawIdeas(false); fstop($('chT'), filmLabel()[0]); filmIntro = true; go('s-you'); $('prev').classList.remove('done'); $('pst').textContent = ''; $('pnote').textContent = ''; $('pb').style.width = '0'; $('mkerr').hidden = true; setMode(filmMode === 'self' ? 'self' : 'helper'); }
 $('mkAgain').onclick = () => openFilm();
 // "See an example": a few seconds of what the person gets, because nobody can picture
 // a life-size message in their room from words alone
@@ -272,9 +277,9 @@ function summary() {
 }
 function thxRow() {
   const who = $('who').value.trim() || 'they', me = $('fname').value.trim(), ph = $('fphone').value.trim(), call = $('fcall').value.trim();
-  $('thxT').textContent = 'Sign your card'; fstop($('tsT'), 'Sign your card');
-  $('tsS').textContent = `Your name goes on the card. Add your number and ${who === 'they' ? 'they' : who} can ring or message you straight after.`;
-  $('thxS').textContent = me ? `From ${me}${ph || call ? ', with your number' : ''}` : 'Add your name';
+  $('thxT').textContent = 'Add your name'; fstop($('tsT'), 'Add your name');
+  $('tsS').textContent = `Your name goes with your message. Add your number and ${who === 'they' ? 'they' : who} can ring or message you straight after.`;
+  $('thxS').textContent = me ? `From ${me}${ph || call ? ', with your number' : ''}` : 'So they know who it’s from';
   $('gthx').classList.toggle('on', !!me);
   $('pvRing').textContent = `Ring ${$('fname').value.trim() || 'you'}`;
 }
@@ -291,7 +296,7 @@ async function sendCard() {
   if (G.id) return sendGroup();
   const b = srcOriginal || srcFile; if (!b) return;
   const who = $('who').value.trim(), me = $('fname').value.trim(), h = HEAD[st.occ] || 'Hello';
-  const text = `${me || 'Someone'} sent you a ${FILM_W[st.occ] ? FILM_W[st.occ].trim() + ' ' : ''}card to say it in person. Open it when you've got a bit of floor space.`;
+  const text = `${me || 'Someone'} sent you a ${FILM_W[st.occ] ? FILM_W[st.occ].trim() + ' ' : ''}message to say it in person. Open it when you've got a bit of floor space.`;
   const type = b.type || 'video/mp4', f = new File([b], 'message' + (/webm/.test(type) ? '.webm' : '.mp4'), { type });
   buzz(10);
   try {
@@ -617,7 +622,7 @@ async function prepare(file, knownDur, isPro) {
   nextBtn.disabled = true; nextBtn.textContent = 'Getting it ready…';
   go('s-you'); $('prev').classList.remove('done'); $('prev').classList.add('busy'); $('mkerr').hidden = true; fstop($('pst'), 'Making the magic happen'); $('pb').style.width = '0';
   clearTimeout(makeTwin.nt); makeTwin.nt = setTimeout(() => { if ($('prev').classList.contains('busy')) fstop($('pst'), 'Wrapping it up…'); }, 4500);
-  $('pnote').textContent = 'Preparing your card'; drawDot();
+  $('pnote').textContent = 'Getting it ready'; drawDot();
   if (video) { video.pause(); URL.revokeObjectURL(video.src); }
   video = document.createElement('video');
   Object.assign(video, { src: URL.createObjectURL(file), muted: true, playsInline: true, loop: false, crossOrigin: 'anonymous' });
@@ -1145,7 +1150,7 @@ function openEnvelopeScreen() {
   $('ecard').style.backgroundImage = coverURL ? `url(${coverURL})` : '';
   opening = false;
   ['envl', 'ebody', 'ecard', 'eflap', 'ohd', 'opill', 'oOpen', 'obloom', 'oglow', 'eshadow'].forEach(id => { const el = $(id); el.getAnimations().forEach(x => x.cancel()); });
-  $('envl').classList.remove('go'); $('oOpen').disabled = false; $('oOpen').textContent = 'Open my card';
+  $('envl').classList.remove('go'); $('oOpen').disabled = false; $('oOpen').textContent = 'Open my message';
   go('s-open');
 }
 async function openEnvelope() {
@@ -1898,7 +1903,7 @@ function cardTex() {
     g.font = "800 46px 'Bricolage Grotesque', sans-serif"; const tt = who ? `A gift for ${who}` : 'A gift for you', tw = g.measureText(tt).width;
     g.fillText(tt, W / 2 - 7, 164); g.fillStyle = '#F5476A'; g.fillText('.', W / 2 + tw / 2 + 7, 164);
     g.fillStyle = '#2D1838'; g.font = "800 92px 'Bricolage Grotesque', sans-serif"; g.fillText(AMTS[st.amt] || '', W / 2, 252);
-    g.font = "600 28px 'DM Sans', sans-serif"; g.fillStyle = '#6B5A72'; g.fillText(`${(GIFTS[st.gift] || {}).name || ''} gift card`, W / 2, 294);
+    g.font = "600 28px 'DM Sans', sans-serif"; g.fillStyle = '#6B5A72'; g.fillText(`${(GIFTS[st.gift] || {}).name || ''} gift`, W / 2, 294);
     t.needsUpdate = true;
   };
   fontsP.then(() => draw(null));
@@ -2026,7 +2031,7 @@ function tapEnvelope(t) {
   giftOpen = true; envelope.userData.open(); buzz(8); tip.parentElement.style.display = 'none';
   const who = $('who').value.trim();
   $('gFor').textContent = who ? `A gift for ${who}` : 'A gift for you';
-  $('gAmt').textContent = AMTS[st.amt]; $('gWhat').innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${GIC[st.gift] || ''}</svg>`; $('gWhat').append(`${GIFTS[st.gift].name} gift card`); $('gcDot').innerHTML = dSvg(DOTG.gift); fstop($('gFor'), $('gFor').textContent.replace(/\.$/, ''));
+  $('gAmt').textContent = AMTS[st.amt]; $('gWhat').innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${GIC[st.gift] || ''}</svg>`; $('gWhat').append(`${GIFTS[st.gift].name} gift`); $('gcDot').innerHTML = dSvg(DOTG.gift); fstop($('gFor'), $('gFor').textContent.replace(/\.$/, ''));
   $('gNote').textContent = $('gnote').value.trim();
   $('gCode').textContent = giftCode;
   $('gClaim').textContent = 'Claim my gift'; $('gClaim').disabled = false;
@@ -2356,7 +2361,7 @@ function drawGroup() {
     return `<li data-pid="${esc(p.pid)}"><span class="gn">${i + 1}</span><span class="gav"${av}>${av ? '' : esc((p.name || '?')[0].toUpperCase())}</span><span class="gtx"><b>${esc(mine ? (p.name || me) + ' (you)' : p.name || 'Someone')}</b><span class="${c}">${mine && p.status !== 'done' ? 'Your part' : t}</span></span>${parts.length > 1 ? `<button class="ggrip" aria-label="Drag to change the order">${GRIP}</button>` : ''}${mine ? '' : `<button class="gx" data-rm="${esc(p.pid)}" aria-label="Take ${esc(p.name)} out">${X}</button>`}</li>`;
   }).join('') + (parts.length < 2 ? `<li class="empty">Friends you invite appear here</li>` : '');
   const left = 6 - parts.length;
-  $('gLeft').textContent = left > 0 ? `Up to 6 people. ${left} more can join.` : 'That’s the most for one card.';
+  $('gLeft').textContent = left > 0 ? `Up to 6 people. ${left} more can join.` : 'That’s the most for one moment.';
   $('gInvite').disabled = left <= 0;
   $('gInvT').textContent = G.id ? 'Invite more people' : 'Invite people';
 }
@@ -2392,6 +2397,7 @@ $('glist').addEventListener('click', async e => {
 // make the group on the server the first time someone is invited
 async function ensureGroup() {
   if (G.id) { await syncGroup(); return true; }
+  if (!bg.id && bg.state !== 'fail') { const b = $('gInvite'), t = b.textContent; b.textContent = 'Uploading your part…'; await new Promise(r => { let n = 0; const i = setInterval(() => { if (bg.id || bg.state === 'fail' || ++n > 80) { clearInterval(i); r(); } }, 300); }); b.textContent = t; }
   if (!bg.id) { $('msg3').textContent = bg.state === 'fail' ? 'Inviting needs the full-quality version of your part, and that didn’t work this time. Try recording again.' : 'One moment, your part is still uploading.'; return false; }
   const r = await API('/group', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...cardBody(), part: myPart() }) });
   G.id = r.id; G.key = r.key; G.mine = r.pid;
@@ -2419,7 +2425,7 @@ $('gInvite').onclick = async () => {
     if (!(await ensureGroup())) return;
     const who = $('who').value.trim(), me = $('fname').value.trim();
     const url = `${APP_URL}?join=${G.id}`;
-    const text = `I'm making ${who ? who + ' a' : 'a'} ${FILM_W[st.occ] || ''}card${who ? '' : ''}. Record a quick message and we'll all turn up together in ${who ? who + '’s' : 'their'} room.`;
+    const text = `I'm putting together a moment${who ? ' for ' + who : ''}. Record a quick message and we'll all turn up together in ${who ? who + '’s' : 'their'} room.`;
     try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(url); $('msg3').textContent = 'Link copied. Paste it into WhatsApp.'; } }
     catch (e) { if (!e || e.name !== 'AbortError') { try { await navigator.clipboard.writeText(url); $('msg3').textContent = 'Link copied. Paste it into WhatsApp.'; } catch {} } }
     drawGroup();
@@ -2429,7 +2435,7 @@ $('gInvite').onclick = async () => {
 async function sendGroup() {
   await syncGroup(); putCover();
   const who = $('who').value.trim(), me = $('fname').value.trim(), h = HEAD[st.occ] || 'Hello';
-  const text = `${me || 'Someone'} and ${Math.max(0, G.parts.length - 1)} others sent you a ${FILM_W[st.occ] ? FILM_W[st.occ].trim() + ' ' : ''}card to say it in person. Open it when you've got a bit of floor space.`;
+  const text = `${me || 'Someone'} and ${Math.max(0, G.parts.length - 1)} others sent you a ${FILM_W[st.occ] ? FILM_W[st.occ].trim() + ' ' : ''}message to say it in person. Open it when you've got a bit of floor space.`;
   const url = `${APP_URL}?card=${G.id}`; buzz(10);
   try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(url); $('msg2').textContent = 'Link copied.'; } } catch (e) { if (!e || e.name !== 'AbortError') console.warn(e); }
 }
@@ -2561,18 +2567,18 @@ function groupTick(t, cam) {
 
 // ---- a friend joining from the link ----
 async function startJoin() {
-  go('s-join'); $('dJoin').innerHTML = dSvg(DOTX.wave); $('jGo').disabled = true; $('jGo').textContent = 'Opening the card…';
+  go('s-join'); $('dJoin').innerHTML = dSvg(DOTX.wave); $('jGo').disabled = true; $('jGo').textContent = 'Opening it…';
   try {
     const g = await API('/group/' + G.join); G.card = g; G.parts = g.parts;
     if (g.occ && OCC[g.occ]) st.occ = g.occ; $('who').value = g.who || ''; if (g.frame) st.frame = g.frame; st.gift = 'none';
     const from = g.from || 'Someone', who = g.who;
-    fstop($('jT'), who ? `Join ${from}’s card for ${who}` : `Join ${from}’s card`);
+    fstop($('jT'), who ? `Join in for ${who}` : `Join in`);
     $('jS').textContent = `Record a short ${(FILM_W[st.occ] || '').trim() || ''} message${who ? ' for ' + who : ''}. You’ll all stand together in ${who ? who + '’s' : 'their'} room and take turns.`.replace('  ', ' ');
     const ns = g.parts.map(p => p.name || '?');
     $('jFaces').innerHTML = ns.slice(0, 4).map(n => `<i>${esc(n[0].toUpperCase())}</i>`).join('') + (ns.length ? `<span>${esc(ns.length === 1 ? ns[0] + ' is in' : ns.length === 2 ? ns.join(' and ') + ' are in' : ns[0] + ' and ' + (ns.length - 1) + ' more are in')}</span>` : '');
-    if (g.parts.length >= 6) { $('msg4').textContent = 'This card is full. Ask ' + from + ' to make space for you.'; $('jGo').textContent = 'Card is full'; return; }
+    if (g.parts.length >= 6) { $('msg4').textContent = 'This one is full. Ask ' + from + ' to make space for you.'; $('jGo').textContent = 'It’s full'; return; }
     $('jGo').disabled = false; $('jGo').textContent = 'Record my bit';
-  } catch (e) { console.error(e); $('msg4').textContent = /not found/.test(e.message) ? 'This link has expired or the card was deleted.' : 'Couldn’t open the card. Check your signal and try again.'; $('jGo').textContent = 'Try again'; $('jGo').disabled = false; $('jGo').onclick = () => location.reload(); }
+  } catch (e) { console.error(e); $('msg4').textContent = /not found/.test(e.message) ? 'This link has expired or it was deleted.' : 'Couldn’t open it. Check your signal and try again.'; $('jGo').textContent = 'Try again'; $('jGo').disabled = false; $('jGo').onclick = () => location.reload(); }
 }
 $('jGo').onclick = () => { buzz(8); openFilm(); };
 { try { const c = JSON.parse(localStorage.getItem('arcard-me') || '{}'); $('jname').value = c.n || ''; } catch {} }
@@ -2590,7 +2596,7 @@ $('jAdd').onclick = async () => {
     if (bg.state === 'fail') { $('msg5').textContent = 'Your video didn’t upload. Check your signal, then record it again.'; b.disabled = false; return; }
     b.textContent = 'Uploading your part…';
     await new Promise(r => { const t = setInterval(() => { if (bg.id || bg.state === 'fail') { clearInterval(t); r(); } }, 400); });
-    if (!bg.id) { $('msg5').textContent = 'Your video didn’t upload. Check your signal, then record it again.'; b.disabled = false; b.textContent = 'Add me to the card'; return; }
+    if (!bg.id) { $('msg5').textContent = 'Your video didn’t upload. Check your signal, then record it again.'; b.disabled = false; b.textContent = 'Add me in'; return; }
   }
   b.textContent = 'Adding you…';
   try {
@@ -2600,15 +2606,15 @@ $('jAdd').onclick = async () => {
     fstop($('jOkT'), `You’re in, ${name}`);
     $('jOkS').textContent = `${from} will send it${who ? ' to ' + who : ''} when everyone’s ready. You can close this page.`;
     buzz(14);
-  } catch (e) { console.error(e); $('msg5').textContent = e.message === 'full' ? 'Sorry, the card filled up while you were recording.' : 'Couldn’t add you. Check your signal and try again.'; }
-  finally { b.disabled = false; b.textContent = 'Add me to the card'; }
+  } catch (e) { console.error(e); $('msg5').textContent = e.message === 'full' ? 'Sorry, it filled up while you were recording.' : 'Couldn’t add you. Check your signal and try again.'; }
+  finally { b.disabled = false; b.textContent = 'Add me in'; }
 };
 
 // ---- opening a group card someone sent you ----
 async function startRecv() {
   const oo = $('oOpen'); go('s-open');
   document.querySelector('#s-open .oback').hidden = true; document.querySelector('#s-open .otrial').hidden = true;
-  oo.disabled = true; oo.textContent = 'Getting your card ready…';
+  oo.disabled = true; oo.textContent = 'Getting it ready…';
   try {
     const g = await API('/group/' + G.recv); G.card = g;
     if (g.occ && OCC[g.occ]) st.occ = g.occ; $('who').value = g.who || ''; $('fname').value = g.from || ''; $('fphone').value = g.phone || ''; $('fcall').value = g.call || '';
@@ -2621,7 +2627,7 @@ async function startRecv() {
     document.querySelector('#s-open .oback').hidden = true; document.querySelector('#s-open .otrial').hidden = true;
     fstop($('oT'), `${g.who || 'Hello'}, everyone's here for you`);
     $('ocam').textContent = `Your camera shows ${groupNames() || 'them'} in your room. Nothing is recorded or sent.`;
-  } catch (e) { console.error(e); $('ocam').textContent = 'We couldn\'t open your card just now.'; oo.textContent = e.message === 'not ready' ? 'Not quite ready. Try again in a minute' : /not found/.test(e.message) ? 'This card has expired' : 'Try again'; oo.disabled = false; oo.onclick = () => location.reload(); }
+  } catch (e) { console.error(e); $('ocam').textContent = 'We couldn\'t open it just now.'; oo.textContent = e.message === 'not ready' ? 'Not quite ready. Try again in a minute' : /not found/.test(e.message) ? 'This has expired' : 'Try again'; oo.disabled = false; oo.onclick = () => location.reload(); }
 }
 if (G.join) startJoin();
 else if (G.recv) startRecv();

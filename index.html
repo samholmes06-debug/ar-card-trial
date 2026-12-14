@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2D1838">
-<title>Card trial</title>
+<title>dottio. trial</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -730,6 +730,20 @@ h1{letter-spacing:-.025em}
 .tkcap b{font:800 24px 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em;color:var(--plum)}.tkcap span{font-size:16px;color:var(--mute)}
 .chtxt .cgtag{display:inline-flex;align-self:flex-start;width:auto;align-items:center;gap:8px;margin-top:10px;background:rgba(255,255,255,.14);border-radius:999px;padding:6px 12px 6px 10px;font-size:14px;font-weight:700;color:#fff}
 .chtxt .cgtag[hidden]{display:none}.cgtag svg{width:16px;height:16px;fill:none;stroke:#FFB82E;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.cgtag em{font-style:normal}
+
+/* anyone joining in (v58) */
+.wtiles{display:flex;flex-direction:column;gap:12px;margin:22px 0 18px}
+.ctile{display:flex;align-items:center;gap:14px;text-align:left;border:0;border-radius:22px;background:#F6EFF2;padding:16px;cursor:pointer;color:var(--plum);box-shadow:inset 0 0 0 0 var(--plum);transition:box-shadow .2s,background-color .2s,transform .16s cubic-bezier(.2,.8,.2,1)}
+.ctile:active{transform:scale(.98)}
+.ctile .ci{flex:none;width:52px;height:52px;border-radius:16px;background:#fff;display:flex;align-items:center;justify-content:center}
+.ctile .ci svg{width:28px;height:28px}
+.ctile .ct{flex:1;display:flex;flex-direction:column;gap:3px}
+.ctile .ct b{font:800 19px 'Bricolage Grotesque',sans-serif;letter-spacing:-.01em}
+.ctile .ct span{font-size:14px;line-height:1.3;color:var(--mute)}
+.ctile .rad{flex:none;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 2px #CDBFD2;background:#fff;position:relative;transition:box-shadow .2s}
+.ctile[aria-checked=true]{background:#FFF4DC;box-shadow:inset 0 0 0 3px var(--plum)}
+.ctile[aria-checked=true] .rad{box-shadow:inset 0 0 0 7px var(--plum)}
+#s-who .cta{margin-top:auto}
 </style>
 </head>
 <body>
@@ -743,9 +757,9 @@ h1{letter-spacing:-.025em}
     <h1>Say it in person<span class="fs">.</span></h1>
     <p>Record a message. They see you life-size in their room.</p>
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You recorded a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
-    <button class="cta" data-go="s-occ">Make a card</button>
+    <button class="cta" data-go="s-occ">Start a moment</button>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver">Trial, Version 57</span>
+    <span class="ver">Trial, Version 58</span>
   </div>
 </section>
 
@@ -762,10 +776,20 @@ h1{letter-spacing:-.025em}
   <label class="lbl" for="who">Who's it for?</label>
   <div class="field"><input id="who" placeholder="Mum" autocomplete="off"></div>
   <div class="grid" id="occ"></div>
-  <button class="cta" id="occNext">Next: add a gift</button>
+  <button class="cta" id="occNext">Next</button>
 </section>
 
 
+<section class="scr" id="s-who">
+  <div class="top"><button class="back" data-go="s-occ" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="tsp"></span></div>
+  <h1>Anyone joining in<span class="fs">.</span></h1>
+  <p class="sub">Friends and family can add their own message from wherever they are.</p>
+  <div class="wtiles" role="radiogroup" aria-label="Anyone joining in">
+    <button class="ctile" role="radio" aria-checked="false" data-g="true"><span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.5-3.2 2.7-5 5.5-5s5 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.2c2.4.1 4 1.6 4.4 4.3"/></svg></span><span class="ct"><b>Yes, invite them</b><span>They record their bit from a link. You all appear together.</span></span><i class="rad"></i></button>
+    <button class="ctile" role="radio" aria-checked="false" data-g="false"><span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.6-3.8 3.3-6 7-6s6.4 2.2 7 6"/></svg></span><span class="ct"><b>Not this time</b><span>Just who's here with you now.</span></span><i class="rad"></i></button>
+  </div>
+  <button class="cta" id="whoNext" disabled>Next</button>
+</section>
 <section class="scr" id="s-gift">
   <div class="top"><button class="back" id="gBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="tsp"></span></div>
   <div class="ghero" id="gHero" aria-hidden="true"></div>
@@ -813,12 +837,12 @@ h1{letter-spacing:-.025em}
     <div class="dtray" id="dScenes"></div>
     <div class="dnum" id="dnumw" hidden><label for="dnum">Which number?</label><input id="dnum" inputmode="numeric" maxlength="3" placeholder="6" autocomplete="off"></div>
     <div class="dtray" id="dProps" hidden></div>
-    <button class="cta" id="dNext">Next: your card</button>
+    <button class="cta" id="dNext">Next</button>
   </div>
 </section>
 
 <section class="scr" id="s-go">
-  <div class="top gtop"><button class="back" id="goBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="gttl">Your card</span><span style="width:44px"></span></div>
+  <div class="top gtop"><button class="back" id="goBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="gttl">Your moment</span><span style="width:44px"></span></div>
   <button class="gcard" id="gcover" aria-label="Watch it back"><span class="gplay"><i></i>Watch it back</span><span class="gct" hidden><b id="gHead"></b><span id="gFrom"></span></span></button>
   <div class="gchips">
     <button data-edit="frame"><em><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="7" y="6" width="27" height="31" rx="4" fill="#E9C9D2" transform="translate(1 1)"/><rect x="7" y="6" width="27" height="31" rx="4" fill="#FFFCF8"/><rect x="10.5" y="9.5" width="20" height="17" rx="2" fill="#9ED8F5"/><path d="M10.5 22l6-5 5 4 3-2 6 4v3.5h-20z" fill="#5FAF7E"/><circle cx="25" cy="14" r="2.6" fill="#FFB82E"/><rect x="11" y="29.5" width="13" height="2.6" rx="1.3" fill="#2D1838"/><circle cx="26.5" cy="30.8" r="1.5" fill="#F5476A"/></svg></em><span>Frame<b id="cFrame"></b></span></button>
@@ -826,7 +850,7 @@ h1{letter-spacing:-.025em}
     <button data-edit="height"><em><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="13" y="4" width="14" height="33" rx="4" fill="#E0961A" transform="translate(1 1)"/><rect x="13" y="4" width="14" height="33" rx="4" fill="#FFB82E"/><path d="M13 10h6M13 16h4M13 22h6M13 28h4" stroke="#2D1838" stroke-width="2" stroke-linecap="round"/></svg></em><span>Height<b id="cHeight"></b></span></button>
     <button data-edit="trim"><em><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="11" width="32" height="19" rx="4" fill="#2D1838"/><rect x="8" y="15" width="7" height="11" rx="1.5" fill="#9ED8F5"/><rect x="16.5" y="15" width="7" height="11" rx="1.5" fill="#F98BA0"/><rect x="25" y="15" width="7" height="11" rx="1.5" fill="#9ED8F5"/><path d="M9 9h-3v23h3M31 9h3v23h-3" stroke="#FFB82E" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></em><span>Length<b id="cTrim"></b></span></button>
   </div>
-  <button class="gthx" id="gthx"><em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></em><span><b id="thxT">Sign your card</b><span id="thxS">Add your name</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
+  <button class="gthx" id="gthx"><em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></em><span><b id="thxT">Add your name</b><span id="thxS">So they know who it’s from</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
   <button class="gthx ggrp" id="ggrp"><em><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/></svg></em><span><b id="grpT">Add more people</b><span id="grpS">Friends record their own part from a link</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
   <p class="err" id="msg2"></p>
   <button class="cta send" id="send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 17-3-7z"/></svg><span id="sendT">Send it</span></button>
@@ -834,8 +858,8 @@ h1{letter-spacing:-.025em}
   <p class="gdemo" id="sendNote">Trial: for now this shares your video file.</p>
   <div class="tsheet" id="tsheet" hidden><div class="tsbg" id="tsbg"></div><div class="tsin">
     <div class="grab"></div>
-    <h2 id="tsT">Sign your card</h2>
-    <p class="sub" id="tsS">Your name goes on the card. Add your number and Mum can ring or message you straight after.</p>
+    <h2 id="tsT">Add your name</h2>
+    <p class="sub" id="tsS">Your name goes with your message. Add your number and Mum can ring or message you straight after.</p>
     <label class="lbl" for="fname">Your name</label>
     <div class="field"><input id="fname" placeholder="Sam" autocomplete="given-name"></div>
     <label class="lbl" for="fphone">Your mobile number (optional)</label>
@@ -850,7 +874,7 @@ h1{letter-spacing:-.025em}
   <div class="tsheet" id="fsheet" hidden><div class="tsbg" id="fbg"></div><div class="tsin">
     <div class="grab"></div>
     <h2>Pick a frame<span class="fs">.</span></h2>
-    <p class="sub">We chose one for the occasion. It goes on the card and on the clip they save.</p>
+    <p class="sub">We chose one for the occasion. It frames your message and the clip they save.</p>
     <div class="fgrid" id="fgrid" role="radiogroup" aria-label="Frame"></div>
     <button class="cta" id="fDone">Done</button>
   </div></div>
@@ -883,7 +907,7 @@ h1{letter-spacing:-.025em}
 </section>
 <section class="scr" id="s-join">
   <div class="dhero" id="dJoin" aria-hidden="true"></div>
-  <h1 class="jh" id="jT">Join the card<span class="fs">.</span></h1>
+  <h1 class="jh" id="jT">Join in<span class="fs">.</span></h1>
   <p class="sub jsub" id="jS"></p>
   <div class="jfaces" id="jFaces"></div>
   <p class="err" id="msg4"></p>
@@ -904,7 +928,7 @@ h1{letter-spacing:-.025em}
     </div>
     <button class="glink jwatch" id="jWatch">Watch my part back</button>
     <p class="err" id="msg5"></p>
-    <button class="cta" id="jAdd">Add me to the card</button>
+    <button class="cta" id="jAdd">Add me in</button>
   </div>
   <div class="jwrap jok" id="jOk" hidden>
     <div class="dhero" id="dJok" aria-hidden="true"></div>
@@ -918,13 +942,13 @@ h1{letter-spacing:-.025em}
   <div class="ohd" id="ohd"><b id="oT">Mum, Sam has something for you<span class="fs">.</span></b></div>
   <div class="ostage">
     <div class="oglow" id="oglow"></div>
-    <button class="envl" id="envl" aria-label="Open my card">
+    <button class="envl" id="envl" aria-label="Open my message">
       <span class="eshadow" id="eshadow"></span>
       <span class="ebody" id="ebody"><span class="eback"></span><span class="ecard" id="ecard"></span><span class="efront"><svg viewBox="0 0 240 152" preserveAspectRatio="none" aria-hidden="true"><path d="M0.5 151.5 L102 70 M239.5 151.5 L138 70"/></svg></span><span class="eflap" id="eflap"><svg viewBox="0 0 240 84" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0.6 L120 83 L240 0.6"/></svg></span></span>
     </button>
   </div>
   <p class="opill" id="opill">Sound on for this one</p>
-  <button class="cta" id="oOpen">Open my card</button>
+  <button class="cta" id="oOpen">Open my message</button>
   <p class="ocam" id="ocam">Your camera shows them in your room. Nothing is recorded or sent.</p>
   <div class="obloom" id="obloom"></div>
 </section>
@@ -946,7 +970,7 @@ h1{letter-spacing:-.025em}
     <button class="tk" id="tSaveAR" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3.2"/></svg><span>The moment in your room</span></button>
   </div>
   <button class="tagain" id="tAgain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg>Watch it again</button>
-  <button class="tback" data-go="s-welcome"><span class="tbdot" id="dBack" aria-hidden="true"></span><span><b>Send one back<span class="fs">.</span></b><small>Make your own card in a minute</small></span></button>
+  <button class="tback" data-go="s-welcome"><span class="tbdot" id="dBack" aria-hidden="true"></span><span><b>Send one back<span class="fs">.</span></b><small>Make your own in a minute</small></span></button>
 </section>
 
 <div class="tuck" id="tuck" hidden aria-live="polite">
@@ -1003,7 +1027,7 @@ h1{letter-spacing:-.025em}
       <div class="gcdot" id="gcDot" aria-hidden="true"></div>
       <p class="gfor" id="gFor">A gift for you</p>
       <p class="gamt" id="gAmt">£20</p>
-      <p class="gwhat" id="gWhat">Coffee gift card</p>
+      <p class="gwhat" id="gWhat">Coffee gift</p>
       <p class="gnote" id="gNote"></p>
       <div class="gcode"><span>Code</span><b id="gCode">DEMO-0000</b></div>
       <button class="gclaim" id="gClaim">Claim my gift</button>
@@ -1019,6 +1043,6 @@ h1{letter-spacing:-.025em}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=57"></script>
+<script type="module" src="./app.js?v=58"></script>
 </body>
 </html>
