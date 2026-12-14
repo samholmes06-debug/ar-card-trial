@@ -3,8 +3,8 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=64';
-import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=64';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=65';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=65';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -210,7 +210,7 @@ $('exX').onclick = exClose; $('exGo').onclick = () => { exClose(); go('s-occ'); 
 const frameKey = () => st.frame || st.occ;
 const cardTitle = () => { const who = $('who').value.trim(), h = HEAD[st.occ] || 'Hello'; return who ? `${h}, ${who}` : h; };
 const cardFrom = () => { const me = $('fname').value.trim(); return me ? `from ${me}` : ''; };
-let still = null, coverKey = '';
+let still = null, coverKey = '', cutS = null, cutS2 = null;
 const fontsP = Promise.all([document.fonts.load("800 40px 'Bricolage Grotesque'"), document.fonts.load("500 20px 'DM Sans'")]).catch(() => {});
 async function grabStill() {
   const b = srcOriginal || srcFile; if (!b) return null;
@@ -226,14 +226,40 @@ async function grabStill() {
   } catch (e) { console.warn('still', e); } finally { URL.revokeObjectURL(v.src); }
   return still;
 }
+function bbOf(c) {
+  if (c.bb !== undefined) return c.bb;
+  const w = 96, h = Math.max(8, Math.round(96 * c.height / c.width)), t = document.createElement('canvas'); t.width = w; t.height = h;
+  const x = t.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data; let x0 = w, x1 = -1, y0 = h, y1 = -1;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (d[(j * w + i) * 4 + 3] > 100) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
+  if (x1 < 0 || y1 - y0 < h * 0.25) return c.bb = null;
+  const px = 0.02, kx = c.width / w, ky = c.height / h;
+  const X0 = Math.max(0, (x0 - px * w) * kx), Y0 = Math.max(0, (y0 - px * h) * ky), X1 = Math.min(c.width, (x1 + 1 + px * w) * kx), Y1 = Math.min(c.height, (y1 + 1 + px * h) * ky);
+  return c.bb = { x: X0, y: Y0, w: X1 - X0, h: Math.min(c.height, y1 * ky + ky * 0.4) - Y0 };
+}
+const cutNow = () => cutS2 || cutS;
 function renderFrame(k, W, H, s) {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const L = drawFrame(g, W, H, k, cardTitle(), cardFrom());
-  if (s) drawPhoto(g, L, s.c, s.c.width, s.c.height, s.fx, s.fy); else { g.fillStyle = '#E9E1E6'; g.beginPath(); g.roundRect(L.x, L.y, L.w, L.h, L.r); g.fill(); }
+  const cs = cutNow(), bb = cs && bbOf(cs);
+  if (bb) drawBackdropPerson(g, L, k, cs, bb);
+  else if (s) drawPhoto(g, L, s.c, s.c.width, s.c.height, s.fx, s.fy); else { g.fillStyle = '#E9E1E6'; g.beginPath(); g.roundRect(L.x, L.y, L.w, L.h, L.r); g.fill(); }
   return c;
 }
+// a full-quality still of the person from the server's cut-out
+async function bgStill(file) {
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.src = URL.createObjectURL(file);
+  try {
+    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = no; setTimeout(no, 8000); });
+    const t = Math.min((v.duration || 1) - 0.05, Math.max(0.1, (video && video.dur ? video.dur : v.duration) * 0.35));
+    await new Promise(ok => { v.onseeked = ok; v.currentTime = t; setTimeout(ok, 3000); });
+    const vw = v.videoWidth, vh = v.videoHeight, H = Math.min(1100, vh), W = Math.round(H * vw / vh), c = document.createElement('canvas'); c.width = W; c.height = H;
+    c.getContext('2d').drawImage(v, 0, 0, W, H);
+    if (bbOf(c)) { cutS2 = c; coverKey = ''; refreshCover(); }
+  } catch (e) { console.warn('bgStill', e); } finally { URL.revokeObjectURL(v.src); }
+}
 async function refreshCover() {
-  const key = [frameKey(), cardTitle(), cardFrom(), srcOriginal || srcFile ? twinJob : 0, trim.tin].join('|');
+  const key = [frameKey(), cardTitle(), cardFrom(), srcOriginal || srcFile ? twinJob : 0, trim.tin, cutS2 ? 2 : cutS ? 1 : 0].join('|');
   if (key === coverKey && coverURL) return; coverKey = key;
   await fontsP; const s = await grabStill(); if (key !== coverKey) return;
   coverURL = renderFrame(frameKey(), 600, 1000, s).toDataURL('image/jpeg', 0.88);
@@ -323,8 +349,19 @@ async function sendCard() {
     if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], text });
     else if (navigator.share) await navigator.share({ text });
     else saveBlob(b, 'message');
+    showSent();
   } catch (e) { if (!e || e.name !== 'AbortError') console.warn(e); }
 }
+function showSent() {
+  const who = $('who').value.trim();
+  $('scov').src = coverURL || ''; fstop($('sentH'), who ? `Sent to ${who}` : 'Sent');
+  $('dSent').innerHTML = dSvg(DOTX.aww); const cf = $('cfx'); cf.innerHTML = '';
+  const cols = ['#F5476A', '#FFB82E', '#9ED8F5', '#B79AE0', '#5FAF7E', '#FF7A8E'];
+  for (let n = 0; n < 46; n++) { const i = document.createElement('i'); if (n % 3 === 0) i.className = 'sq'; i.style.cssText = `left:${Math.random() * 100}%;background:${cols[n % cols.length]};--r:${(Math.random() * 900 - 450) | 0}deg;animation-duration:${(2.4 + Math.random() * 2.2).toFixed(2)}s;animation-delay:${(Math.random() * 0.9).toFixed(2)}s`; cf.appendChild(i); }
+  $('sentov').hidden = false; buzz([10, 40, 10]);
+}
+$('sentBack').onclick = () => { $('sentov').hidden = true; };
+$('sentAgain').onclick = () => { $('sentov').hidden = true; location.reload(); };
 $('send').onclick = sendCard;
 ['fname', 'fphone', 'fcall'].forEach(id => $(id).addEventListener('input', thxRow));
 $('gcover').onclick = () => startBtn.click();
@@ -592,7 +629,7 @@ async function bgCutout(blob, tok) {
     const v = await (await fetch(res.url)).blob();
     if (tok !== twinJob) return;
     bg.p = 0.97; bgUI();
-    bg.file = new File([v], 'twin.' + (/webm/.test(v.type) ? 'webm' : 'mp4'), { type: v.type || 'video/webm' });
+    bg.file = new File([v], 'twin.' + (/webm/.test(v.type) ? 'webm' : 'mp4'), { type: v.type || 'video/webm' }); bgStill(bg.file);
     trySwap();
   } catch (e) {
     if (tok !== twinJob) return;
@@ -631,7 +668,7 @@ function bgUI() {
   // "See it in my room" waits for the full-quality twin
   const sb = $('start');
   if (run) { sb.disabled = true; sb.textContent = `Finishing in full quality, ${pct}`; sb.classList.add('wait'); }
-  else { if (sb.classList.contains('wait')) { sb.disabled = false; sb.textContent = 'Preview it in my room'; sb.classList.remove('wait'); } }
+  else { if (sb.classList.contains('wait')) { sb.disabled = false; sb.textContent = 'Preview in your room'; sb.classList.remove('wait'); } }
 }
 let twinJob = 0, srcOriginal = null;
 
@@ -639,7 +676,7 @@ function drawDot() { const d = DOT[st.occ] || DOT.justbecause, v = '-10 -10 260 
 $('dWel').innerHTML = dSvg(DOTX.wave); $('dThx').innerHTML = dSvg(DOTX.aww); $('s-welcome').classList.add('enter'); setTimeout(() => $('s-welcome').classList.remove('enter'), 1600);
 async function prepare(file, knownDur, isPro) {
   pro = isPro || false; stdy = null;
-  msg(''); ready = false; frames = []; stats = null; thumbs = []; peaks = null; talk = null; guess = null; srcFile = pro === 'alpha' && srcOriginal ? srcOriginal : file;
+  msg(''); ready = false; frames = []; cutS = null; cutS2 = null; coverKey = ''; stats = null; thumbs = []; peaks = null; talk = null; guess = null; srcFile = pro === 'alpha' && srcOriginal ? srcOriginal : file;
   nextBtn.disabled = true; nextBtn.textContent = 'Getting it ready…';
   go('s-you'); $('prev').classList.remove('done'); $('prev').classList.add('busy'); $('mkerr').hidden = true; fstop($('pst'), 'Making the magic happen'); $('pb').style.width = '0';
   clearTimeout(makeTwin.nt); makeTwin.nt = setTimeout(() => { if ($('prev').classList.contains('busy')) fstop($('pst'), 'Wrapping it up…'); }, 4500);
@@ -690,6 +727,13 @@ function cutOut(seg) {
     pc.height = Math.round(pc.width * video.videoHeight / vW());
     const vw = vW(), vh = video.videoHeight;
     let last = -1, lastTs = 0, finished = false;
+    const snap = t => {
+      if (cutS || t < Math.min(0.9, (video.dur || 3) * 0.35)) return;
+      const H = Math.min(900, vh), W = Math.round(H * vw / vh), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+      if (pro === 'alpha') g.drawImage(video, 0, 0, vw, vh, 0, 0, W, H);
+      else { g.drawImage(mc, 0, 0, W, H); g.globalCompositeOperation = 'source-in'; g.drawImage(video, 0, 0, vw, vh, 0, 0, W, H); }
+      if (bbOf(c)) cutS = c;
+    };
     const onFrame = (now, meta) => {
       if (finished) return;
       const t = meta.mediaTime;
@@ -702,7 +746,7 @@ function cutOut(seg) {
           const d = mx.getImageData(0, 0, MS, MS).data, m = new Uint8Array(MS * MS);
           for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3];
           frames.push({ t, m });
-          px.globalCompositeOperation = 'copy'; px.drawImage(video, 0, 0, vw, vh, 0, 0, pc.width, pc.height);
+          px.globalCompositeOperation = 'copy'; px.drawImage(video, 0, 0, vw, vh, 0, 0, pc.width, pc.height); snap(t);
         } else if (pro) {
           // the mask is already in the video (right half): just read it
           mx.globalCompositeOperation = 'copy'; mx.drawImage(video, vw, 0, vw, vh, 0, 0, MS, MS);
@@ -711,7 +755,7 @@ function cutOut(seg) {
           frames.push({ t, m });
           mx.putImageData(img, 0, 0);
           px.globalCompositeOperation = 'copy'; px.drawImage(mc, 0, 0, pc.width, pc.height);
-          px.globalCompositeOperation = 'source-in'; px.drawImage(video, 0, 0, vw, vh, 0, 0, pc.width, pc.height);
+          px.globalCompositeOperation = 'source-in'; px.drawImage(video, 0, 0, vw, vh, 0, 0, pc.width, pc.height); snap(t);
         } else {
         lastTs = segTs = Math.max(segTs + 1, Math.round(performance.now()));
         segFrame(seg, video, lastTs, pp => {
@@ -724,7 +768,7 @@ function cutOut(seg) {
           // preview: video drawn only where the person is
           mx.putImageData(img, 0, 0);
           px.globalCompositeOperation = 'copy'; px.drawImage(mc, 0, 0, pc.width, pc.height);
-          px.globalCompositeOperation = 'source-in'; px.drawImage(video, 0, 0, pc.width, pc.height);
+          px.globalCompositeOperation = 'source-in'; px.drawImage(video, 0, 0, pc.width, pc.height); snap(t);
         });
         }
         fstop($('pst'), 'Making the magic happen');
@@ -1239,6 +1283,7 @@ function steady(f) {
     person.position.set((0.5 - stats.cx) * W * k, stdy.headY - (0.5 - top) * H * k, 0);
   }
 }
+let arBase = 1.7, arSh = [], szT = 0;
 let renderer, scene, camera, reticle, hitSrc, world, personPivot, person, maskTex, propsRoot, anim = [];
 let roomLight = null, lightK = 1, placed = false, session = null, envelope = null, giftOpen = false, hinted = false, lastVT = 0, ctrl = null, giftCode = '', confettiReset = () => {}, searchT = 0;
 
@@ -1325,7 +1370,7 @@ function buildWorld() {
   person.position.set((0.5 - s.cx) * W, H / 2 - (1 - s.bot) * H, 0);
   person.renderOrder = 2;
   personPivot = new THREE.Group(); personPivot.add(person); world.add(personPivot);
-  personPivot.userData = { W, H };
+  personPivot.userData = { W, H }; arBase = st.height;
 
   // soft shadow on the floor
   const sc = document.createElement('canvas'); sc.width = sc.height = 128;
@@ -1333,11 +1378,11 @@ function buildWorld() {
   g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); sx.fillStyle = g; sx.fillRect(0, 0, 128, 128);
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.5).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
-  sh.position.y = 0.003; world.add(sh);
+  sh.position.y = 0.003; world.add(sh); arSh = [sh];
   // a tighter, darker shadow right under the feet so they look planted on the floor
   const sh2 = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.2).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ map: sh.material.map, transparent: true, opacity: 0.8, depthWrite: false }));
-  sh2.position.y = 0.004; world.add(sh2);
+  sh2.position.y = 0.004; world.add(sh2); arSh.push(sh2);
   }
 
   // the scene, sized to the person (a garland that frames an adult would swallow a child)
@@ -2125,9 +2170,25 @@ function place(auto) {
   $('tilt').hidden = true; $('bAnyway').hidden = true; ov.classList.remove('finding'); if (envelope) envelope.visible = false;
   tip.textContent = 'Walk round. They\'re really here.';
   setTimeout(() => { if (placed) tip.parentElement.style.display = 'none'; }, 2500);
-  playMessage();
+  playMessage(); setTimeout(szChip, 1200);
 }
 
+
+// size not right? adjust live in the room
+function arSize(m) {
+  setHeight(m);
+  const k = st.height / arBase;
+  personPivot.scale.setScalar(k); arSh.forEach(s => s.scale.setScalar(k));
+  $('zslide').value = Math.round(st.height * 100);
+  const cm = Math.round(st.height * 100); $('zval').textContent = st.height >= 1 ? st.height.toFixed(2).replace(/0$/, '') + ' m' : cm + ' cm';
+  $('zpres').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', Math.abs(+b.dataset.h - st.height) < 0.005));
+}
+function szOpen() { $('szchip').hidden = true; clearTimeout(szT); $('more').hidden = true; $('bMore').setAttribute('aria-expanded', false); arSize(st.height); $('szs').hidden = false; buzz(8); }
+function szChip() { if (!placed || !$('szs').hidden) return; $('szchip').hidden = false; clearTimeout(szT); szT = setTimeout(() => { $('szchip').hidden = true; }, 9000); }
+$('szchip').onclick = szOpen; $('bSize').onclick = szOpen;
+$('zDone').onclick = () => { $('szs').hidden = true; buzz(8); };
+$('zpres').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b) { buzz(8); arSize(+b.dataset.h); } });
+$('zslide').addEventListener('input', () => arSize(+$('zslide').value / 100));
 $('bMove').onclick = () => { $('more').hidden = true; $('bMore').setAttribute('aria-expanded', false); $('gcard').classList.remove('on'); placed = false; world.visible = false; tip.parentElement.style.display = ''; tip.textContent = 'Tap the floor where they should stand'; autoPlace = false; video.pause(); ov.classList.add('finding'); searchT = 0; };
 $('bMore').onclick = () => { const open = $('more').hidden; $('more').hidden = !open; $('bMore').setAttribute('aria-expanded', open); buzz(6); };
 // No floor found: stand them a conversation distance away, at a typical standing height below the phone
@@ -2195,13 +2256,13 @@ function ukToIntl(n) {
   return d.length >= 8 ? d : '';
 }
 function showThanks() {
-  const name = G.on ? groupNames() : $('fname').value.trim() || 'them', num = ukToIntl($('fphone').value), link = $('fcall').value.trim();
+  const name = G.on ? groupNames() : $('fname').value.trim() || 'them', num = ukToIntl($('fphone').value), link = '';
   fstop($('tTitle'), name === 'them' ? 'That was for you' : `That was from ${name}`);
-  const okLink = /^https:\/\/call\.whatsapp\.com\//.test(link);
-  $('tVideo').hidden = !okLink; if (okLink) $('tVideo').href = link;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), okLink = false;
+  $('tVideo').hidden = !(num && ios); if (num && ios) $('tVideo').href = `facetime:+${num}`;
   $('tWa').hidden = !num; if (num) $('tWa').href = `https://wa.me/${num}?text=${encodeURIComponent('Thank you for dropping in! That was lovely x')}`;
   $('tRing').hidden = !num; if (num) $('tRing').href = `tel:+${num}`;
-  const can = okLink || !!num;
+  const can = !!num;
   $('tThanks').hidden = !can; $('tNone').hidden = can;
   const hasGift = st.gift !== 'none' && GIFTS[st.gift];
   $('tVch').hidden = !hasGift;

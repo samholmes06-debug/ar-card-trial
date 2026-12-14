@@ -369,7 +369,7 @@ input[type=file]{display:none}
 .clens button{border:0;border-radius:999px;min-height:44px;padding:0 18px;font-weight:700;font-size:15px;background:var(--plum);color:var(--paper)}
 .ctime{position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;font-weight:700;font-variant-numeric:tabular-nums;color:#fff;background:rgba(0,0,0,.45);padding:3px 10px;border-radius:999px;transition:background .3s}.ctime:empty{display:none}.ctime.good{background:#2e9e5b}.ctime.late{background:#d98a1c}
 #ov{display:none;position:fixed;inset:0;pointer-events:none;font-family:'DM Sans',sans-serif}
-#ov .top2{position:absolute;top:calc(16px + env(safe-area-inset-top));left:16px;right:16px;text-align:center}
+#ov .top2{position:absolute;top:calc(76px + env(safe-area-inset-top));left:16px;right:16px;text-align:center}
 #ov .tip{display:inline-block;background:var(--plum);color:var(--paper);padding:11px 18px;border-radius:999px;font-weight:700}
 #ov .bot{position:absolute;left:12px;right:12px;bottom:calc(24px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 #ov button{pointer-events:auto;border:0;border-radius:999px;padding:12px 18px;min-height:48px;font-weight:700;font-size:15px;background:var(--plum);color:var(--paper)}
@@ -798,8 +798,8 @@ h1{letter-spacing:-.025em}
 #s-go .gthx{padding:12px 16px}
 #s-go .gthx i{margin-left:auto}
 #s-go .gplay{top:50%!important;bottom:auto!important;right:0!important;left:0!important;margin:0 auto;width:112px;transform:translateY(-50%);white-space:normal;flex-direction:column;gap:6px;text-align:center;line-height:1.15;border-radius:22px;font-size:14px;padding:12px 10px;box-shadow:0 6px 16px rgba(0,0,0,.25)}
-#s-go .gcard{height:min(30vh,270px)!important}
-#s-go .gdot{height:70px;margin-bottom:-26px}#s-go .gdot svg{width:84px;height:84px}
+#s-go .gcard{height:min(24vh,220px)!important}
+#s-go .gdot{height:70px;margin-bottom:-26px;--ch:min(24vh,220px);transform:translateX(calc(var(--ch)*.3 - 50px))}#s-go .gdot svg{width:84px;height:84px}
 #s-go .gthx{padding:9px 16px;border-radius:18px}#s-go .gthx b{font-size:15.5px}#s-go .gthx span span{font-size:13.5px}
 #s-go .gchips{gap:8px}
 #s-go .gtitle p{font-size:14.5px}
@@ -816,6 +816,33 @@ h1{letter-spacing:-.025em}
 .fname{font:800 28px 'Bricolage Grotesque',sans-serif;letter-spacing:-.025em;margin:8px 0 0;text-align:center}
 .fhint{margin:4px 0 14px;font-size:15px;color:var(--mute);text-align:center}
 .fpage .cta{width:100%;margin-top:0}
+
+/* v65 */
+.cta.line{background:none;box-shadow:inset 0 0 0 2px var(--plum);margin-top:0}
+#s-go #start{margin-top:auto;min-height:50px}#s-go #send{min-height:52px}#s-go #send{margin-top:0}
+#s-go #start.wait{opacity:.7}
+.tb.line#tSave{background:var(--gold);box-shadow:none}
+#ov .szchip{position:absolute;left:50%;transform:translateX(-50%);top:calc(124px + env(safe-area-inset-top));background:rgba(25,12,32,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;border:0;border-radius:999px;font:700 14px 'DM Sans',sans-serif;padding:10px 16px;min-height:44px;white-space:nowrap;animation:rise .3s cubic-bezier(.2,.8,.2,1) both}
+#ov .szchip[hidden],#ov .szs[hidden]{display:none}
+#ov .szs{position:absolute;inset:0;display:flex;align-items:flex-end}
+#ov .szin{width:100%;background:var(--paper);border-radius:28px 28px 0 0;padding:10px 20px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;animation:rise .3s cubic-bezier(.2,.8,.2,1) both;box-shadow:0 -10px 40px rgba(25,12,32,.3)}
+#ov .szin h2{margin:0;font:800 24px 'Bricolage Grotesque',sans-serif;color:var(--plum);text-align:center}
+#ov .szin .grab{width:40px;height:4px;border-radius:2px;background:#E3D8DE;margin:0 auto}
+#zslide{width:100%;accent-color:#2D1838;height:32px}
+.sentov{position:fixed;inset:0;z-index:60;background:var(--paper);display:flex;flex-direction:column;align-items:center;gap:12px;padding:calc(28px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));overflow:hidden;animation:rise .35s cubic-bezier(.2,.8,.2,1) both}
+.sentov[hidden]{display:none}
+.sentov .scov{height:min(40vh,340px);aspect-ratio:.6;border-radius:14px;box-shadow:0 16px 32px rgba(45,24,56,.25);transform:rotate(-1.5deg);background:#F3ECEF;object-fit:cover}
+.sentov .sdot{height:0;position:relative;width:min(40vh,340px);z-index:3}
+.sentov h1{font:800 38px 'Bricolage Grotesque',sans-serif;color:var(--plum);margin:10px 0 0;text-align:center}
+.sentov p{margin:0 0 auto;color:var(--mute);font-size:16px;text-align:center}
+.sentov .cta{flex:none;margin-top:0}
+.cfx{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+.cfx i{position:absolute;top:-24px;width:10px;height:16px;border-radius:2px;animation:cfall linear forwards}
+.cfx i.sq{width:7px;height:20px;border-radius:5px}
+@keyframes cfall{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(112vh) rotate(var(--r))}}
+@media (prefers-reduced-motion:reduce){.cfx{display:none}}
+.sentov .sdot svg{position:absolute;right:0;top:-22px;width:84px;height:84px;overflow:visible}
+.sentov .sdot{margin-top:auto}
 </style>
 </head>
 <body>
@@ -831,7 +858,7 @@ h1{letter-spacing:-.025em}
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You recorded a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ">Start a moment</button>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver">Trial, Version 64</span>
+    <span class="ver">Trial, Version 65</span>
   </div>
 </section>
 
@@ -917,7 +944,7 @@ h1{letter-spacing:-.025em}
   <div class="top"><button class="back" id="goBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
   <div class="gtitle"><h1 id="goH">Ready to go<span class="fs">.</span></h1><p id="goS">This is what they find first. Try it in your room before you send.</p></div>
   <div class="gdot" id="dGo" aria-hidden="true"></div>
-  <button class="gcard" id="gcover" aria-label="Preview in your room"><span class="gplay"><i></i>Preview in your room</span><span class="gct" hidden><b id="gHead"></b><span id="gFrom"></span></span></button>
+  <button class="gcard" id="gcover" aria-label="Preview in your room"><span class="gct" hidden><b id="gHead"></b><span id="gFrom"></span></span></button>
   <div class="gchips">
     <button data-edit="frame"><em><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="7" y="6" width="27" height="31" rx="4" fill="#E9C9D2" transform="translate(1 1)"/><rect x="7" y="6" width="27" height="31" rx="4" fill="#FFFCF8"/><rect x="10.5" y="9.5" width="20" height="17" rx="2" fill="#9ED8F5"/><path d="M10.5 22l6-5 5 4 3-2 6 4v3.5h-20z" fill="#5FAF7E"/><circle cx="25" cy="14" r="2.6" fill="#FFB82E"/><rect x="11" y="29.5" width="13" height="2.6" rx="1.3" fill="#2D1838"/><circle cx="26.5" cy="30.8" r="1.5" fill="#F5476A"/></svg></em><span>Frame<b id="cFrame"></b></span></button>
     <button data-edit="gift"><em><svg viewBox="0 0 40 40" aria-hidden="true" id="cGiftIc"><rect x="7" y="16" width="26" height="19" rx="4" fill="#D93358"/><rect x="7" y="14" width="26" height="19" rx="4" fill="#F5476A"/><rect x="17.5" y="14" width="5" height="19" fill="#FFB82E"/><rect x="5" y="11" width="30" height="7" rx="3" fill="#FF7A8E"/><path d="M20 11 q-9 -11 -11 -2 q2 4 11 2 q9 2 11 -2 q-2 -9 -11 2z" fill="#FFB82E"/></svg></em><span>Gift<b id="cGift"></b></span></button>
@@ -927,8 +954,8 @@ h1{letter-spacing:-.025em}
   <button class="gthx" id="gthx"><span><b id="thxT">Add your name</b><span id="thxS">So they know who it’s from</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
   <button class="gthx ggrp" id="ggrp"><span><b id="grpT">Add more people</b><span id="grpS">Friends record their own part from a link</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
   <p class="err" id="msg2"></p>
+  <button class="cta line" id="start">Preview in your room</button>
   <button class="cta send" id="send"><span id="sendT">Deliver it</span></button>
-  <button class="glink gprev" id="start" hidden>Preview in your room</button>
   <p class="gdemo" id="sendNote">Trial: for now this shares your video file.</p>
   <div class="tsheet" id="tsheet" hidden><div class="tsbg" id="tsbg"></div><div class="tsin">
     <div class="grab"></div>
@@ -938,13 +965,15 @@ h1{letter-spacing:-.025em}
     <div class="field"><input id="fname" placeholder="Sam" autocomplete="given-name"></div>
     <label class="lbl" for="fphone">Your mobile number (optional)</label>
     <div class="field"><input id="fphone" type="tel" inputmode="tel" placeholder="07700 900123" autocomplete="tel"></div>
-    <details class="more"><summary>Add a WhatsApp video call link (optional)</summary>
-      <p class="sub" style="font-size:14px;margin:8px 0">In WhatsApp, open Calls, tap Create call link, choose Video, then copy the link and paste it here. Tapping it starts a video call with you.</p>
-      <div class="field"><input id="fcall" type="url" placeholder="https://call.whatsapp.com/video/…" autocomplete="off"></div>
-    </details>
-    <div class="tsprev"><span id="pvRing">Ring you</span><span>Message</span></div>
+    <input id="fcall" type="hidden"><span id="pvRing" hidden></span>
     <button class="cta" id="tsDone" style="margin-top:4px">Done</button>
   </div></div>
+  <div class="sentov" id="sentov" hidden><div class="cfx" id="cfx" aria-hidden="true"></div>
+    <div class="sdot" id="dSent" aria-hidden="true"></div>
+    <img class="scov" id="scov" alt="">
+    <h1 id="sentH">Sent<span class="fs">.</span></h1><p id="sentS">They'll find it when they open it.</p>
+    <button class="cta" id="sentAgain">Make another</button><button class="cta line" id="sentBack">Back to my message</button>
+  </div>
   <div class="fpage" id="fsheet" hidden>
     <button class="back" id="fBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <h2 class="fph">Pick a frame<span class="fs">.</span></h2>
@@ -1112,7 +1141,12 @@ h1{letter-spacing:-.025em}
     </div>
   </div>
   <div class="recok" id="recOk" hidden><b>Your clip is ready</b><span>The moment in your room, with sound.</span><div><button id="recSave">Save to phone</button><button id="recX">Not now</button></div></div>
-  <div class="more" id="more" hidden><button id="bMove">Move them</button><button id="bSound">Sound off</button></div>
+  <button class="szchip" id="szchip" hidden>Size not right? Adjust</button>
+  <div class="szs" id="szs" hidden><div class="szin"><div class="grab"></div><h2>How tall are they<span class="fs">.</span></h2>
+    <div class="hpres" id="zpres"><button data-h="1.7"><svg viewBox="0 0 22 36"><circle cx="11" cy="5" r="4.2"/><rect x="6" y="10.5" width="10" height="25" rx="4"/></svg>Grown-up</button><button data-h="1.2"><svg viewBox="0 0 22 36"><circle cx="11" cy="13" r="4.4"/><rect x="6.5" y="18.5" width="9" height="17" rx="4"/></svg>Child</button><button data-h="0.9"><svg viewBox="0 0 22 36"><circle cx="11" cy="19" r="4.6"/><rect x="7" y="24.5" width="8" height="11" rx="4"/></svg>Little one</button></div>
+    <div class="hval" id="zval"></div><input type="range" id="zslide" min="60" max="210" step="1" aria-label="Height in centimetres">
+    <button class="cta" id="zDone">Done</button></div></div>
+  <div class="more" id="more" hidden><button id="bSize">Change size</button><button id="bMove">Move them</button><button id="bSound">Sound off</button></div>
   <div class="bot" id="arbot">
     <button id="bAgain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg>Play again</button>
     <button id="bRec" hidden><i class="rdot"></i><span id="bRecT">Record this</span></button>
@@ -1120,6 +1154,6 @@ h1{letter-spacing:-.025em}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=64"></script>
+<script type="module" src="./app.js?v=65"></script>
 </body>
 </html>

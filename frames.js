@@ -120,3 +120,24 @@ export function drawPhoto(g, L, src, sw, sh, fx = 0.5, fy = 0.5) {
   dx = Math.min(L.x, Math.max(L.x + L.w - dw, dx)); dy = Math.min(L.y, Math.max(L.y + L.h - dh, dy));
   g.save(); rr(g, L.x, L.y, L.w, L.h, L.r); g.clip(); g.drawImage(src, dx, dy, dw, dh); g.restore();
 }
+
+// A still of the person (or people) on a soft backdrop that follows the frame colour,
+// standing on a floor with a realistic shadow. `cut` is a canvas with a see-through background.
+export const BACKDROP = { birthday: '#FBE3DC', christmas: '#CFE6DC', wedding: '#F6EBD0', newbaby: '#D5E8F6', newhome: '#FBE0C8', congrats: '#E3D6F2', thanks: '#F8D9E3', justbecause: '#EFE8EC' };
+const mix = (hex, to, a) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const x = p(hex), y = p(to); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * a)).join(',')})`; };
+export function drawBackdropPerson(g, L, k, cut, bb) {
+  const base = BACKDROP[k] || BACKDROP.justbecause;
+  g.save(); rr(g, L.x, L.y, L.w, L.h, L.r); g.clip();
+  const fl = L.y + L.h * 0.8;
+  let gr = g.createLinearGradient(0, L.y, 0, fl); gr.addColorStop(0, mix(base, '#FFFFFF', 0.55)); gr.addColorStop(1, base);
+  g.fillStyle = gr; g.fillRect(L.x, L.y, L.w, fl - L.y);
+  gr = g.createLinearGradient(0, fl, 0, L.y + L.h); gr.addColorStop(0, mix(base, '#2D1838', 0.07)); gr.addColorStop(1, mix(base, '#2D1838', 0.15));
+  g.fillStyle = gr; g.fillRect(L.x, fl, L.w, L.y + L.h - fl);
+  // person: fit inside the photo area, feet on the floor
+  const feet = L.y + L.h * 0.94, s = Math.min(L.h * 0.84 / bb.h, L.w * 0.9 / bb.w), dw = bb.w * s, dh = bb.h * s, cx = L.x + L.w / 2;
+  // shadow first: a wide soft one and a tight dark one under the feet (flattened round gradients)
+  const sh = (rx, ry, a, dy) => { g.save(); g.translate(cx, feet + dy); g.scale(1, ry / rx); const r = g.createRadialGradient(0, 0, 0, 0, 0, rx); r.addColorStop(0, `rgba(45,24,56,${a})`); r.addColorStop(0.55, `rgba(45,24,56,${a * 0.45})`); r.addColorStop(1, 'rgba(45,24,56,0)'); g.fillStyle = r; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore(); };
+  sh(dw * 0.62, dw * 0.1, 0.30, 0); sh(dw * 0.34, dw * 0.045, 0.45, -dw * 0.005);
+  g.drawImage(cut, bb.x, bb.y, bb.w, bb.h, cx - dw / 2, feet - dh, dw, dh);
+  g.restore();
+}
