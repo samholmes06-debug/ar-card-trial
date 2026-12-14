@@ -482,6 +482,34 @@ a.cta[hidden]{display:none}
 .scr.enter .gcard2:nth-child(2){animation-delay:.05s}.scr.enter .gcard2:nth-child(3){animation-delay:.1s}.scr.enter .gcard2:nth-child(4){animation-delay:.15s}.scr.enter .gcard2:nth-child(5){animation-delay:.2s}
 #s-gift.enter .ghero{animation:none}
 @media (prefers-reduced-motion:reduce){.ghero svg,.ghero .eyes,.ghero .pres,.gcard2 svg,.gval b{animation:none!important}}
+/* ---- thank-you screen C (v49) ---- */
+#s-thanks{gap:10px}
+#s-thanks .dhero.sm{width:140px;height:140px;margin:auto auto 0}
+.tth{text-align:center;font-size:32px;margin:0 0 4px}
+.tlbl{font:800 19px 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em;margin:8px 0 0}
+.t3s{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:10px}
+.t3{border-radius:22px;padding:16px 6px 14px;display:flex;flex-direction:column;align-items:center;gap:7px;font-weight:700;font-size:14.5px;color:var(--plum);text-decoration:none;transition:transform .16s cubic-bezier(.2,.8,.2,1)}
+.t3[hidden],.tk[hidden]{display:none}
+.t3:active,.tk:active,.tback:active{transform:scale(.96)}
+.t3 svg,.tk svg,.tagain svg{width:28px;height:28px;fill:none;stroke:var(--plum);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#tVideo{background:#E3F3E8}#tWa{background:#FDECEF}#tRing{background:#FFF3D6}
+.tnone{margin:0;color:var(--mute);font-size:15px}
+.tkeep{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:10px}
+.tk{border:0;border-radius:20px;padding:14px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;font:700 14.5px/1.25 'DM Sans',sans-serif;color:var(--plum);cursor:pointer;transition:transform .16s cubic-bezier(.2,.8,.2,1)}
+.tk svg{width:24px;height:24px}
+#tSaveAR{background:#E6F4FB}#tSave{background:#EFE7F7}
+.tagain{align-self:center;display:flex;gap:6px;align-items:center;border:0;background:none;font:700 15px 'DM Sans',sans-serif;color:var(--plum);padding:8px;cursor:pointer}
+.tagain svg{width:18px;height:18px}
+.tback{margin-top:auto;display:flex;gap:12px;align-items:center;background:var(--plum);color:var(--paper);border:0;border-radius:24px;padding:10px 18px 10px 10px;text-align:left;cursor:pointer;font:inherit;transition:transform .16s cubic-bezier(.2,.8,.2,1)}
+.tback b{display:block;font:800 21px 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em}
+.tback small{color:#d9c9df;font-size:14px}
+.tbdot{width:64px;height:64px;flex:none}
+.tbdot svg{width:100%;height:100%;overflow:visible}
+.tbdot .armr{transform-origin:174px 150px;animation:wave 3.6s 1.4s cubic-bezier(.45,0,.55,1) infinite}
+.scr.enter .t3,.scr.enter .tk{animation:tilein .48s cubic-bezier(.2,.8,.2,1) both}
+.scr.enter .t3:nth-child(1){animation-delay:.25s}.scr.enter .t3:nth-child(2){animation-delay:.3s}.scr.enter .t3:nth-child(3){animation-delay:.35s}.scr.enter .tk:nth-child(1){animation-delay:.42s}.scr.enter .tk:nth-child(2){animation-delay:.47s}
+#s-thanks.enter>.dhero{animation:none}
+@media (prefers-reduced-motion:reduce){.tbdot .armr{animation:none}}
 /* ---- restyle pass 2 (v48) ---- */
 .err{color:var(--plum);background:#FDECEF;border-radius:18px;padding:12px 14px;font-weight:600;font-size:14.5px;line-height:1.4}
 #s-you .err{background:rgba(255,255,255,.1);color:var(--paper)}
@@ -572,7 +600,7 @@ h1{letter-spacing:-.025em}
     <p>Film a message. They see you life-size in their room.</p>
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You filmed a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ">Make a card</button>
-    <span class="ver">Trial, Version 48</span>
+    <span class="ver">Trial, Version 49</span>
   </div>
 </section>
 
@@ -693,20 +721,22 @@ h1{letter-spacing:-.025em}
   <div class="obloom" id="obloom"></div>
 </section>
 <section class="scr" id="s-thanks">
-  <div class="top"><span></span></div>
   <div class="dhero sm" id="dThx" aria-hidden="true"></div>
-  <h1 id="tTitle" style="text-align:center">Say thanks to Sam<span class="fs">.</span></h1>
-  <p class="sub" style="text-align:center">They'd love to hear from you. One tap and you're through.</p>
-  <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
-    <a class="cta" id="tVideo" style="margin:0;text-decoration:none" target="_blank" rel="noopener">Video call on WhatsApp</a>
-    <a class="cta ghost" id="tWa" style="margin:0;text-decoration:none" target="_blank" rel="noopener">Message on WhatsApp</a>
-    <a class="cta ghost" id="tRing" style="margin:0;text-decoration:none">Ring them</a>
+  <h1 id="tTitle" class="tth">That was from Sam<span class="fs">.</span></h1>
+  <h2 class="tlbl">Say thanks</h2>
+  <div class="t3s">
+    <a class="t3" id="tVideo" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="10" rx="3"/><path d="M16 11l5-3v8l-5-3"/></svg><span>Video call</span></a>
+    <a class="t3" id="tWa" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><span>Message</span></a>
+    <a class="t3" id="tRing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h3l2 5-2 1.5a11 11 0 0 0 5.5 5.5L16 13l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2z"/></svg><span id="tRingT">Ring</span></a>
   </div>
-  <p class="sub" id="tNone" style="text-align:center">They didn't leave a number this time.</p>
-  <button class="cta" id="tSaveAR" hidden>Save the moment in your room</button>
-  <button class="cta ghost" id="tSave">Save the original message</button>
-  <button class="cta ghost" id="tAgain">Watch it again</button>
-  <button class="cta" style="margin-top:0;background:transparent" data-go="s-welcome">Send a new card</button>
+  <p class="tnone" id="tNone">They didn't leave a number this time.</p>
+  <h2 class="tlbl">Keep it</h2>
+  <div class="tkeep">
+    <button class="tk" id="tSaveAR" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3.2"/></svg><span>The moment in your room</span></button>
+    <button class="tk" id="tSave"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>The original message</span></button>
+  </div>
+  <button class="tagain" id="tAgain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg>Watch it again</button>
+  <button class="tback" data-go="s-welcome"><span class="tbdot" id="dBack" aria-hidden="true"></span><span><b>Send one back<span class="fs">.</span></b><small>Make your own card in a minute</small></span></button>
 </section>
 
 <div id="edit" role="dialog" aria-label="Trim your message">
@@ -768,6 +798,6 @@ h1{letter-spacing:-.025em}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=48"></script>
+<script type="module" src="./app.js?v=49"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=48';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=49';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -104,7 +104,7 @@ function go(id) {
   document.querySelectorAll('.scr').forEach(x => { const on = x.id === id; if (on && !x.classList.contains('on')) { x.classList.remove('enter'); void x.offsetWidth; x.classList.add('enter'); clearTimeout(x._en); x._en = setTimeout(() => x.classList.remove('enter'), 1600); } x.classList.toggle('on', on); });
   scrollTo(0, 0);
   if (id === 's-welcome') $('dWel').innerHTML = dSvg(DOTX.wave);
-  if (id === 's-thanks') $('dThx').innerHTML = dSvg(DOTX.aww);
+  if (id === 's-thanks') { $('dThx').innerHTML = dSvg(DOTX.aww); $('dBack').innerHTML = dSvg(DOTX.wave); }
   if (id === 's-gift' && window.drawGift) window.drawGift();
   if (id === 's-go') summary();
   if (id === 's-deco') openDeco(); else closeDeco();
@@ -1844,11 +1844,11 @@ function ukToIntl(n) {
 }
 function showThanks() {
   const name = $('fname').value.trim() || 'them', num = ukToIntl($('fphone').value), link = $('fcall').value.trim();
-  fstop($('tTitle'), name === 'them' ? 'Say thanks' : `Say thanks to ${name}`);
+  fstop($('tTitle'), name === 'them' ? 'That was for you' : `That was from ${name}`);
   const okLink = /^https:\/\/call\.whatsapp\.com\//.test(link);
   $('tVideo').hidden = !okLink; if (okLink) $('tVideo').href = link;
   $('tWa').hidden = !num; if (num) $('tWa').href = `https://wa.me/${num}?text=${encodeURIComponent('Thank you for dropping in! That was lovely x')}`;
-  $('tRing').hidden = !num; if (num) { $('tRing').href = `tel:+${num}`; $('tRing').textContent = name === 'them' ? 'Ring them' : `Ring ${name}`; }
+  $('tRing').hidden = !num; if (num) $('tRing').href = `tel:+${num}`;
   $('tNone').hidden = okLink || !!num;
   go('s-thanks');
 }
