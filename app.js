@@ -3,8 +3,8 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=58';
-import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=58';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=59';
+import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=59';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -1328,7 +1328,7 @@ function buildWorld() {
   for (const rec of st.items) addItem(rec);
   envelope = st.gift === 'none' ? null : makeEnvelope();
   if (envelope && G.on) envelope.position.set(0, 0, 0.55 + 0.1 * G.mem.length);
-  giftOpen = false; hinted = false;
+  giftOpen = false; hinted = false; leaveAsked = false; $('ov').classList.remove('nudging');
 }
 
 const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.05, ...o });
@@ -1955,6 +1955,10 @@ function makeEnvelope() {
   sx.filter = 'blur(3px)'; sx.fillStyle = 'rgba(0,0,0,.9)'; sx.fillRect((SW - iw) / 2, (SH - ih) / 2, iw, ih);
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(EW * 1.9, ED * 2.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false, opacity: 0 }));
   shadow.position.y = 0.002; root.add(shadow);
+  // a soft gold light on the floor around it (breathes while it waits to be opened)
+  const gc = document.createElement('canvas'); gc.width = gc.height = 128; { const x = gc.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,184,46,.9)'); gr.addColorStop(.45, 'rgba(255,184,46,.32)'); gr.addColorStop(1, 'rgba(255,184,46,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); }
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.85).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+  glow.position.y = 0.004; root.add(glow);
   const hit = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.38), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.12; root.add(hit);
   const mats = [body.material, flapMat];
   const setOp = o => mats.forEach(m => { m.transparent = o < 1; m.opacity = o; });
@@ -1965,9 +1969,9 @@ function makeEnvelope() {
   root.userData = {
     hit,
     drop() { root.visible = true; mode = 'fall'; t0 = performance.now() / 1000; card.visible = false; hinge.rotation.x = 0; setOp(0); },
-    open() { mode = 'rise'; t0 = performance.now() / 1000; from = { p: g.position.clone(), q: g.quaternion.clone() }; },
+    open() { root.userData.nudge = 0; mode = 'rise'; t0 = performance.now() / 1000; from = { p: g.position.clone(), q: g.quaternion.clone() }; },
     back() { mode = 'return'; t0 = performance.now() / 1000; from = { p: g.position.clone(), q: g.quaternion.clone() }; },
-    landed: 0,
+    landed: 0, nudge: 0,
   };
   root.visible = false;
   anim.push(t => {
@@ -2016,6 +2020,10 @@ function makeEnvelope() {
       card.position.set(0, T + 0.002, -ED * 0.72); shadow.material.opacity = 0.85 * u;
       if (u >= 1) mode = 'rest';
     }
+    // waiting for a tap: the light breathes; if they still haven't noticed after 6s, a small shake every few seconds
+    { const n = root.userData.nudge, want = n && mode === 'wait' ? 0.42 + 0.3 * Math.sin(now * 2.2) : 0;
+      glow.material.opacity += (want - glow.material.opacity) * 0.08; glow.visible = glow.material.opacity > 0.01;
+      if (n && mode === 'wait') { const w = now - n - 6; if (w > 0) { const c = w % 3.2; g.rotation.z = c < 0.6 ? Math.sin(c * 38) * 0.07 * (1 - c / 0.6) : 0; } } }
     // the shadow leans away from the room's main light, if we know where it is
     if (roomLight && roomLight.parent && roomLight.directionalLight) { const d = roomLight.directionalLight.position; shadow.position.x = g.position.x - d.x * 0.012; shadow.position.z = g.position.z - d.z * 0.012; }
     else { shadow.position.x = g.position.x + 0.004; shadow.position.z = g.position.z + 0.005; }
@@ -2028,7 +2036,10 @@ function tapEnvelope(t) {
   if (!envelope || giftOpen || !envelope.visible) return false;
   ray.setFromXRController(ctrl);
   if (!ray.intersectObject(envelope.userData.hit, false).length) return false;
-  giftOpen = true; envelope.userData.open(); buzz(8); tip.parentElement.style.display = 'none';
+  openGift(); return true;
+}
+function openGift() {
+  giftOpen = true; envelope.userData.open(); buzz(8); tip.parentElement.style.display = 'none'; $('ov').classList.remove('nudging');
   const who = $('who').value.trim();
   $('gFor').textContent = who ? `A gift for ${who}` : 'A gift for you';
   $('gAmt').textContent = AMTS[st.amt]; $('gWhat').innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${GIC[st.gift] || ''}</svg>`; $('gWhat').append(`${GIFTS[st.gift].name} gift`); $('gcDot').innerHTML = dSvg(DOTG.gift); fstop($('gFor'), $('gFor').textContent.replace(/\.$/, ''));
@@ -2036,8 +2047,13 @@ function tapEnvelope(t) {
   $('gCode').textContent = giftCode;
   $('gClaim').textContent = 'Claim my gift'; $('gClaim').disabled = false;
   setTimeout(() => $('gcard').classList.add('on'), 1900);
-  return true;
 }
+// closing before claiming the gift: a clear box and button, once
+let leaveAsked = false;
+const lvHide = cb => { $('lvbg').classList.remove('on'); $('lvsheet').classList.remove('on'); setTimeout(() => { $('lvbg').hidden = true; $('lvsheet').hidden = true; cb && cb(); }, 420); };
+$('lvOpen').onclick = () => lvHide(() => { if (envelope && !giftOpen) openGift(); });
+$('lvLeave').onclick = () => lvHide(() => session && session.end());
+$('lvbg').onclick = () => lvHide();
 $('gClaim').onclick = () => { $('gClaim').textContent = 'Claimed (demo, no real money)'; $('gClaim').disabled = true; };
 $('gClose').onclick = () => { $('gcard').classList.remove('on'); if (envelope && giftOpen) envelope.userData.back(); };
 
@@ -2146,7 +2162,10 @@ const LIGHT = [[1, 'Light: normal'], [0.85, 'Light: dimmer'], [0.7, 'Light: dim'
 let lightIdx = 0;
 // brightness follows the room automatically (light estimation), so there's no Light button
 $('bSound').onclick = () => { if (G.on) { userMuted = !userMuted; groupVol(); syncSound(); return; } userMuted = !userMuted; if (phase === 'msg') video.muted = userMuted; syncSound(); };
-$('bExit').onclick = () => session && session.end();
+$('bExit').onclick = () => {
+  if (envelope && envelope.visible && !giftOpen && hinted && !leaveAsked && st.gift !== 'none') { leaveAsked = true; buzz([18, 70, 18]); $('lvbg').hidden = false; $('lvsheet').hidden = false; void $('lvsheet').offsetWidth; $('lvbg').classList.add('on'); $('lvsheet').classList.add('on'); return; }
+  session && session.end();
+};
 
 // ---------- say thanks: call or message the sender back ----------
 function ukToIntl(n) {
@@ -2305,7 +2324,7 @@ function render(t, frame) {
   if (placed) {
     // after the message has played once, point them at the envelope
     if (envelope && !giftOpen && !hinted && envelope.userData.landed && performance.now() / 1000 - envelope.userData.landed > 0.7) {
-      hinted = true; tip.parentElement.style.display = ''; tip.textContent = `Wait, there's more. ${G.on ? 'Everyone' : $('fname').value.trim() || 'They'} tucked a little something inside.`;
+      hinted = true; envelope.userData.nudge = performance.now() / 1000; tip.parentElement.style.display = 'none'; $('ov').classList.add('nudging'); buzz([14, 60, 14]);
     }
     if (video) lastVT = video.currentTime;
   }

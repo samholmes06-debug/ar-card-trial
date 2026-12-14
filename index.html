@@ -744,6 +744,23 @@ h1{letter-spacing:-.025em}
 .ctile[aria-checked=true]{background:#FFF4DC;box-shadow:inset 0 0 0 3px var(--plum)}
 .ctile[aria-checked=true] .rad{box-shadow:inset 0 0 0 7px var(--plum)}
 #s-who .cta{margin-top:auto}
+
+/* gift nudge (v59) */
+#ov .nfade{position:absolute;left:0;right:0;top:0;height:260px;background:linear-gradient(rgba(20,11,26,.78),rgba(20,11,26,.45) 55%,rgba(20,11,26,0));opacity:0;transition:opacity .7s;pointer-events:none}
+#ov .nudge{position:absolute;left:24px;right:78px;top:calc(26px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:7px;color:#fff;text-align:left;opacity:0;transform:translateY(-8px);transition:opacity .7s,transform .7s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+#ov .nudge b{font:800 26px/1.08 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em}
+#ov .nudge span:not(.fs){font-size:16px;color:rgba(255,255,255,.85)}
+#ov.nudging .nfade{opacity:1}#ov.nudging .nudge{opacity:1;transform:none}
+#ov .lvbg{position:absolute;inset:0;background:rgba(20,11,26,.5);pointer-events:auto;opacity:0;transition:opacity .3s}
+#ov .lvbg.on{opacity:1}
+#ov .lvsheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);border-radius:32px 32px 0 0;padding:12px 26px calc(26px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;pointer-events:auto;transform:translateY(105%);transition:transform .45s cubic-bezier(.2,.9,.3,1);box-shadow:0 -12px 40px rgba(0,0,0,.3)}
+#ov .lvsheet.on{transform:none}
+#ov .lvsheet[hidden],#ov .lvbg[hidden]{display:none}
+#ov .lvgrab{width:44px;height:5px;border-radius:3px;background:#DCCFE0;margin-bottom:6px}
+#ov .lvsheet h2{font:800 30px 'Bricolage Grotesque',sans-serif;letter-spacing:-.025em;margin:6px 0 0;color:var(--plum)}
+#ov .lvsheet p{margin:0 0 8px;font-size:16px;color:var(--mute);line-height:1.4}
+#ov .lvsheet .cta{width:100%;margin-top:0;background:var(--gold);color:var(--plum)}#ov .lvbg{z-index:19}#ov .lvsheet{z-index:20}
+#ov .lvno{border:0;background:none;font:700 16px 'DM Sans',sans-serif;color:var(--mute);padding:10px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -759,7 +776,7 @@ h1{letter-spacing:-.025em}
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You recorded a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ">Start a moment</button>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver">Trial, Version 58</span>
+    <span class="ver">Trial, Version 59</span>
   </div>
 </section>
 
@@ -1020,6 +1037,8 @@ h1{letter-spacing:-.025em}
 </div>
 <div id="ov">
   <div class="top2"><div class="tilt" id="tilt" aria-hidden="true"><svg viewBox="0 0 120 90"><path class="tfl" d="M10 80 L110 80"/><g class="tph"><rect x="46" y="8" width="28" height="48" rx="6"/><circle cx="60" cy="49" r="2.2"/></g><ellipse class="tring" cx="60" cy="80" rx="22" ry="6"/></svg></div><span class="tip" id="tip">Point your phone at the floor</span><button class="anyway" id="bAnyway" hidden>Put them here anyway</button></div>
+  <div class="nfade" id="nfade"></div><div class="nudge" id="nudge" aria-live="polite"><b>Psst, there's a gift waiting for you on the floor<span class="fs">.</span></b><span>Tap the envelope to open it</span></div>
+  <div class="lvbg" id="lvbg" hidden></div><div class="lvsheet" id="lvsheet" role="dialog" aria-label="Your gift" hidden><i class="lvgrab"></i><h2>Don't forget your gift<span class="fs">.</span></h2><p>There's a little something on the floor. Open it before you go.</p><button class="cta" id="lvOpen">Unwrap it</button><button class="lvno" id="lvLeave">Not now</button></div>
   <button class="arx" id="bExit" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <button class="unmute" id="bUnmute" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>Tap for sound</button>
   <div id="gcard" role="dialog" aria-label="Your gift">
@@ -1043,6 +1062,6 @@ h1{letter-spacing:-.025em}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=58"></script>
+<script type="module" src="./app.js?v=59"></script>
 </body>
 </html>
