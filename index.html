@@ -741,11 +741,11 @@ h1{letter-spacing:-.025em}
     </div>
     <div class="hero"><div class="dhero" id="dWel" aria-hidden="true"></div></div>
     <h1>Send someone a moment<span class="fs">.</span></h1>
-    <p>Film a message. They see you life-size in their room.</p>
-    <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You filmed a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
+    <p>Record a message. They see you life-size in their room.</p>
+    <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You recorded a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ">Make a card</button>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver">Trial, Version 55</span>
+    <span class="ver">Trial, Version 56</span>
   </div>
 </section>
 
@@ -792,13 +792,13 @@ h1{letter-spacing:-.025em}
     <div id="trim" hidden>
       <div class="oos" id="oos" hidden>
         <b id="oosT"></b><p id="oosS"></p>
-        <div class="oosb"><button id="oosAgain">Film again</button><button id="oosCut">Cut that bit</button><button id="oosKeep">Keep as is</button></div>
+        <div class="oosb"><button id="oosAgain">Retake</button><button id="oosCut">Cut that bit</button><button id="oosKeep">Keep as is</button></div>
       </div>
       <p id="trimNote" hidden></p><p id="tlen" hidden></p>
       <a id="saveRec" download hidden>Save this video</a>
     </div>
     <p class="err" id="msg"></p>
-    <div class="mkerr" id="mkerr" hidden><button class="cta" id="mkAgain">Film again</button><label class="cta ghost" for="pick">Use a video I already have</label></div>
+    <div class="mkerr" id="mkerr" hidden><button class="cta" id="mkAgain">Retake</button><label class="cta ghost" for="pick">Use a video I already have</label></div>
     <button id="next4" hidden disabled></button>
   </div>
   <input id="pick" type="file" accept="video/*">
@@ -827,7 +827,7 @@ h1{letter-spacing:-.025em}
     <button data-edit="trim"><em><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="11" width="32" height="19" rx="4" fill="#2D1838"/><rect x="8" y="15" width="7" height="11" rx="1.5" fill="#9ED8F5"/><rect x="16.5" y="15" width="7" height="11" rx="1.5" fill="#F98BA0"/><rect x="25" y="15" width="7" height="11" rx="1.5" fill="#9ED8F5"/><path d="M9 9h-3v23h3M31 9h3v23h-3" stroke="#FFB82E" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></em><span>Length<b id="cTrim"></b></span></button>
   </div>
   <button class="gthx" id="gthx"><em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></em><span><b id="thxT">Sign your card</b><span id="thxS">Add your name</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
-  <button class="gthx ggrp" id="ggrp"><em><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/></svg></em><span><b id="grpT">Add more people</b><span id="grpS">Friends film their own part from a link</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
+  <button class="gthx ggrp" id="ggrp"><em><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/></svg></em><span><b id="grpT">Add more people</b><span id="grpS">Friends record their own part from a link</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
   <p class="err" id="msg2"></p>
   <button class="cta send" id="send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 17-3-7z"/></svg><span id="sendT">Send it</span></button>
   <button class="glink gprev" id="start">Preview it in my room</button>
@@ -874,7 +874,7 @@ h1{letter-spacing:-.025em}
 <section class="scr" id="s-grp">
   <div class="top gtop"><button class="back" data-go="s-go" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="tsp"></span></div>
   <h1 class="grh" id="grH">Who's in it<span class="fs">.</span></h1>
-  <p class="sub grs" id="grS">Everyone films their own part from a link. You all stand together in their room and take turns.</p>
+  <p class="sub grs" id="grS">Everyone records their own part from a link. You all stand together in their room and take turns.</p>
   <ol class="glist" id="glist" aria-label="Who's in it, in speaking order"></ol>
   <p class="gleft" id="gLeft"></p>
   <p class="err" id="msg3"></p>
@@ -887,7 +887,7 @@ h1{letter-spacing:-.025em}
   <p class="sub jsub" id="jS"></p>
   <div class="jfaces" id="jFaces"></div>
   <p class="err" id="msg4"></p>
-  <button class="cta" id="jGo">Film my part</button>
+  <button class="cta" id="jGo">Record my part</button>
   <p class="jnote">No app or sign-up. It takes about a minute.</p>
 </section>
 <section class="scr" id="s-jdone">
@@ -956,8 +956,8 @@ h1{letter-spacing:-.025em}
     <span class="tkshadow" id="tkSh"></span>
     <div class="tkdot" id="tkDot" aria-hidden="true"></div>
   </div>
-  <div class="tkcap" id="tkCap"><b id="tkT"></b><span id="tkS">Next, film your message</span></div>
-  <div class="tkbot" id="tkBot"><button class="cta" id="tkGo">Film my message</button><button class="glink" id="tkBack">Change the gift</button></div>
+  <div class="tkcap" id="tkCap"><b id="tkT"></b></div>
+  <div class="tkbot" id="tkBot"><button class="cta" id="tkGo">Next, record your message</button><button class="glink" id="tkBack">Change the gift</button></div>
 </div>
 <div id="edit" role="dialog" aria-label="Trim your message">
   <div class="edtop"><button class="txt" id="edReset">Reset</button><h1>Trim</h1><button class="done" id="edDone">Done</button></div>
@@ -978,16 +978,16 @@ h1{letter-spacing:-.025em}
   <video id="cv" playsinline muted></video>
   <svg viewBox="0 0 100 100" preserveAspectRatio="none" id="sil"></svg>
   <canvas id="bodyv"></canvas>
-  <div class="chead" id="chead"><div class="chtxt"><b id="chT">Film your message</b><span id="chS">Head to toe, talking to the camera. 10 to 20 seconds.</span><span class="cgtag" id="cGTag" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M3 9h18M12 9c-2-5-6-4-5-1M12 9c2-5 6-4 5-1"/></svg><em id="cGTagT"></em></span><ul class="cideas" id="cIdeas" hidden></ul></div><button class="cidea" id="cIdea" aria-expanded="false">Need ideas?</button></div>
+  <div class="chead" id="chead"><div class="chtxt"><b id="chT">Record your message</b><span id="chS">Head to toe, talking to the camera. 10 to 20 seconds.</span><span class="cgtag" id="cGTag" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M3 9h18M12 9c-2-5-6-4-5-1M12 9c2-5 6-4 5-1"/></svg><em id="cGTagT"></em></span><ul class="cideas" id="cIdeas" hidden></ul></div><button class="cidea" id="cIdea" aria-expanded="false">Need ideas?</button></div>
   <div class="cbar" id="cbar"><i id="cbarI"></i><b style="left:33.3%"></b><b style="left:66.6%"></b></div>
   <div class="ctopbar"><button class="cic" id="cClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="ctime" id="ctime"></div><button class="cic" id="cLens" style="display:none" aria-label="Switch lens"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></button></div>
   <div class="ctop"><span class="ctip" id="ctip"></span><span class="cwarn" id="cwarn" hidden></span></div>
   <div id="cdbg" hidden></div>
   <div class="cnum" id="cnum"></div>
-  <div class="cmode" id="cmode"><i class="cmk"></i><button data-m="helper" aria-pressed="true">Film them</button><button data-m="self" aria-pressed="false">Film me</button></div>
+  <div class="cmode" id="cmode"><i class="cmk"></i><button data-m="helper" aria-pressed="true">Them</button><button data-m="self" aria-pressed="false">Me</button></div>
   <div class="cbot"><label class="cgal" for="pick" aria-label="Use a video you already have" id="cgal"></label><button id="shut" aria-label="Record"></button><button class="cic big" id="cFlip" aria-label="Flip camera"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9.5 13a2.5 2.5 0 0 1 4.6-1.4M14.5 13a2.5 2.5 0 0 1-4.6 1.4M14 10.5v1.3h-1.3M10 15.5v-1.3h1.3"/></svg></button></div>
   <button id="cVoice" hidden></button>
-  <div class="cok" id="cOk" hidden role="dialog" aria-labelledby="cOkT"><div class="cokin"><b id="cOkT">Filming a child?</b><p>That's lovely. Just check you're their parent or guardian, or you have their permission.</p><button class="cta" id="cOkY">Yes, that's fine</button><button class="glink" id="cOkN">I'm filming a grown-up</button></div></div>
+  <div class="cok" id="cOk" hidden role="dialog" aria-labelledby="cOkT"><div class="cokin"><b id="cOkT">Recording a child?</b><p>That's lovely. Just check you're their parent or guardian, or you have their permission.</p><button class="cta" id="cOkY">Yes, that's fine</button><button class="glink" id="cOkN">I'm recording a grown-up</button></div></div>
 </div>
 <div id="rev" hidden>
   <video id="revV" playsinline loop></video>
@@ -1019,6 +1019,6 @@ h1{letter-spacing:-.025em}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=55"></script>
+<script type="module" src="./app.js?v=56"></script>
 </body>
 </html>

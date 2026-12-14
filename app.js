@@ -3,8 +3,8 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=55';
-import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=55';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=56';
+import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=56';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -65,7 +65,7 @@ chips($('occ'), OCC, k => st.occ === k, k => { st.occ = k; });
     const none = st.gift === 'none';
     $('gopts').classList.toggle('off', none); $('gNoneMsg').hidden = !none;
     $('gWhere').textContent = WHERE[st.gift] || '';
-    $('gnext').textContent = none ? (editFromGo ? 'Done' : 'Next: film your message') : 'Add the gift';
+    $('gnext').textContent = none ? (editFromGo ? 'Done' : 'Next: record your message') : 'Add the gift';
     hero();
   };
   gEl.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === st.gift) return; st.gift = b.dataset.k; buzz(8); drawG(); hero(true); });
@@ -131,8 +131,7 @@ function tuckGift(then) {
   $('tkIc').innerHTML = GIC[st.gift] || ''; $('tkAmt').textContent = AMTS[st.amt];
   fstop($('tkT'), `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()} gift tucked in`);
   const who = $('who').value.trim();
-  $('tkS').textContent = back ? 'It\'s in your card.' : `Next, film your message${who ? ' for ' + who : ''}.`;
-  $('tkGo').textContent = back ? 'Back to my card' : 'Film my message';
+  $('tkGo').textContent = back ? 'Back to my card' : `Next, record your message${who ? ' for ' + who : ''}`;
   tuckThen = then;
   $('tkDot').innerHTML = dSvg(DOTX.aww);
   ['tkVeil', 'tkStage', 'tkEnv', 'tkFlap', 'tkCard', 'tkDot', 'tkCap', 'tkSh', 'tkBot'].forEach(id => $(id).getAnimations().forEach(a => a.cancel()));
@@ -175,7 +174,7 @@ $('tkBack').onclick = () => { buzz(6); tuckThen = null; closeTuck(null); };
 $('occNext').onclick = () => { editFromGo = false; go('s-gift'); };
 const FILM_T = { birthday: ['Say happy birthday to', 'Happy birthday to'], wedding: ['Say congratulations to', 'Congratulations to'], newbaby: ['Welcome the new baby with', 'Welcome baby, from'], newhome: ['Wish a happy new home to', 'Happy new home to'], christmas: ['Wish a merry Christmas to', 'Merry Christmas to'], congrats: ['Say congratulations to', 'Congratulations to'], thanks: ['Say thank you to', 'Thank you to'], justbecause: ['Say hello to', 'Hello to'] };
 const FILM_W = { birthday: 'birthday ', wedding: 'wedding ', newbaby: 'new baby ', newhome: 'new home ', christmas: 'Christmas ', congrats: 'congratulations ', thanks: 'thank-you ', justbecause: '' };
-const filmLabel = () => { const w = $('who').value.trim(), t = FILM_T[st.occ] || FILM_T.justbecause; return w ? [t[0] + ' ' + w, t[1] + ' ' + w] : ['Film your ' + (FILM_W[st.occ] || '') + 'message', 'Your message']; };
+const filmLabel = () => { const w = $('who').value.trim(), t = FILM_T[st.occ] || FILM_T.justbecause; return w ? [t[0] + ' ' + w, t[1] + ' ' + w] : ['Record your ' + (FILM_W[st.occ] || '') + 'message', 'Your message']; };
 const IDEAS = {
   birthday: ['Tell them your favourite memory of them', 'Say what you love most about them', 'Sing a bit of happy birthday'],
   christmas: ['Say what you wish you were doing together', 'Share a Christmas memory', 'Tell them what you\'re grateful for this year'],
@@ -649,9 +648,9 @@ async function prepare(file, knownDur, isPro) {
   } catch (err) {
     console.error(err);
     $('pst').textContent = 'Hmm, that didn\'t work'; $('prev').classList.remove('busy'); $('prev').classList.add('err'); $('mkerr').hidden = false;
-    nextBtn.textContent = 'Film yourself first';
+    nextBtn.textContent = 'Record yourself first';
     console.error(err); $('pnote').textContent = 'Details: ' + (err && err.message || err) + (segErr ? ' / ' + segErr : '') + ` / frames ${frames.length}`;
-    msg({ long: 'Keep it under 40 seconds, short and sweet works best.', noperson: 'We couldn\'t spot anyone in that video. Try filming them head to toe.', video: 'That video format couldn\'t be opened. Try another one.' }[err.message]
+    msg({ long: 'Keep it under 40 seconds, short and sweet works best.', noperson: 'We couldn\'t spot anyone in that video. Try recording them head to toe.', video: 'That video format couldn\'t be opened. Try another one.' }[err.message]
       || 'Hmm, something went wrong getting it ready. Check your internet and try again.');
   }
 }
@@ -764,10 +763,10 @@ function showOut() {
   const secs = Math.max(1, Math.round(o.reduce((s, x) => s + Math.min(x.b, trim.tout) - Math.max(x.a, trim.tin), 0)));
   const what = o.some(x => x.what.includes('head')) ? (o.some(x => x.what.includes('feet')) ? 'Head or feet' : 'Your head') : 'Feet';
   $('oosT').textContent = `${what} went out of shot for ${secs} second${secs === 1 ? '' : 's'}`;
-  $('oosS').textContent = 'For the most real look, film again. Or cut that bit out.';
+  $('oosS').textContent = 'For the most real look, retake it. Or cut that bit out.';
   box.hidden = false; box.classList.remove('done');
 }
-$('oosKeep').onclick = () => { skips = []; $('oos').classList.add('done'); $('oosS').textContent = 'Kept as filmed.'; buzz(8); setTimeout(() => go('s-go'), 600); };
+$('oosKeep').onclick = () => { skips = []; $('oos').classList.add('done'); $('oosS').textContent = 'Kept as recorded.'; buzz(8); setTimeout(() => go('s-go'), 600); };
 $('oosCut').onclick = () => {
   // trim it off if it's at the start or end; skip over it if it's in the middle
   skips = [];
@@ -888,7 +887,7 @@ async function openCam() {
   ctip.textContent = ''; cnum.textContent = ''; ctime.textContent = ''; ctime.className = 'ctime'; $('cbarI').style.width = '0'; $('cbar').className = 'cbar';
   const extra = facing === 'environment' && backCams[lensIdx] ? { deviceId: { exact: backCams[lensIdx].deviceId } } : { facingMode: facing };
   try { camStream = await getCam(extra); }
-  catch (e) { closeCam(); msg('We need your camera and microphone to film you. Allow them in Chrome and try again.'); return; }
+  catch (e) { closeCam(); msg('We need your camera and microphone to record you. Allow them in Chrome and try again.'); return; }
   cv.srcObject = camStream; await cv.play().catch(() => {});
   await new Promise(r => cv.videoWidth ? r() : cv.onloadedmetadata = r);
   drawGuide();
@@ -2335,7 +2334,7 @@ function grpRow() {
   const n = G.parts.length;
   $('ggrp').classList.toggle('on', n > 1);
   $('grpT').textContent = n > 1 ? `${n} people in it` : 'Add more people';
-  $('grpS').textContent = n > 1 ? G.parts.map(p => p.name || 'Someone').join(', ') : 'Friends film their own part from a link';
+  $('grpS').textContent = n > 1 ? G.parts.map(p => p.name || 'Someone').join(', ') : 'Friends record their own part from a link';
 }
 $('ggrp').onclick = () => { buzz(6); go('s-grp'); };
 async function grpRefresh() {
@@ -2345,7 +2344,7 @@ async function grpRefresh() {
 }
 function drawGroup() {
   const who = $('who').value.trim();
-  $('grS').textContent = `Everyone films their own part from a link. You all stand together in ${who ? who + '’s' : 'their'} room and take turns, in this order.`;
+  $('grS').textContent = `Everyone records their own part from a link. You all stand together in ${who ? who + '’s' : 'their'} room and take turns, in this order.`;
   const me = $('fname').value.trim() || 'You';
   const parts = G.id ? G.parts : [{ pid: 'me', name: me, status: bg.state === 'done' ? 'done' : 'working' }];
   const st8 = p => p.status === 'done' ? ['ok', 'Ready'] : p.status === 'failed' ? ['bad', 'Couldn’t finish their video'] : ['', 'Getting ready'];
@@ -2392,7 +2391,7 @@ $('glist').addEventListener('click', async e => {
 // make the group on the server the first time someone is invited
 async function ensureGroup() {
   if (G.id) { await syncGroup(); return true; }
-  if (!bg.id) { $('msg3').textContent = bg.state === 'fail' ? 'Inviting needs the full-quality version of your part, and that didn’t work this time. Try filming again.' : 'One moment, your part is still uploading.'; return false; }
+  if (!bg.id) { $('msg3').textContent = bg.state === 'fail' ? 'Inviting needs the full-quality version of your part, and that didn’t work this time. Try recording again.' : 'One moment, your part is still uploading.'; return false; }
   const r = await API('/group', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...cardBody(), part: myPart() }) });
   G.id = r.id; G.key = r.key; G.mine = r.pid;
   try { sessionStorage.setItem('arcard-group', JSON.stringify({ id: G.id, key: G.key, mine: G.mine })); } catch {}
@@ -2571,7 +2570,7 @@ async function startJoin() {
     const ns = g.parts.map(p => p.name || '?');
     $('jFaces').innerHTML = ns.slice(0, 4).map(n => `<i>${esc(n[0].toUpperCase())}</i>`).join('') + (ns.length ? `<span>${esc(ns.length === 1 ? ns[0] + ' is in' : ns.length === 2 ? ns.join(' and ') + ' are in' : ns[0] + ' and ' + (ns.length - 1) + ' more are in')}</span>` : '');
     if (g.parts.length >= 6) { $('msg4').textContent = 'This card is full. Ask ' + from + ' to make space for you.'; $('jGo').textContent = 'Card is full'; return; }
-    $('jGo').disabled = false; $('jGo').textContent = 'Film my part';
+    $('jGo').disabled = false; $('jGo').textContent = 'Record my part';
   } catch (e) { console.error(e); $('msg4').textContent = /not found/.test(e.message) ? 'This link has expired or the card was deleted.' : 'Couldn’t open the card. Check your signal and try again.'; $('jGo').textContent = 'Try again'; $('jGo').disabled = false; $('jGo').onclick = () => location.reload(); }
 }
 $('jGo').onclick = () => { buzz(8); openFilm(); };
@@ -2587,10 +2586,10 @@ $('jAdd').onclick = async () => {
   try { const c = JSON.parse(localStorage.getItem('arcard-me') || '{}'); c.n = name; localStorage.setItem('arcard-me', JSON.stringify(c)); } catch {}
   const b = $('jAdd'); b.disabled = true;
   if (!bg.id) {
-    if (bg.state === 'fail') { $('msg5').textContent = 'Your video didn’t upload. Check your signal, then film it again.'; b.disabled = false; return; }
+    if (bg.state === 'fail') { $('msg5').textContent = 'Your video didn’t upload. Check your signal, then record it again.'; b.disabled = false; return; }
     b.textContent = 'Uploading your part…';
     await new Promise(r => { const t = setInterval(() => { if (bg.id || bg.state === 'fail') { clearInterval(t); r(); } }, 400); });
-    if (!bg.id) { $('msg5').textContent = 'Your video didn’t upload. Check your signal, then film it again.'; b.disabled = false; b.textContent = 'Add me to the card'; return; }
+    if (!bg.id) { $('msg5').textContent = 'Your video didn’t upload. Check your signal, then record it again.'; b.disabled = false; b.textContent = 'Add me to the card'; return; }
   }
   b.textContent = 'Adding you…';
   try {
@@ -2600,7 +2599,7 @@ $('jAdd').onclick = async () => {
     fstop($('jOkT'), `You’re in, ${name}`);
     $('jOkS').textContent = `${from} will send it${who ? ' to ' + who : ''} when everyone’s ready. You can close this page.`;
     buzz(14);
-  } catch (e) { console.error(e); $('msg5').textContent = e.message === 'full' ? 'Sorry, the card filled up while you were filming.' : 'Couldn’t add you. Check your signal and try again.'; }
+  } catch (e) { console.error(e); $('msg5').textContent = e.message === 'full' ? 'Sorry, the card filled up while you were recording.' : 'Couldn’t add you. Check your signal and try again.'; }
   finally { b.disabled = false; b.textContent = 'Add me to the card'; }
 };
 
