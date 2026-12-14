@@ -3,8 +3,8 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=67';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=67';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=68';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=68';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -2145,9 +2145,12 @@ async function startAR() {
   await renderer.xr.setSession(session);
   const viewer = await session.requestReferenceSpace('viewer');
   hitSrc = await session.requestHitTestSource({ space: viewer });
+  // four more rays around the middle one, to check there is a clear, flat patch of floor
+  hitSide = [];
+  try { for (const [x, y] of [[0.27, 0], [-0.27, 0], [0, 0.22], [0, -0.22]]) { const d = Math.hypot(x, y, 1); hitSide.push(await session.requestHitTestSource({ space: viewer, offsetRay: new XRRay({}, { x: x / d, y: y / d, z: -1 / d, w: 0 }) })); } } catch (e) { console.warn('side rays', e); hitSide = []; }
   session.addEventListener('select', place);
   session.addEventListener('end', () => {
-    stopARRec(); ov.style.display = 'none'; if (video) video.pause(); G.mem.forEach(m => m.v.pause()); hitSrc = null; session = null; renderer.setAnimationLoop(null);
+    stopARRec(); ov.style.display = 'none'; if (video) video.pause(); G.mem.forEach(m => m.v.pause()); hitSrc = null; hitSide = []; session = null; renderer.setAnimationLoop(null);
     $('gcard').classList.remove('on'); if (placed) showThanks(); else go('s-go');
     if (!G.recv) setTimeout(trySwap, 300);
   });
@@ -2372,7 +2375,21 @@ $('recSave').onclick = () => { saveBlob(arClip, 'in-my-room'); $('recOk').hidden
 $('recX').onclick = () => { $('recOk').hidden = true; };
 function syncSound() { $('bSound').textContent = userMuted ? 'Sound on' : 'Sound off'; $('bUnmute').hidden = !(userMuted && phase === 'msg' && placed); }
 
-let lastFrame = null;
+let lastFrame = null, hitSide = [], roomOK = true, roomBadT = 0;
+const OKC = new THREE.Color(0x3DBE7A), BADC = new THREE.Color(0xF5476A), GOLDC = new THREE.Color(0xFFB82E);
+// Is there room? Every ray must land on the same flat floor (within 6cm) and not on a wall.
+function floorClear(frame, ref, pose) {
+  if (hitSide.length < 4) return true;
+  const y0 = pose.transform.position.y;
+  for (const s of hitSide) {
+    const h = frame.getHitTestResults(s);
+    if (!h.length) return false;
+    const p = h[0].getPose(ref); if (!p) return false;
+    const m = new THREE.Matrix4().fromArray(p.transform.matrix), up = new THREE.Vector3(0, 1, 0).applyMatrix4(new THREE.Matrix4().extractRotation(m));
+    if (up.y < 0.9 || Math.abs(p.transform.position.y - y0) > 0.06) return false;
+  }
+  return true;
+}
 const camPos = new THREE.Vector3(), wp = new THREE.Vector3();
 const floorP = new THREE.Vector3(); let floorLast = null, floorSteady = 0, autoPlace = true;
 function render(t, frame) {
@@ -2386,11 +2403,15 @@ function render(t, frame) {
       // Like Google's "View in your space": as soon as the floor is found and the phone is
       // fairly still, they appear by themselves. No tapping needed (a tap still works).
       floorP.setFromMatrixPosition(reticle.matrix);
-      if (floorLast && floorP.distanceTo(floorLast) < 0.04) floorSteady += 1; else floorSteady = 0;
+      const ok = floorClear(frame, renderer.xr.getReferenceSpace(), pose);
+      roomOK = ok; reticle.material.color.copy(ok ? OKC : BADC);
+      if (!ok) { if (!roomBadT) roomBadT = t; else if (t - roomBadT > 3 && $('bAnyway').hidden) { tip.textContent = 'Not enough room here. Try a clearer spot'; $('bAnyway').hidden = false; } }
+      else { roomBadT = 0; if (!$('bAnyway').hidden && searchT === 0 && tip.textContent.startsWith('Not enough')) { tip.textContent = 'Point your phone at a clear bit of floor'; $('bAnyway').hidden = true; } }
+      if (floorLast && floorP.distanceTo(floorLast) < 0.04 && ok) floorSteady += 1; else floorSteady = 0;
       floorLast = (floorLast || new THREE.Vector3()).copy(floorP);
       if (autoPlace && floorSteady > 25) { floorSteady = 0; place(true); }
     } else {
-      reticle.visible = false;
+      reticle.visible = false; roomBadT = 0;
       if (!searchT) searchT = t; else if (t - searchT > 8 && $('bAnyway').hidden) { tip.textContent = 'Can\'t quite see the floor. Try somewhere brighter'; $('bAnyway').hidden = false; }
     }
   }
