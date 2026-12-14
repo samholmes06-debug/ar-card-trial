@@ -3,8 +3,8 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=63';
-import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=63';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=64';
+import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=64';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -239,14 +239,33 @@ async function refreshCover() {
   coverURL = renderFrame(frameKey(), 600, 1000, s).toDataURL('image/jpeg', 0.88);
   $('gcover').style.backgroundImage = `url(${coverURL})`;
 }
+let fKeys = [], fImgs = {}, fi = 0, fBusy = false;
 async function openFrames() {
   $('fsheet').hidden = false; buzz(6);
+  fKeys = Object.keys(FRAMES); fi = Math.max(0, fKeys.indexOf(frameKey()));
+  $('fdots').innerHTML = fKeys.map((k, j) => `<i data-j="${j}" role="button" aria-label="${FRAMES[k].name}"></i>`).join('');
   await fontsP; const s = await grabStill();
-  $('fgrid').innerHTML = Object.entries(FRAMES).map(([k, f]) => `<button role="radio" data-f="${k}" aria-checked="${frameKey() === k}"><img alt="" src="${renderFrame(k, 240, 400, s).toDataURL('image/jpeg', 0.85)}">${f.name}</button>`).join('');
+  fImgs = {}; fKeys.forEach(k => { fImgs[k] = renderFrame(k, 480, 800, s).toDataURL('image/jpeg', 0.88); });
+  fShow(fi, 0);
 }
-$('fgrid').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; st.frame = b.dataset.f === st.occ ? null : b.dataset.f; buzz(8); $('fgrid').querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-checked', x === b)); summary(); });
+function fShow(j, dir) {
+  const k = fKeys[j], img = $('fimg');
+  const set = () => { img.src = fImgs[k]; $('fnm').firstChild.textContent = FRAMES[k].name; $('fdots').querySelectorAll('i').forEach((d, n) => d.classList.toggle('on', n === j)); };
+  fi = j; st.frame = k === st.occ ? null : k; summary();
+  if (!dir) { set(); return; }
+  fBusy = true;
+  const out = img.animate([{ transform: img.style.transform || 'none', opacity: 1 }, { transform: `translateX(${-dir * 110}%)`, opacity: 0 }], { duration: 180, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+  out.onfinish = () => { set(); const inn = img.animate([{ transform: `translateX(${dir * 110}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'forwards' }); inn.onfinish = () => { inn.cancel(); out.cancel(); img.style.transform = ''; fBusy = false; }; };
+}
+const fGo = d => { const j = fi + d; if (j < 0 || j >= fKeys.length || fBusy) { if (!fBusy) { $('fimg').animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-d * 14}px)` }, { transform: 'translateX(0)' }], { duration: 220 }); } return; } buzz(8); fShow(j, d); };
+{ const st0 = $('fstage'); let x0 = null, dx = 0;
+  st0.addEventListener('pointerdown', e => { x0 = e.clientX; dx = 0; st0.setPointerCapture(e.pointerId); });
+  st0.addEventListener('pointermove', e => { if (x0 === null || fBusy) return; dx = e.clientX - x0; $('fimg').style.transform = `translateX(${dx * 0.6}px)`; });
+  const end = () => { if (x0 === null) return; const d = dx; x0 = null; $('fimg').style.transform = ''; if (Math.abs(d) > 50) fGo(d < 0 ? 1 : -1); };
+  st0.addEventListener('pointerup', end); st0.addEventListener('pointercancel', end); }
+$('fdots').addEventListener('click', e => { const d = e.target.closest('[data-j]'); if (!d || fBusy) return; const j = +d.dataset.j; if (j !== fi) { buzz(8); fShow(j, j > fi ? 1 : -1); } });
 const fClose = () => { $('fsheet').hidden = true; };
-$('fDone').onclick = fClose; $('fbg').onclick = fClose;
+$('fDone').onclick = fClose; $('fBack').onclick = fClose;
 const hClose = () => { $('hsheet').hidden = true; summary(); };
 $('hDone').onclick = hClose; $('hbg').onclick = hClose;
 const HEAD = { birthday: 'Happy birthday', wedding: 'Congratulations', newbaby: 'Welcome, little one', newhome: 'Happy new home', christmas: 'Merry Christmas', congrats: 'Congratulations', thanks: 'Thank you', justbecause: 'Hello' };

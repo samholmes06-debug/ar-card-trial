@@ -779,7 +779,7 @@ h1{letter-spacing:-.025em}
 .tnone{margin:-4px 0 0;text-align:center;color:var(--mute);font-size:15px}.tnone[hidden],.tvch[hidden]{display:none}
 .tagain{align-self:center;min-height:44px;justify-content:center}
 #s-thanks .tback{margin-top:0;border-radius:28px;min-height:104px;padding:0 24px 0 20px}
-.tsbg{position:absolute;inset:0;background:rgba(20,11,26,.5);z-index:19;opacity:0;transition:opacity .3s}.tsbg.on{opacity:1}.tsbg[hidden],.tshs[hidden]{display:none}
+.esbg{position:absolute;inset:0;background:rgba(20,11,26,.5);z-index:19;opacity:0;transition:opacity .3s}.esbg.on{opacity:1}.esbg[hidden],.tshs[hidden]{display:none}
 .tshs{position:absolute;left:0;right:0;bottom:0;z-index:20;background:var(--paper);border-radius:32px 32px 0 0;padding:12px 22px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;transform:translateY(105%);transition:transform .45s cubic-bezier(.2,.9,.3,1);box-shadow:0 -12px 40px rgba(0,0,0,.3)}
 .tshs.on{transform:none}.tshs h2{font:800 28px 'Bricolage Grotesque',sans-serif;letter-spacing:-.025em;text-align:center;margin:4px 0 6px;color:var(--plum)}
 .tshs .lvgrab{align-self:center;width:44px;height:5px;border-radius:3px;background:#DCCFE0}
@@ -803,6 +803,19 @@ h1{letter-spacing:-.025em}
 #s-go .gthx{padding:9px 16px;border-radius:18px}#s-go .gthx b{font-size:15.5px}#s-go .gthx span span{font-size:13.5px}
 #s-go .gchips{gap:8px}
 #s-go .gtitle p{font-size:14.5px}
+
+/* frame page (v64) */
+.fpage{position:fixed;inset:0;z-index:40;background:var(--paper);display:flex;flex-direction:column;align-items:center;padding:calc(18px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom));box-sizing:border-box}
+.fpage[hidden]{display:none}
+.fpage .back{align-self:flex-start}
+.fph{font:800 28px 'Bricolage Grotesque',sans-serif;letter-spacing:-.025em;margin:-40px 0 0;text-align:center;line-height:44px}
+.fstage{flex:1;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:pan-y;min-height:0;margin:4px 0;padding:22px 14px;box-sizing:border-box}
+.fstage img{height:100%;max-height:560px;aspect-ratio:.6;width:auto;border-radius:14px;box-shadow:0 8px 22px rgba(45,24,56,.22);user-select:none;-webkit-user-drag:none;will-change:transform}
+.fdots{display:flex;gap:7px;justify-content:center;padding:4px}
+.fdots i{width:7px;height:7px;border-radius:50%;background:#DCCFE0;transition:width .25s,background .25s;cursor:pointer}.fdots i.on{width:22px;border-radius:4px;background:var(--plum)}
+.fname{font:800 28px 'Bricolage Grotesque',sans-serif;letter-spacing:-.025em;margin:8px 0 0;text-align:center}
+.fhint{margin:4px 0 14px;font-size:15px;color:var(--mute);text-align:center}
+.fpage .cta{width:100%;margin-top:0}
 </style>
 </head>
 <body>
@@ -818,7 +831,7 @@ h1{letter-spacing:-.025em}
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You recorded a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ">Start a moment</button>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver">Trial, Version 63</span>
+    <span class="ver">Trial, Version 64</span>
   </div>
 </section>
 
@@ -932,13 +945,15 @@ h1{letter-spacing:-.025em}
     <div class="tsprev"><span id="pvRing">Ring you</span><span>Message</span></div>
     <button class="cta" id="tsDone" style="margin-top:4px">Done</button>
   </div></div>
-  <div class="tsheet" id="fsheet" hidden><div class="tsbg" id="fbg"></div><div class="tsin">
-    <div class="grab"></div>
-    <h2>Pick a frame<span class="fs">.</span></h2>
-    <p class="sub">We chose one for the occasion. It frames your message and the clip they save.</p>
-    <div class="fgrid" id="fgrid" role="radiogroup" aria-label="Frame"></div>
+  <div class="fpage" id="fsheet" hidden>
+    <button class="back" id="fBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h2 class="fph">Pick a frame<span class="fs">.</span></h2>
+    <div class="fstage" id="fstage"><img id="fimg" alt="" draggable="false"></div>
+    <div class="fdots" id="fdots"></div>
+    <h3 class="fname" id="fnm">Evergreen<span class="fs">.</span></h3>
+    <p class="fhint">Swipe to try each one.</p>
     <button class="cta" id="fDone">Done</button>
-  </div></div>
+  </div>
   <div class="tsheet" id="hsheet" hidden><div class="tsbg" id="hbg"></div><div class="tsin">
     <div class="grab"></div>
     <h2>How tall are they<span class="fs">.</span></h2>
@@ -1025,7 +1040,7 @@ h1{letter-spacing:-.025em}
     <button class="tagain" id="tAgain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg>Watch it again</button>
   </div>
   <button class="tback" data-go="s-welcome"><span class="tbdot" id="dBack" aria-hidden="true"></span><span><b>Send one yourself<span class="fs">.</span></b><small>Make your own in a minute</small></span></button>
-  <div class="tsbg" id="tsBg" hidden></div>
+  <div class="esbg" id="tsBg" hidden></div>
   <div class="tshs" id="tsSh" role="dialog" aria-label="Say thanks" hidden><i class="lvgrab"></i><h2>Say thanks<span class="fs">.</span></h2>
     <a class="trow" id="tRing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h3l2 5-2 1.5a11 11 0 0 0 5.5 5.5L16 13l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2z"/></svg><span id="tRingT">Ring</span></a>
     <a class="trow" id="tWa" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><span>Message</span></a>
@@ -1105,6 +1120,6 @@ h1{letter-spacing:-.025em}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=63"></script>
+<script type="module" src="./app.js?v=64"></script>
 </body>
 </html>
