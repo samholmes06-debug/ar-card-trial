@@ -3,8 +3,8 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=68';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=68';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=69';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=69';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -29,7 +29,9 @@ const SCN = { garland: { name: 'Balloon garland' }, shimmer: { name: 'Shimmer wa
 const st = { group: null, grpSeen: false, frame: null, occ: 'birthday', scn: 'none', num: '', items: [], fx: new Set(), height: 1.7, gift: 'coffee', amt: 20 };
 // group cards: friends add their own part from a link, and everyone stands together in the room
 const QS = new URLSearchParams(location.search);
-if (QS.get('free')) { const v = document.getElementById('ver'); if (v) v.textContent += ', free test mode'; }
+if (QS.get('free')) { try { localStorage.setItem('arcard-free', QS.get('free') === '0' ? '' : '1'); } catch {} }
+const FREE = (() => { try { return !!localStorage.getItem('arcard-free'); } catch { return !!QS.get('free'); } })();
+if (FREE) { const v = document.getElementById('ver'); if (v) v.textContent += ', free test mode'; }
 const G = { id: null, key: null, mine: null, card: null, parts: [], on: false, mem: [], k: 0, join: QS.get('join'), recv: QS.get('card') };
 
 // ---------- gift (demo) ----------
@@ -601,7 +603,7 @@ async function makeTwin(blob, knownDur) {
   await prepare(blob, knownDur);
 }
 async function bgCutout(blob, tok) {
-  if (QS.get('free')) { bg.tok = tok; bg.state = 'fail'; bg.err = 'test mode'; bgUI(); return; }
+  if (FREE) { bg.tok = tok; bg.state = 'fail'; bg.err = 'test mode'; bgUI(); return; }
   bg.tok = tok; bg.state = 'run'; bg.p = 0.03; bg.id = null; bgUI();
   try {
     if (blob.size > 80 * 1024 * 1024) throw new Error('too big');
