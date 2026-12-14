@@ -186,8 +186,8 @@ h1{font-size:32px;line-height:1.05}
 .cic.big{width:48px;height:48px}
 #cap .ctime{position:static;transform:none}
 #cap .ctop{top:calc(76px + env(safe-area-inset-top))}
-.cmode{position:absolute;left:50%;bottom:calc(128px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;background:rgba(0,0,0,.4);border-radius:999px;padding:4px;backdrop-filter:blur(8px);transition:opacity .2s}
-.cmode button{position:relative;z-index:1;border:0;background:transparent;color:#fff;font:700 14px 'DM Sans',sans-serif;padding:8px 16px;border-radius:999px;transition:color .25s}
+.cmode{position:absolute;left:0;right:0;margin:0 auto;width:max-content;bottom:calc(128px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;background:rgba(0,0,0,.4);border-radius:999px;padding:4px;backdrop-filter:blur(8px);transition:opacity .2s}
+.cmode button{position:relative;z-index:1;border:0;background:transparent;color:#fff;font:700 14px 'DM Sans',sans-serif;padding:8px 0;min-width:84px;text-align:center;border-radius:999px;transition:color .25s}
 .cmode button[aria-pressed=true]{color:var(--plum)}
 .cmode .cmk{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);background:#fff;border-radius:999px;transition:transform .28s cubic-bezier(.3,.7,.2,1)}
 .cmode.me .cmk{transform:translateX(100%)}
@@ -776,7 +776,7 @@ h1{letter-spacing:-.025em}
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You recorded a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ">Start a moment</button>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver">Trial, Version 60</span>
+    <span class="ver">Trial, Version 61</span>
   </div>
 </section>
 
@@ -1062,6 +1062,6 @@ h1{letter-spacing:-.025em}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=60"></script>
+<script type="module" src="./app.js?v=61"></script>
 </body>
 </html>
