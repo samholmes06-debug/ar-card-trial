@@ -725,6 +725,7 @@ h1{letter-spacing:-.025em}
 .tkshadow{position:absolute;left:12%;right:12%;bottom:-26px;height:18px;border-radius:50%;background:rgba(45,24,56,.13);filter:blur(6px)}
 .tkdot{position:absolute;right:-58px;bottom:-34px;width:112px;height:112px;z-index:4}
 .tkdot svg{width:100%;height:100%;overflow:visible}
+.tkbot{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;padding:0 22px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px}.tkbot .glink{margin-top:0;min-height:44px}
 .tkcap{position:relative;text-align:center;display:flex;flex-direction:column;gap:6px;padding:0 28px}
 .tkcap b{font:800 24px 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em;color:var(--plum)}.tkcap span{font-size:16px;color:var(--mute)}
 .chtxt .cgtag{display:inline-flex;align-self:flex-start;width:auto;align-items:center;gap:8px;margin-top:10px;background:rgba(255,255,255,.14);border-radius:999px;padding:6px 12px 6px 10px;font-size:14px;font-weight:700;color:#fff}
@@ -744,7 +745,7 @@ h1{letter-spacing:-.025em}
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You filmed a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ">Make a card</button>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver">Trial, Version 54</span>
+    <span class="ver">Trial, Version 55</span>
   </div>
 </section>
 
@@ -955,7 +956,8 @@ h1{letter-spacing:-.025em}
     <span class="tkshadow" id="tkSh"></span>
     <div class="tkdot" id="tkDot" aria-hidden="true"></div>
   </div>
-  <div class="tkcap" id="tkCap"><b id="tkT"></b><span id="tkS">Now film your message</span></div>
+  <div class="tkcap" id="tkCap"><b id="tkT"></b><span id="tkS">Next, film your message</span></div>
+  <div class="tkbot" id="tkBot"><button class="cta" id="tkGo">Film my message</button><button class="glink" id="tkBack">Change the gift</button></div>
 </div>
 <div id="edit" role="dialog" aria-label="Trim your message">
   <div class="edtop"><button class="txt" id="edReset">Reset</button><h1>Trim</h1><button class="done" id="edDone">Done</button></div>
@@ -1017,6 +1019,6 @@ h1{letter-spacing:-.025em}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=54"></script>
+<script type="module" src="./app.js?v=55"></script>
 </body>
 </html>

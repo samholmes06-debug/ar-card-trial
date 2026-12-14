@@ -3,8 +3,8 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=54';
-import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=54';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=55';
+import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=55';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -130,9 +130,12 @@ function tuckGift(then) {
   const back = editFromGo && ready, el = $('tuck');
   $('tkIc').innerHTML = GIC[st.gift] || ''; $('tkAmt').textContent = AMTS[st.amt];
   fstop($('tkT'), `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()} gift tucked in`);
-  $('tkS').textContent = back ? 'Back to your card' : 'Now film your message';
+  const who = $('who').value.trim();
+  $('tkS').textContent = back ? 'It\'s in your card.' : `Next, film your message${who ? ' for ' + who : ''}.`;
+  $('tkGo').textContent = back ? 'Back to my card' : 'Film my message';
+  tuckThen = then;
   $('tkDot').innerHTML = dSvg(DOTX.aww);
-  ['tkVeil', 'tkStage', 'tkEnv', 'tkFlap', 'tkCard', 'tkDot', 'tkCap', 'tkSh'].forEach(id => $(id).getAnimations().forEach(a => a.cancel()));
+  ['tkVeil', 'tkStage', 'tkEnv', 'tkFlap', 'tkCard', 'tkDot', 'tkCap', 'tkSh', 'tkBot'].forEach(id => $(id).getAnimations().forEach(a => a.cancel()));
   el.hidden = false; $('gnext').disabled = true;
   const A = (id, kf, o) => $(id).animate(kf, Object.assign({ fill: 'both' }, o));
   const OUT = 'cubic-bezier(.22,1,.36,1)', IO = 'cubic-bezier(.65,0,.35,1)', SPRING = 'cubic-bezier(.34,1.5,.64,1)';
@@ -154,15 +157,21 @@ function tuckGift(then) {
     A('tkSh', [{ transform: 'scaleX(1)' }, { transform: 'scaleX(.9)', offset: .35 }, { transform: 'scaleX(1)' }], { duration: 380, delay: 1260 });
     A('tkDot', [{ transform: 'scale(0) rotate(-12deg)', opacity: 0 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { duration: 420, delay: 1330, easing: SPRING });
     A('tkCap', [{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, delay: 1300, easing: OUT });
+    A('tkBot', [{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: 1550, easing: OUT });
   }
   setTimeout(() => buzz(12), reduce ? 100 : 1290);
-  const hold = reduce ? 900 : 2250;
-  setTimeout(() => {
-    then();
-    const f = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-in' });
-    f.onfinish = () => { el.hidden = true; $('gnext').disabled = false; };
-  }, hold);
 }
+// they carry on when they're ready: Film my message, or go back and change the gift
+let tuckThen = null;
+function closeTuck(next) {
+  const el = $('tuck'); if (el.hidden) return;
+  if (next) next();
+  const f = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-in' });
+  f.onfinish = () => { el.hidden = true; $('gnext').disabled = false; };
+}
+$('tkGo').onclick = () => { buzz(8); const t = tuckThen; tuckThen = null; closeTuck(t); };
+$('tkBack').onclick = () => { buzz(6); tuckThen = null; closeTuck(null); };
+
 $('occNext').onclick = () => { editFromGo = false; go('s-gift'); };
 const FILM_T = { birthday: ['Say happy birthday to', 'Happy birthday to'], wedding: ['Say congratulations to', 'Congratulations to'], newbaby: ['Welcome the new baby with', 'Welcome baby, from'], newhome: ['Wish a happy new home to', 'Happy new home to'], christmas: ['Wish a merry Christmas to', 'Merry Christmas to'], congrats: ['Say congratulations to', 'Congratulations to'], thanks: ['Say thank you to', 'Thank you to'], justbecause: ['Say hello to', 'Hello to'] };
 const FILM_W = { birthday: 'birthday ', wedding: 'wedding ', newbaby: 'new baby ', newhome: 'new home ', christmas: 'Christmas ', congrats: 'congratulations ', thanks: 'thank-you ', justbecause: '' };
