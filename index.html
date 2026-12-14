@@ -746,10 +746,10 @@ h1{letter-spacing:-.025em}
 #s-who .cta{margin-top:auto}
 
 /* gift nudge (v59) */
-#ov .nfade{position:absolute;left:0;right:0;top:0;height:260px;background:linear-gradient(rgba(20,11,26,.78),rgba(20,11,26,.45) 55%,rgba(20,11,26,0));opacity:0;transition:opacity .7s;pointer-events:none}
-#ov .nudge{position:absolute;left:24px;right:78px;top:calc(26px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:7px;color:#fff;text-align:left;opacity:0;transform:translateY(-8px);transition:opacity .7s,transform .7s cubic-bezier(.2,.8,.2,1);pointer-events:none}
-#ov .nudge b{font:800 26px/1.08 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em}
-#ov .nudge span:not(.fs){font-size:16px;color:rgba(255,255,255,.85)}
+#ov .nfade{position:absolute;left:0;right:0;top:0;height:calc(300px + env(safe-area-inset-top));background:linear-gradient(rgba(25,12,32,.82),rgba(25,12,32,.55) 55%,transparent);opacity:0;transition:opacity .7s;pointer-events:none}
+#ov .nudge{position:absolute;left:22px;right:22px;top:calc(84px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-start;color:#fff;text-align:left;opacity:0;transform:translateY(-12px);transition:opacity .7s,transform .7s cubic-bezier(.3,.7,.2,1);pointer-events:none}
+#ov .nudge b{display:block;font:800 34px/1.06 'Bricolage Grotesque',sans-serif;margin-top:0;color:#fff;text-wrap:balance}#ov .nudge b .fs{color:#F5476A}
+#ov .nudge span:not(.fs){display:block;font-size:15.5px;margin-top:8px;color:rgba(255,255,255,.9)}
 #ov.nudging .nfade{opacity:1}#ov.nudging .nudge{opacity:1;transform:none}
 #ov .lvbg{position:absolute;inset:0;background:rgba(20,11,26,.5);pointer-events:auto;opacity:0;transition:opacity .3s}
 #ov .lvbg.on{opacity:1}
@@ -776,7 +776,7 @@ h1{letter-spacing:-.025em}
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You recorded a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ">Start a moment</button>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver">Trial, Version 59</span>
+    <span class="ver">Trial, Version 60</span>
   </div>
 </section>
 
@@ -1062,6 +1062,6 @@ h1{letter-spacing:-.025em}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=59"></script>
+<script type="module" src="./app.js?v=60"></script>
 </body>
 </html>

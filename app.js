@@ -3,8 +3,8 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=59';
-import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=59';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=60';
+import { FRAMES, drawFrame, drawPhoto, frameLayout } from './frames.js?v=60';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
