@@ -3,8 +3,8 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=65';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=65';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=66';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=66';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -600,6 +600,7 @@ async function makeTwin(blob, knownDur) {
   await prepare(blob, knownDur);
 }
 async function bgCutout(blob, tok) {
+  if (QS.get('free')) { bg.tok = tok; bg.state = 'fail'; bg.err = 'test mode'; bgUI(); return; }
   bg.tok = tok; bg.state = 'run'; bg.p = 0.03; bg.id = null; bgUI();
   try {
     if (blob.size > 80 * 1024 * 1024) throw new Error('too big');
@@ -659,7 +660,7 @@ function bgUI() {
   if (bg.state === 'done' || bg.state === 'fail') {
     if (!bg.told) {
       bg.told = true;
-      $('bgToastT').textContent = bg.state === 'done' ? 'Full quality ready' : (bg.err === 'daily limit reached' ? 'Full quality is used up today, so this is the quick version' : 'Couldn’t finish full quality, so this is the quick version');
+      $('bgToastT').textContent = bg.state === 'done' ? 'Full quality ready' : (bg.err === 'daily limit reached' ? 'Full quality is used up today, so this is the quick version' : (bg.err === 'test mode' ? 'Test mode: using the free cut-out' : 'Couldn’t finish full quality, so this is the quick version'));
       $('bgToast').classList.toggle('warn', bg.state === 'fail');
       $('bgToast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('bgToast').hidden = true; }, 3200);
       if (bg.state === 'done') buzz(10);
