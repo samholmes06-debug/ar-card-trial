@@ -3,9 +3,10 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=73';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=73';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=73';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=74';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=74';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=74';
+import { estimateHeight } from './size.js?v=74';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -30,6 +31,10 @@ const SCN = { garland: { name: 'Balloon garland' }, shimmer: { name: 'Shimmer wa
 const st = { group: null, grpSeen: false, frame: null, occ: 'birthday', scn: 'none', num: '', items: [], fx: new Set(), height: 1.7, gift: 'coffee', amt: 20 };
 // group cards: friends add their own part from a link, and everyone stands together in the room
 const QS = new URLSearchParams(location.search);
+// dottio decision (Dec 2026): the AR moment is realistic only. The person, a soft shadow and
+// a real-looking envelope on the floor. No mascots, confetti, props, scenes or effects in
+// the room. ?fx=1 brings the old extras back for comparison.
+const REAL = QS.get('fx') !== '1';
 if (QS.get('free')) { try { localStorage.setItem('arcard-free', QS.get('free') === '0' ? '' : '1'); } catch {} }
 const FREE = (() => { try { return !!localStorage.getItem('arcard-free'); } catch { return !!QS.get('free'); } })();
 if (FREE) { const v = document.getElementById('ver'); if (v) v.textContent += ', free test mode'; }
@@ -81,9 +86,8 @@ chips($('occ'), OCC, k => st.occ === k, k => { st.occ = k; });
   $('gBack').onclick = () => { if (editFromGo && ready) { if (before) { st.gift = before.gift; st.amt = before.amt; $('gnote').value = before.note; } editFromGo = false; go('s-go'); } else go('s-who'); };
   drawG(); drawAmt();
 }
-// height lives in Decorate: three presets and a slider. We can't measure real height
-// from an ordinary video without something of known size in shot, so we ask, but only once
-// you can see the twin and the balloons change size as you drag.
+// height: worked out automatically from the video (see autoSize and size.js). The presets
+// and slider stay as a backup for when the video can't tell, or the guess looks wrong.
 const hName = m => Math.abs(m - 1.7) < 0.005 ? 'Grown-up' : Math.abs(m - 1.2) < 0.005 ? 'Child' : Math.abs(m - 0.9) < 0.005 ? 'Little one' : '';
 function setHeight(m) {
   st.height = Math.min(2.1, Math.max(0.6, m));
@@ -121,7 +125,7 @@ function go(id) {
   if (id === 's-thanks') { $('dThx').innerHTML = dSvg(DOTX.aww); $('dBack').innerHTML = dSvg(DOTX.wave); }
   if (id === 's-who') drawWho();
   if (id === 's-gift' && window.drawGift) window.drawGift();
-  if (id === 's-go') { summary(); $('dGo').innerHTML = dSvg(DOTX.aww); }
+  if (id === 's-go') { summary(); $('dGo').innerHTML = dSvg(DOTX.aww); askKid(); }
   if (id === 's-deco') openDeco(); else closeDeco();
   grpScreen(id);
 }
@@ -679,6 +683,65 @@ let twinJob = 0, srcOriginal = null;
 
 function drawDot() { const d = DOT[st.occ] || DOT.justbecause, v = '-10 -10 260 260', g = x => `<svg viewBox="${v}">${x}</svg>`; $('dotw').innerHTML = `<i class="dsh"></i><div class="dj"><div class="dg">${g(d[0])}</div><div class="da">${g(d[1])}</div><div class="de">${g(DOTX.err)}</div></div>`; $('prev').classList.remove('err'); }
 $('dWel').innerHTML = dSvg(DOTX.wave); $('dThx').innerHTML = dSvg(DOTX.aww); $('s-welcome').classList.add('enter'); setTimeout(() => $('s-welcome').classList.remove('enter'), 1600);
+// ---------- automatic sizing ----------
+// Measure the gap between the pupils in a few frames (MediaPipe face landmarks, on the
+// phone) and let size.js turn it into the person's real height. Works on any phone: it
+// only needs the video, not a depth camera. If it can't tell, the height stays as it was
+// and the slider is there as before.
+let faceP = null;
+function getFaces() {
+  if (!faceP) faceP = (async () => {
+    const { FilesetResolver, FaceLandmarker } = await import('./vendor/vision_bundle.mjs');
+    const fs = await FilesetResolver.forVisionTasks(new URL('./vendor/wasm', location.href).href);
+    const opts = d => ({ baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: d }, runningMode: 'IMAGE', numFaces: 4 });
+    try { return await FaceLandmarker.createFromOptions(fs, opts('CPU')); } catch (e) { return await FaceLandmarker.createFromOptions(fs, opts('GPU')); }
+  })();
+  return faceP;
+}
+async function autoSize(file, s, tok) {
+  st.hAuto = null; st.askKid = false;
+  if (G.on || QS.get('autosize') === '0') return;
+  try {
+    const fl = await getFaces();
+    const v = document.createElement('video');
+    Object.assign(v, { src: URL.createObjectURL(file), muted: true, playsInline: true, crossOrigin: 'anonymous' }); v.setAttribute('playsinline', '');
+    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('video')); });
+    const sbs = pro === 'sbs', W = sbs ? v.videoWidth / 2 : v.videoWidth, H = v.videoHeight;
+    const c = document.createElement('canvas'), k = Math.min(1, 720 / H); c.width = Math.round(W * k); c.height = Math.round(H * k);
+    const x = c.getContext('2d', { willReadFrequently: true }), faces = [];
+    const a = trim.tin + 0.3, b = Math.max(a + 0.1, trim.tout - 0.3), N = 10;
+    for (let i = 0; i < N; i++) {
+      if (tok !== twinJob) return;
+      v.currentTime = a + (b - a) * i / (N - 1);
+      await new Promise(r => { v.onseeked = r; setTimeout(r, 1500); });
+      x.drawImage(v, 0, 0, W, H, 0, 0, c.width, c.height);
+      const r = fl.detect(c), f = [];
+      for (const lm of (r && r.faceLandmarks) || []) {
+        const p = lm[468], q = lm[473];   // the two iris centres
+        if (p && q) f.push(Math.hypot((p.x - q.x) * W, (p.y - q.y) * H));
+      }
+      faces.push(f);
+    }
+    URL.revokeObjectURL(v.src);
+    if (tok !== twinJob) return;
+    const est = estimateHeight({ personPx: (s.bot - s.top) * H, faces });
+    console.log('autosize', est);
+    if (!est.ok) return;
+    st.hAuto = est; setHeight(est.height); summary(); heightChanged();
+    if (est.child) { st.askKid = true; if ($('s-go').classList.contains('on')) askKid(); }
+  } catch (e) { console.warn('autosize', e); }
+}
+// One question, only when the video can't tell a child from a grown-up sitting or crouching
+function askKid() {
+  if (!st.askKid || !st.hAuto || !st.hAuto.child) return;
+  st.askKid = false; $('hkid').hidden = false; $('hsheet').hidden = false;
+}
+$('hkid').addEventListener('click', e => {
+  const b = e.target.closest('[data-kid]'); if (!b || !st.hAuto) return; buzz(8);
+  setHeight(b.dataset.kid === '1' ? st.hAuto.child : st.hAuto.height); heightChanged();
+  $('hkid').hidden = true; hClose();
+});
+
 async function prepare(file, knownDur, isPro) {
   pro = isPro || false; stdy = null;
   msg(''); ready = false; frames = []; cutS = null; cutS2 = null; coverKey = ''; stats = null; thumbs = []; peaks = null; talk = null; guess = null; srcFile = pro === 'alpha' && srcOriginal ? srcOriginal : file;
@@ -703,6 +766,7 @@ async function prepare(file, knownDur, isPro) {
     findOut(); skips = [];
     stats = measure(trim.tin, trim.tout) || measure();
     if (!stats) throw new Error('noperson');
+    autoSize(file, stats, twinJob);
     showTrim();
     video.loop = false; video.muted = false; userMuted = false; idle = null; video.currentTime = 0; video.pause();
     ready = true;
@@ -1395,11 +1459,11 @@ function buildWorld() {
 
   // the scene, sized to the person (a garland that frames an adult would swallow a child)
   sceneRoot = new THREE.Group(); sceneRoot.scale.setScalar(sceneK()); propsRoot.add(sceneRoot);
-  if (st.scn !== 'none') buildScene(sceneRoot, st.scn, st.occ);
-  if (st.fx.has('confetti')) confetti((PAL[st.occ] || PAL.birthday).concat([GOLD]), occ.snow);
+  if (!REAL && st.scn !== 'none') buildScene(sceneRoot, st.scn, st.occ);
+  if (!REAL && st.fx.has('confetti')) confetti((PAL[st.occ] || PAL.birthday).concat([GOLD]), occ.snow);
   if (!G.on) measureHead();
   items3d = []; lastFrame = null; stdy = null;
-  for (const rec of st.items) addItem(rec);
+  if (!REAL) for (const rec of st.items) addItem(rec);
   envelope = st.gift === 'none' ? null : makeEnvelope();
   if (envelope && G.on) envelope.position.set(0, 0, 0.55 + 0.1 * G.mem.length);
   giftOpen = false; hinted = false; leaveAsked = false; $('ov').classList.remove('nudging');
@@ -1981,7 +2045,7 @@ function cardTex() {
     t.needsUpdate = true;
   };
   fontsP.then(() => draw(null));
-  try { const im = new Image(); im.onload = () => fontsP.then(() => draw(im)); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(dSvg(DOTG.gift).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="260" height="260" ')); } catch {}
+  if (!REAL) try { const im = new Image(); im.onload = () => fontsP.then(() => draw(im)); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(dSvg(DOTG.gift).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="260" height="260" ')); } catch {}
   return t;
 }
 let paperAudio = null;
@@ -2053,8 +2117,8 @@ function makeEnvelope() {
     if (mode === 'fall') {
       // paper falls slowly: it reaches a gentle top speed, sways and rocks a little, and
       // comes to rest flat without bouncing
-      const D = 1.05, u = Math.min(1, k / D), h = 0.32 * (1 - ease(u)) ;
-      const sway = (1 - u) * (1 - u);
+      const D = REAL ? 0.6 : 1.05, u = Math.min(1, k / D), h = REAL ? 0 : 0.32 * (1 - ease(u));
+      const sway = REAL ? 0 : (1 - u) * (1 - u);
       g.position.set(Math.sin(k * 7.5) * 0.018 * sway, h, Math.cos(k * 5.2) * 0.01 * sway);
       g.rotation.set(Math.sin(k * 8.5) * 0.32 * sway, Math.sin(k * 2) * 0.25 * sway, Math.cos(k * 7.1) * 0.26 * sway);
       setOp(Math.min(1, k / 0.18));
@@ -2095,9 +2159,9 @@ function makeEnvelope() {
       if (u >= 1) mode = 'rest';
     }
     // waiting for a tap: the light breathes; if they still haven't noticed after 6s, a small shake every few seconds
-    { const n = root.userData.nudge, want = n && mode === 'wait' ? 0.42 + 0.3 * Math.sin(now * 2.2) : 0;
+    { const n = root.userData.nudge, want = !REAL && n && mode === 'wait' ? 0.42 + 0.3 * Math.sin(now * 2.2) : 0;
       glow.material.opacity += (want - glow.material.opacity) * 0.08; glow.visible = glow.material.opacity > 0.01;
-      if (n && mode === 'wait') { const w = now - n - 6; if (w > 0) { const c = w % 3.2; g.rotation.z = c < 0.6 ? Math.sin(c * 38) * 0.07 * (1 - c / 0.6) : 0; } } }
+      if (!REAL && n && mode === 'wait') { const w = now - n - 6; if (w > 0) { const c = w % 3.2; g.rotation.z = c < 0.6 ? Math.sin(c * 38) * 0.07 * (1 - c / 0.6) : 0; } } }
     // the shadow leans away from the room's main light, if we know where it is
     if (roomLight && roomLight.parent && roomLight.directionalLight) { const d = roomLight.directionalLight.position; shadow.position.x = g.position.x - d.x * 0.012; shadow.position.z = g.position.z - d.z * 0.012; }
     else { shadow.position.x = g.position.x + 0.004; shadow.position.z = g.position.z + 0.005; }
@@ -2116,7 +2180,7 @@ function openGift() {
   giftOpen = true; envelope.userData.open(); buzz(8); tip.parentElement.style.display = 'none'; $('ov').classList.remove('nudging');
   const who = $('who').value.trim();
   $('gFor').textContent = who ? `A gift for ${who}` : 'A gift for you';
-  $('gAmt').textContent = AMTS[st.amt]; $('gWhat').innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${GIC[st.gift] || ''}</svg>`; $('gWhat').append(`${GIFTS[st.gift].name} gift`); $('gcDot').innerHTML = dSvg(DOTG.gift); fstop($('gFor'), $('gFor').textContent.replace(/\.$/, ''));
+  $('gAmt').textContent = AMTS[st.amt]; $('gWhat').innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${GIC[st.gift] || ''}</svg>`; $('gWhat').append(`${GIFTS[st.gift].name} gift`); $('gcDot').innerHTML = REAL ? '' : dSvg(DOTG.gift); fstop($('gFor'), $('gFor').textContent.replace(/\.$/, ''));
   $('gNote').textContent = $('gnote').value.trim();
   $('gCode').textContent = giftCode;
   $('gClaim').textContent = 'Claim my gift'; $('gClaim').disabled = false;

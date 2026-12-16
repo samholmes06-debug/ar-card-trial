@@ -249,6 +249,7 @@ h1{font-size:32px;line-height:1.05}
 .hpres button{flex:1;border:2px solid var(--line);border-radius:16px;background:var(--paper);padding:8px 4px 6px;font:700 13px 'DM Sans',sans-serif;color:var(--plum)}
 .hpres button[aria-pressed=true]{border-color:var(--gold);background:#fff4dc}
 .hpres svg{display:block;margin:0 auto 3px;height:36px;width:22px;fill:var(--plum)}
+.hkid p{margin:0 0 8px;font:700 16px 'DM Sans',sans-serif}.hkid div{display:flex;gap:8px}.hkid button{flex:1;border:0;border-radius:20px;background:#F6EFF2;padding:12px 6px;font:700 15px 'DM Sans',sans-serif;color:var(--plum)}.hkid[hidden]{display:none}
 .hval{font:800 30px 'Bricolage Grotesque',sans-serif;text-align:center}
 .hval small{font:700 15px 'DM Sans',sans-serif;color:var(--mute);margin-left:8px}
 #hslide{width:100%;accent-color:#2D1838;height:32px}
@@ -859,7 +860,7 @@ h1{letter-spacing:-.025em}
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You recorded a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
     <button class="cta" data-go="s-occ">Start a moment</button>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver" id="ver">Trial, Version 73</span>
+    <span class="ver" id="ver">Trial, Version 74 (dottio)</span>
   </div>
 </section>
 
@@ -987,7 +988,8 @@ h1{letter-spacing:-.025em}
   <div class="tsheet" id="hsheet" hidden><div class="tsbg" id="hbg"></div><div class="tsin">
     <div class="grab"></div>
     <h2>How tall are they<span class="fs">.</span></h2>
-    <p class="sub">So they stand life-size in the room.</p>
+    <p class="sub" id="hsub">We sized them from the video. Change it if it looks wrong.</p>
+    <div class="hkid" id="hkid" hidden><p>Is this a child?</p><div><button data-kid="1">Yes, a child</button><button data-kid="0">No, a grown-up</button></div></div>
     <div class="hpres" id="hpres">
       <button data-h="1.7"><svg viewBox="0 0 22 36"><circle cx="11" cy="5" r="4.2"/><rect x="6" y="10.5" width="10" height="25" rx="4"/></svg>Grown-up</button>
       <button data-h="1.2"><svg viewBox="0 0 22 36"><circle cx="11" cy="13" r="4.4"/><rect x="6.5" y="18.5" width="9" height="17" rx="4"/></svg>Child</button>
@@ -1155,6 +1157,6 @@ h1{letter-spacing:-.025em}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=73"></script>
+<script type="module" src="./app.js?v=74"></script>
 </body>
 </html>
