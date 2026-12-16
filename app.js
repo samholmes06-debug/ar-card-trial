@@ -348,6 +348,9 @@ $('tsDone').onclick = tsClose; $('tsbg').onclick = () => { afterSign = null; tsC
 async function sendCard() {
   if (!$('fname').value.trim()) { afterSign = sendCard; $('tsheet').hidden = false; setTimeout(() => $('fname').focus(), 350); return; }
   if (G.id) return sendGroup();
+  // dottio: send a link that opens straight into the room (same server card as a group,
+  // with one person). Falls back to sharing the video file if the server can't be reached.
+  if (CUTOUT_SERVER && !FREE) { try { if (await sendLink()) { showSent(); return; } } catch (e) { if (e && e.name === 'AbortError') return; console.warn('link send', e); } }
   const b = srcOriginal || srcFile; if (!b) return;
   const who = $('who').value.trim(), me = $('fname').value.trim(), h = HEAD[st.occ] || 'Hello';
   const text = `${me || 'Someone'} sent you a ${FILM_W[st.occ] ? FILM_W[st.occ].trim() + ' ' : ''}message to say it in person. Open it when you've got a bit of floor space.`;
@@ -2743,10 +2746,28 @@ $('gInvite').onclick = async () => {
   } catch (e) { console.error(e); $('msg3').textContent = 'Couldn’t make the invite link. Check your signal and try again.'; }
   finally { b.disabled = G.parts.length >= 6; }
 };
+async function sendLink() {
+  if (!bg.id && bg.state === 'run') {
+    const sb = $('send'), t = sb.textContent; sb.disabled = true; sb.textContent = 'Uploading…';
+    await new Promise(r => { let n = 0; const i = setInterval(() => { if (bg.id || bg.state !== 'run' || ++n > 100) { clearInterval(i); r(); } }, 300); });
+    sb.disabled = false; sb.textContent = t;
+  }
+  if (!bg.id) return false;
+  if (!G.id || !G.key) {
+    const r = await API('/group', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...cardBody(), part: myPart() }) });
+    G.id = r.id; G.key = r.key; G.mine = r.pid;
+  } else await syncGroup();
+  putCover();
+  const me = $('fname').value.trim();
+  const text = `${me || 'Someone'} sent you a ${FILM_W[st.occ] ? FILM_W[st.occ].trim() + ' ' : ''}message to say it in person. Open it when you've got a bit of floor space.`;
+  const url = `${APP_URL}?card=${G.id}`; buzz(10);
+  if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(url); $('msg2').textContent = 'Link copied.'; }
+  return true;
+}
 async function sendGroup() {
   await syncGroup(); putCover();
   const who = $('who').value.trim(), me = $('fname').value.trim(), h = HEAD[st.occ] || 'Hello';
-  const text = `${me || 'Someone'} and ${Math.max(0, G.parts.length - 1)} others sent you a ${FILM_W[st.occ] ? FILM_W[st.occ].trim() + ' ' : ''}message to say it in person. Open it when you've got a bit of floor space.`;
+  const others = Math.max(0, G.parts.length - 1), text = `${me || 'Someone'}${others ? ` and ${others} other${others > 1 ? 's' : ''}` : ''} sent you a ${FILM_W[st.occ] ? FILM_W[st.occ].trim() + ' ' : ''}message to say it in person. Open it when you've got a bit of floor space.`;
   const url = `${APP_URL}?card=${G.id}`; buzz(10);
   try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(url); $('msg2').textContent = 'Link copied.'; } } catch (e) { if (!e || e.name !== 'AbortError') console.warn(e); }
 }
@@ -2937,7 +2958,7 @@ async function startRecv() {
     G.mem = await Promise.all(done.map(loadMember)); G.on = true;
     openEnvelopeScreen();
     document.querySelector('#s-open .oback').hidden = true; document.querySelector('#s-open .otrial').hidden = true;
-    fstop($('oT'), `${g.who || 'Hello'}, everyone's here for you`);
+    fstop($('oT'), g.parts.length > 1 ? `${g.who || 'Hello'}, everyone's here for you` : `${g.from || 'Someone'} has something for you`);
     $('ocam').textContent = `Your camera shows ${groupNames() || 'them'} in your room. Nothing is recorded or sent.`;
   } catch (e) { console.error(e); $('ocam').textContent = 'We couldn\'t open it just now.'; oo.textContent = e.message === 'not ready' ? 'Not quite ready. Try again in a minute' : /not found/.test(e.message) ? 'This has expired' : 'Try again'; oo.disabled = false; oo.onclick = () => location.reload(); }
 }
