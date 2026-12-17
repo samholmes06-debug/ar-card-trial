@@ -3,10 +3,12 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=87';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=87';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=87';
-import { estimateHeight } from './size.js?v=87';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=88';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=88';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=88';
+import { estimateHeight } from './size.js?v=88';
+import { cleanVoice } from './clean.js?v=88';
+import { meterBox, meterAvg, meterLight, shadowPose, shadowStrength } from './real.js?v=88';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -1151,13 +1153,19 @@ addEventListener('resize', () => cap.style.display === 'block' && drawGuide());
 // We try both and keep the one that's tallest on screen: a landscape picture would be
 // cropped, which is what made it look zoomed in.
 let backCams = [], lensIdx = 0;
+// The phone's own noise reduction differs from phone to phone (and some barely have one), so
+// it's switched off and the app cleans the voice itself, the same way on every phone (clean.js).
+// ?clean=0 records the raw sound, ?clean=rnnoise uses the older cleaner, for comparing.
+const CLEAN = QS.get('clean') || 'gtcrn';
+const MIC = CLEAN === '0' || !window.AudioWorkletNode ? true : { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 };
+let voice = null;
 async function getCam(extra) {
   const tries = [{ width: { ideal: 1920 }, height: { ideal: 1080 } }, { width: { ideal: 1080 }, height: { ideal: 1920 } }, {}];
   const portraitScreen = innerHeight > innerWidth;
   let best = null, bestScore = -1;
   for (const t of tries) {
     let st;
-    try { st = await navigator.mediaDevices.getUserMedia({ video: { ...extra, ...t }, audio: true }); } catch (e) { if (!best && t === tries[tries.length - 1]) throw e; continue; }
+    try { st = await navigator.mediaDevices.getUserMedia({ video: { ...extra, ...t }, audio: MIC }); } catch (e) { if (!best && t === tries[tries.length - 1]) throw e; continue; }
     const s = st.getVideoTracks()[0].getSettings();
     const w = s.width || 0, h = s.height || 0, portrait = h > w, square = h === w;
     // how much of the camera's picture survives the crop to the screen's shape
@@ -1172,7 +1180,7 @@ async function openCam() {
   cap.style.display = 'block'; cap.className = (facing === 'user' ? 'mirror' : '') + (filmIntro ? ' intro' : ''); filmIntro = false;
   ctip.textContent = ''; cnum.textContent = ''; ctime.textContent = ''; ctime.className = 'ctime'; $('cbarI').style.width = '0'; $('cbar').className = 'cbar';
   const extra = facing === 'environment' && backCams[lensIdx] ? { deviceId: { exact: backCams[lensIdx].deviceId } } : { facingMode: facing };
-  try { camStream = await getCam(extra); }
+  try { camStream = await getCam(extra); if (CLEAN !== '0') { const st = camStream; cleanVoice(st, CLEAN).then(v => { if (camStream === st) { if (voice) voice.stop(); voice = v; } else if (v) v.stop(); }); } }
   catch (e) { closeCam(); msg('We need your camera and microphone to record you. Allow them in Chrome and try again.'); return; }
   // widest view the lens allows: some phones start the selfie camera slightly zoomed in
   try { const t = camStream.getVideoTracks()[0], c = t.getCapabilities && t.getCapabilities(); if (c && c.zoom && c.zoom.min < (t.getSettings().zoom || 1)) await t.applyConstraints({ advanced: [{ zoom: c.zoom.min }] }); } catch {}
@@ -1192,7 +1200,7 @@ async function openCam() {
   segStat('loading'); segErr = 'loading';
   getSegmenter().then(seg => { segErr = ''; segStat(''); clearInterval(checkTimer); checkTimer = setInterval(() => { try { check(seg); } catch (e) { segStat('error: ' + e.message); } }, 120); }).catch(e => segStat('failed to load: ' + (e && e.message || e)));
 }
-function stopStream() { clearInterval(checkTimer); haveSm = false; warn(''); { const c = $('bodyv'); c.getContext('2d').clearRect(0, 0, c.width, c.height); } cap.classList.remove('found'); if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+function stopStream() { clearInterval(checkTimer); haveSm = false; warn(''); { const c = $('bodyv'); c.getContext('2d').clearRect(0, 0, c.width, c.height); } cap.classList.remove('found'); if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; if (voice && !rec) { voice.stop(); voice = null; } }
 function closeCam() { if (rec) { rec.onstop = null; rec.stop(); rec = null; } counting = false; stopStream(); cap.style.display = 'none'; }
 
 // The camera may hand us a landscape picture. We show it filling the screen and
@@ -1375,13 +1383,13 @@ function startRec() {
   const rx = rc.getContext('2d');
   const paint = () => { if (!rec) return; rx.drawImage(cv, r.sx, r.sy, r.sw, r.sh, 0, 0, rc.width, rc.height); cv.requestVideoFrameCallback(paint); };
   rx.drawImage(cv, r.sx, r.sy, r.sw, r.sh, 0, 0, rc.width, rc.height);
-  const out = new MediaStream([...rc.captureStream(30).getVideoTracks(), ...camStream.getAudioTracks()]);
+  const out = new MediaStream([...rc.captureStream(30).getVideoTracks(), ...(voice && voice.track.readyState === 'live' ? [voice.track] : camStream.getAudioTracks())]);
   try { rec = new MediaRecorder(out, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : {}); }
   catch { msg('This phone can\'t record here. Use "Use a video" instead.'); return closeCam(); }
   chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
   rec.onstop = () => {
     const dur = (performance.now() - recT0) / 1000, blob = new Blob(chunks, { type: rec.mimeType });
-    rec = null; const mirror = facing === 'user'; closeCam();
+    rec = null; const mirror = facing === 'user'; closeCam(); if (voice) { voice.stop(); voice = null; }
     saveDraft(blob, dur);
     review(blob, dur, mirror);
   };
@@ -1546,8 +1554,11 @@ function steady(f) {
     person.position.set((0.5 - stats.cx) * W * k, stdy.headY - (0.5 - top) * H * k, 0);
   }
 }
-let arBase = 1.7, arSh = [], szT = 0;
+let arBase = 1.7, arSh = [], szT = 0, shadowCast = null;
 let renderer, scene, camera, reticle, hitSrc, world, personPivot, person, maskTex, propsRoot, anim = [];
+// Room meter: reads the real camera picture around where the person stands, so they can be
+// made exactly as bright, as warm or cool, and as grainy as the room really looks on screen.
+const meter = { ok: false, last: 0, kS: 1, k: 1, col: new THREE.Vector3(1, 1, 1), rt: null, tex: null, sc: null, cam: null, px: null, bind: null, W: 36, H: 64 };
 let roomLight = null, lightK = 1, placed = false, session = null, envelope = null, giftOpen = false, hinted = false, lastVT = 0, ctrl = null, giftCode = '', confettiReset = () => {}, searchT = 0;
 
 function initThree() {
@@ -1594,12 +1605,13 @@ function buildWorld() {
   maskTex = new THREE.DataTexture(new Uint8Array(MS * MS), MS, MS, THREE.RedFormat, THREE.UnsignedByteType);
   maskTex.magFilter = maskTex.minFilter = THREE.LinearFilter; maskTex.needsUpdate = true;
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: vt }, mask: { value: maskTex }, tx: { value: new THREE.Vector2(1 / MS, 1 / MS) }, tint: { value: new THREE.Vector3(1, 1, 1) }, ...occU },
+    uniforms: { map: { value: vt }, mask: { value: maskTex }, tx: { value: new THREE.Vector2(1 / MS, 1 / MS) }, tint: { value: new THREE.Vector3(1, 1, 1) }, grain: { value: 0.012 }, gt: { value: 0 }, ...occU },
     vertexShader: VS_OCC,
     // Edge-aware smoothing: the cut-out mask is low resolution, so each edge pixel looks at
     // its neighbours and trusts the ones whose colour matches its own. Edges snap to
     // real edges in the video instead of showing the mask's blocky steps.
-    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform vec2 tx; uniform vec3 tint; varying vec2 vUv; varying float vOccZ;
+    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform vec2 tx; uniform vec3 tint; uniform float grain; uniform float gt; varying vec2 vUv; varying float vOccZ;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + gt) * 43758.5453); }
       ${OCC_DECL}
       void main(){
         #if defined(ALPHA)
@@ -1624,7 +1636,9 @@ function buildWorld() {
         // the video's colours are already sRGB: turn them into linear light first, or the
         // output step brightens them a second time and the person looks washed out
         c0 = sRGBTransferEOTF(vec4(c0, 1.0)).rgb;
-        gl_FragColor = vec4(c0 * tint, a);
+        c0 *= tint;
+        c0 = max(c0 + (hash(gl_FragCoord.xy) - 0.5) * grain * (0.35 + c0), 0.0);
+        gl_FragColor = vec4(c0, a);
         #include <colorspace_fragment>
       }`,
     transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: pro === 'alpha' ? { ALPHA: '' } : pro ? { PRO: '' } : {},
@@ -1649,6 +1663,35 @@ function buildWorld() {
   const sh2 = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.2).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ map: sh.material.map, transparent: true, opacity: 0.8, depthWrite: false }));
   sh2.position.y = 0.004; world.add(sh2); arSh.push(sh2);
+  // the person's own shadow: their real outline, laid on the floor and thrown away from the
+  // room's main light. Sharp at the feet and blurring as it stretches away, like a real shadow.
+  const cg = new THREE.PlaneGeometry(W, H); cg.translate(person.position.x, H / 2, 0); cg.rotateX(-Math.PI / 2);
+  const cmat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: vt }, mask: { value: maskTex }, op: { value: 0 }, ...occU },
+    vertexShader: VS_OCC,
+    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform float op; varying vec2 vUv; varying float vOccZ;
+      ${OCC_DECL}
+      float al(vec2 uv){
+        #if defined(ALPHA)
+        return texture2D(map, uv).a;
+        #elif defined(PRO)
+        return texture2D(map, vec2(0.5 + uv.x * 0.5, uv.y)).r;
+        #else
+        return texture2D(mask, vec2(uv.x, 1.0 - uv.y)).r;
+        #endif
+      }
+      void main(){
+        float r = 0.004 + 0.04 * vUv.y, s = 0.0;
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) s += al(vUv + vec2(float(i) * r * 0.7, float(j) * r));
+        float a = smoothstep(0.2, 0.8, s / 9.0) * op * (1.0 - 0.75 * vUv.y) * (1.0 - occAmt(vOccZ));
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(0.0, 0.0, 0.0, a);
+      }`,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: pro === 'alpha' ? { ALPHA: '' } : pro ? { PRO: '' } : {},
+  });
+  const cast = new THREE.Mesh(cg, cmat); cast.renderOrder = 1;
+  const castG = new THREE.Group(); castG.position.y = 0.002; castG.add(cast); world.add(castG); arSh.push(castG);
+  shadowCast = { g: castG, m: cast, op: 0 };
   }
 
   // the scene, sized to the person (a garland that frames an adult would swallow a child)
@@ -2406,6 +2449,8 @@ async function startAR() {
   if (!renderer) initThree();
   buildWorld();
   placed = false;
+  // the sound graph has to start from a tap, so set it up now (spatialTick places the voice)
+  try { audioCtx = audioCtx || new AudioContext(); audioCtx.resume(); } catch {}
   // depth-sensing: the phone's depth camera, to hide them behind furniture and spot things in the way.
   // plane-detection: the shapes of the floor the phone has found.
   const base = { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'light-estimation', 'camera-access'], domOverlay: { root: ov } };
@@ -2598,6 +2643,107 @@ async function saveBlob(b, base) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
+
+// ---------- match the person to the room ----------
+// Every half second, take a tiny copy of the camera picture and average the part of the room
+// around the person (the camera picture never contains them, so this is the real wall and
+// floor behind them). Their brightness, colour and grain then follow that spot, so a dim
+// corner makes them dimmer and a warm lamp makes them warmer. Works on any phone whose
+// browser shares the camera picture with WebXR; otherwise we fall back to light estimation.
+function meterTick(frame, view) {
+  const now = performance.now(); if (now - meter.last < 500 || !view || !view.camera || !window.XRWebGLBinding) return; meter.last = now;
+  try {
+    const gl = renderer.getContext();
+    if (!meter.rt) {
+      meter.rt = new THREE.WebGLRenderTarget(meter.W, meter.H, { samples: 0 });
+      meter.tex = new THREE.Texture();
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { t: { value: meter.tex } }, depthTest: false, depthWrite: false,
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0); }' }));
+      q.frustumCulled = false; meter.sc = new THREE.Scene(); meter.sc.add(q); meter.cam = new THREE.Camera();
+      meter.px = new Uint8Array(meter.W * meter.H * 4); meter.bind = new XRWebGLBinding(session, gl);
+    }
+    const tex = meter.bind.getCameraImage(view.camera); if (!tex) return;
+    renderer.properties.get(meter.tex).__webglTexture = tex;
+    const prev = renderer.getRenderTarget(), xe = renderer.xr.enabled;
+    renderer.xr.enabled = false; renderer.setRenderTarget(meter.rt); renderer.render(meter.sc, meter.cam);
+    renderer.readRenderTargetPixels(meter.rt, 0, 0, meter.W, meter.H, meter.px);
+    renderer.setRenderTarget(prev); renderer.xr.enabled = xe;
+    // where the person is on screen: feet to head, and a body-width either side
+    const xc = renderer.xr.getCamera().cameras[0] || camera, k = personPivot ? personPivot.scale.x : 1;
+    const feet = new THREE.Vector3(), head = new THREE.Vector3();
+    (personPivot || world).getWorldPosition(feet); head.copy(feet); head.y += (arBase || 1.7) * k;
+    feet.project(xc); head.project(xc);
+    const box = meterBox(feet, head, meter.W, meter.H), r = meterAvg(meter.px, meter.W, meter.H, box);
+    if (!r) return;
+    const L = 0.2126 * r[0] + 0.7152 * r[1] + 0.0722 * r[2];
+    meter.ok = true; meter.kS = L;
+    const c = meterLight(r);
+    meter.k = c.k; meter.col.set(c.col[0], c.col[1], c.col[2]);
+  } catch (e) { meter.bind = null; meter.rt = null; meter.ok = false; meter.last = now + 1e9; console.warn('room meter off', e); }
+}
+const _lt = new THREE.Vector3();
+function lightTarget() {
+  if (meter.ok) return _lt.set(meter.k * meter.col.x, meter.k * meter.col.y, meter.k * meter.col.z);
+  _lt.set(lightK, lightK, lightK);
+  if (roomLight && roomLight.parent) {
+    const c = roomLight.lightProbe.sh.coefficients[0], l = 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z;
+    if (l > 1e-4) _lt.set(lightK * (0.55 + 0.45 * c.x / l), lightK * (0.55 + 0.45 * c.y / l), lightK * (0.55 + 0.45 * c.z / l));
+  }
+  return _lt;
+}
+// Shadow direction and strength from the room's main light (Chrome light estimation). With no
+// estimate, assume a soft light from above and slightly in front, as in most rooms.
+const _ld = new THREE.Vector3();
+function shadowTick() {
+  const c = shadowCast; if (!c) return;
+  let dir = _ld.set(-0.35, 1, 0.5), strength = 0.3;
+  if (roomLight && roomLight.parent && roomLight.directionalLight) {
+    const dl = roomLight.directionalLight; dir = _ld.copy(dl.position);
+    if (dir.lengthSq() < 1e-6) dir.set(-0.35, 1, 0.5);
+    const sh = roomLight.lightProbe.sh.coefficients[0], amb = Math.max(1e-3, 0.2126 * sh.x + 0.7152 * sh.y + 0.0722 * sh.z);
+    strength = shadowStrength(dl.intensity, amb);
+  }
+  const p = shadowPose(dir.x, dir.y, dir.z);
+  c.g.rotation.y = p.rot; c.m.scale.z += (p.len - c.m.scale.z) * 0.05;
+  // dim rooms: the camera brightens everything, so shadows read lighter
+  const target = strength * (meter.ok ? Math.min(1, 0.55 + meter.kS) : 1);
+  c.op += (target - c.op) * 0.05; c.m.material.uniforms.op.value = c.op;
+}
+// Their voice comes from where they stand: it's placed at the person's mouth, so it gets
+// quieter as you walk away and shifts left and right with headphones. A touch of room
+// echo stops it sounding like it's coming out of the phone. ?spatial=0 turns it off.
+const spatial = { on: QS.get('spatial') !== '0', p: null, ok: false };
+function spatialTick(xc) {
+  if (!spatial.on || !audioCtx || !video || G.on) return;
+  try {
+    if (spatial.v !== video) spatial.ok = false;
+    if (!spatial.ok) {
+      spatial.v = video;
+      let src = mediaSrc.get(video);
+      if (!src) { src = audioCtx.createMediaElementSource(video); mediaSrc.set(video, src); }
+      try { src.disconnect(audioCtx.destination); } catch {}
+      const p = audioCtx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 1.2; p.rolloffFactor = 0.9; p.maxDistance = 30;
+      // a short, soft room echo made from fading noise (about 0.45 s), mixed in quietly
+      const len = Math.round(audioCtx.sampleRate * 0.45), ir = audioCtx.createBuffer(2, len, audioCtx.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2) * (i < 120 ? i / 120 : 1); }
+      const conv = audioCtx.createConvolver(); conv.buffer = ir; const wet = audioCtx.createGain(); wet.gain.value = 0.13;
+      src.connect(p); p.connect(audioCtx.destination); p.connect(conv); conv.connect(wet); wet.connect(audioCtx.destination);
+      spatial.p = p; spatial.ok = true;
+    }
+    const k = personPivot ? personPivot.scale.x : 1, m = _sp.m;
+    (personPivot || world).getWorldPosition(m); m.y += (arBase || 1.7) * k * 0.9;
+    const p = spatial.p, L = audioCtx.listener, tt = audioCtx.currentTime + 0.05;
+    p.positionX.linearRampToValueAtTime(m.x, tt); p.positionY.linearRampToValueAtTime(m.y, tt); p.positionZ.linearRampToValueAtTime(m.z, tt);
+    const cp = _sp.c, fw = _sp.f.set(0, 0, -1), up = _sp.u.set(0, 1, 0);
+    xc.getWorldPosition(cp); fw.applyQuaternion(xc.quaternion); up.applyQuaternion(xc.quaternion);
+    if (L.positionX) { L.positionX.value = cp.x; L.positionY.value = cp.y; L.positionZ.value = cp.z; L.forwardX.value = fw.x; L.forwardY.value = fw.y; L.forwardZ.value = fw.z; L.upX.value = up.x; L.upY.value = up.y; L.upZ.value = up.z; }
+    else { L.setPosition(cp.x, cp.y, cp.z); L.setOrientation(fw.x, fw.y, fw.z, up.x, up.y, up.z); }
+  } catch (e) { spatial.on = false; console.warn('spatial sound off', e); }
+}
+const _sp = { m: new THREE.Vector3(), c: new THREE.Vector3(), f: new THREE.Vector3(), u: new THREE.Vector3() };
+// grain: phone cameras get noisier in dim rooms, so the person should too, or they look too clean
+function grainAmt() { return meter.ok ? 0.012 + 0.05 * Math.max(0, 1 - meter.kS / 0.42) : 0.012; }
 
 // ---------- record the moment in the room ----------
 // Like the record button on a Snapchat lens: films what you see, the room through the
@@ -2812,12 +2958,11 @@ function render(t, frame) {
     updateTwin(t, renderer.xr.isPresenting ? renderer.xr.getCamera() : camera);
     // match the person to the room: the room light's colour (white balance) and the
     // brightness setting, eased so it never flickers
-    { const tgt = new THREE.Vector3(lightK, lightK, lightK);
-      if (roomLight && roomLight.parent) {
-        const c = roomLight.lightProbe.sh.coefficients[0], l = 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z;
-        if (l > 1e-4) tgt.set(lightK * (0.55 + 0.45 * c.x / l), lightK * (0.55 + 0.45 * c.y / l), lightK * (0.55 + 0.45 * c.z / l));
-      }
-      person.material.uniforms.tint.value.lerp(tgt, 0.05); }
+    if (frame && view) meterTick(frame, view);
+    person.material.uniforms.tint.value.lerp(lightTarget(), 0.06);
+    if (person.material.uniforms.grain) { person.material.uniforms.grain.value += (grainAmt() - person.material.uniforms.grain.value) * 0.05; person.material.uniforms.gt.value = t % 97; }
+    shadowTick();
+    spatialTick(renderer.xr.isPresenting ? renderer.xr.getCamera() : camera);
   }
   if (placed) {
     // after the message has played once, point them at the envelope
@@ -3090,12 +3235,7 @@ function groupTick(t, cam) {
     // each person turns to face you
     m.pivot.getWorldPosition(gPos);
     m.pivot.rotation.y = Math.atan2(camPos.x - gPos.x, camPos.z - gPos.z) - propsRoot.rotation.y;
-    const tgt = new THREE.Vector3(lightK, lightK, lightK);
-    if (roomLight && roomLight.parent) {
-      const c = roomLight.lightProbe.sh.coefficients[0], l = 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z;
-      if (l > 1e-4) tgt.set(lightK * (0.55 + 0.45 * c.x / l), lightK * (0.55 + 0.45 * c.y / l), lightK * (0.55 + 0.45 * c.z / l));
-    }
-    m.mesh.material.uniforms.tint.value.lerp(tgt, 0.05);
+    m.mesh.material.uniforms.tint.value.lerp(lightTarget(), 0.06);
   });
   for (const a of anim) a(t);
 }
