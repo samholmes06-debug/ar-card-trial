@@ -3,13 +3,13 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=90';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=90';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=90';
-import { estimateHeight } from './size.js?v=90';
-import { cleanVoice, prefetchClean } from './clean.js?v=90';
-import { meterBox, meterAvg, meterLight, shadowPose, shadowStrength, sideLight, relightAmount } from './real.js?v=90';
-import { startDepth, bodyShape, roomDepth, depthState } from './depth.js?v=90';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=91';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=91';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=91';
+import { estimateHeight } from './size.js?v=91';
+import { cleanVoice, prefetchClean } from './clean.js?v=91';
+import { meterBox, meterAvg, meterLight, shadowPose, shadowStrength, sideLight, relightAmount, castAmount } from './real.js?v=91';
+import { startDepth, bodyShape, roomDepth, depthState } from './depth.js?v=91';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -1765,11 +1765,14 @@ function buildWorld() {
         #endif
       }
       void main(){
-        float r = 0.004 + 0.04 * vUv.y, s = 0.0;
-        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) s += al(vUv + vec2(float(i) * r * 0.7, float(j) * r));
-        float a = smoothstep(0.2, 0.8, s / 9.0) * op * (1.0 - 0.75 * vUv.y) * (1.0 - occAmt(vOccZ));
-        if (a < 0.01) discard;
-        gl_FragColor = vec4(0.0, 0.0, 0.0, a);
+        // a lamp is a big light, not a point: the shadow is fairly sharp at the feet and goes
+        // very soft and faint as it stretches away, so it never reads as a cut-out of the body
+        float r = 0.01 + 0.11 * vUv.y, s = 0.0;
+        for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) s += al(vUv + vec2(float(i) * r * 0.5, float(j) * r * 0.6));
+        float f = 1.0 - vUv.y;
+        float a = smoothstep(0.1, 0.9, s / 25.0) * op * f * f * (1.0 - occAmt(vOccZ));
+        if (a < 0.006) discard;
+        gl_FragColor = vec4(0.05, 0.045, 0.04, a);
       }`,
     transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: pro === 'alpha' ? { ALPHA: '' } : pro ? { PRO: '' } : {},
   });
@@ -2786,12 +2789,13 @@ function lightTarget() {
 const _ld = new THREE.Vector3();
 function shadowTick() {
   const c = shadowCast; if (!c) return;
-  let dir = _ld.set(-0.35, 1, 0.5), strength = 0.3;
+  // with no light reading, assume a ceiling light: no outline shadow, just the pool at the feet
+  let dir = _ld.set(-0.35, 1, 0.5), strength = 0;
   if (roomLight && roomLight.parent && roomLight.directionalLight) {
     const dl = roomLight.directionalLight; dir = _ld.copy(dl.position);
     if (dir.lengthSq() < 1e-6) dir.set(-0.35, 1, 0.5);
     const sh = roomLight.lightProbe.sh.coefficients[0], amb = Math.max(1e-3, 0.2126 * sh.x + 0.7152 * sh.y + 0.0722 * sh.z);
-    strength = shadowStrength(dl.intensity, amb);
+    strength = castAmount(dir.x, dir.y, dir.z, dl.intensity, amb);
   }
   const p = shadowPose(dir.x, dir.y, dir.z);
   c.g.rotation.y = p.rot; c.m.scale.z += (p.len - c.m.scale.z) * 0.05;

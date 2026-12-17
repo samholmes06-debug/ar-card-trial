@@ -49,3 +49,13 @@ export function relightAmount(dirI, amb) {
   const r = dirI / Math.max(1e-3, dirI + 2 * amb);
   return Math.max(0.15, Math.min(1, (r - 0.1) * 1.6));
 }
+
+// How visible their body-shaped shadow should be. Real rooms: a ceiling light or daylight from a
+// window gives no clear outline on the floor, only a soft pool round the feet; only a low, strong
+// light (a floor lamp beside them) throws a recognisable, soft shadow. So the outline shadow
+// shows only when the main light is low and clearly stronger than the room's ambient light.
+export function castAmount(x, y, z, dirI, amb) {
+  const l = Math.hypot(x, y, z) || 1, up = y / l;
+  const low = Math.max(0, Math.min(1, (0.8 - up) / 0.45));
+  return shadowStrength(dirI, amb) * low * 0.8;
+}

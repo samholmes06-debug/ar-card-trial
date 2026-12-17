@@ -41,3 +41,12 @@ import { sideLight, relightAmount } from '../real.js';
   assert.ok(relightAmount(0, 1) >= 0.15 && relightAmount(100, 0) <= 1, 'kept within range');
   console.log('relight helpers ok');
 }
+
+import { castAmount } from '../real.js';
+{
+  assert.equal(castAmount(0, 1, 0, 5, 0.2), 0, 'ceiling light: no body-shaped shadow');
+  assert.ok(castAmount(0.2, 0.9, 0.2, 5, 0.2) < 0.05, 'mostly overhead: almost none');
+  assert.ok(castAmount(1, 0.3, 0.2, 5, 0.2) > 0.25, 'low lamp beside them: a soft shadow');
+  assert.ok(castAmount(1, 0.3, 0.2, 0.2, 2) < castAmount(1, 0.3, 0.2, 5, 0.2), 'flat ambient light: weaker');
+  console.log('cast amount ok');
+}
