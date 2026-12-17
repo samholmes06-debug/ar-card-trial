@@ -190,7 +190,7 @@ h1{font-size:32px;line-height:1.05}
 .cmode button{position:relative;z-index:1;border:0;background:transparent;color:#fff;font:700 14px 'DM Sans',sans-serif;padding:8px 0;min-width:84px;text-align:center;border-radius:999px;transition:color .25s}
 .cmode button[aria-pressed=true]{color:var(--plum)}
 .cmode .cmk{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);background:#fff;border-radius:999px;transition:transform .28s cubic-bezier(.3,.7,.2,1)}
-.cmode.me .cmk{transform:translateX(100%)}
+.cmode:not(.me) .cmk{transform:translateX(100%)}
 #cap.rec .cmode,#cap.rec .cgal,#cap.rec #cFlip{opacity:0;pointer-events:none}
 #cap .cbot{gap:0;justify-content:space-between;padding:0 34px}
 .cgal{width:48px;height:48px;border-radius:12px;border:2px solid #fff;background:rgba(255,255,255,.18) center/cover;display:grid;place-items:center;cursor:pointer;transition:opacity .2s}
@@ -845,6 +845,123 @@ h1{letter-spacing:-.025em}
 .sentov .sdot svg{position:absolute;right:0;top:-22px;width:84px;height:84px;overflow:visible}
 .sentov .sdot{margin-top:auto}
 #ov.finding .nudge,#ov.finding .nfade{opacity:0!important}
+
+/* ---- v77: the new dottio screens (copied from the screens canvas) ---- */
+.prog{flex:1;display:flex;flex-direction:column;gap:6px}
+.pbars{display:flex;gap:6px}.pbars i{flex:1;height:6px;border-radius:3px;background:#EDE8F0}.pbars i.on{background:#F2475F}
+.prog span{font-size:13px;font-weight:600;color:#5E5268;letter-spacing:.02em}
+.back{background:#fff;border:1.5px solid #E6E1EA}
+.fs{color:#F2475F}
+.cta.line{background:#fff;border:1.5px solid #E6E1EA;margin-top:0}
+.wline{margin-top:10px!important}
+.wprice{font-size:13px;color:var(--mute);text-align:center;margin:2px 0 0}
+#s-welcome .cta{margin-top:auto}#s-welcome .cta+.cta{margin-top:10px}
+.hsteps{display:flex;flex-direction:column;gap:12px}
+.hstep{display:flex;gap:14px;align-items:center;border-radius:22px;padding:14px}
+.hsi{width:76px;height:76px;flex:none;background:rgba(255,255,255,.7);border-radius:18px}.hsi svg{width:100%;height:100%}
+.hstep em{display:block;font:800 12px 'DM Sans',sans-serif;font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:#D22F4A}
+.hstep b{display:block;font:800 19px/1.15 'Bricolage Grotesque',sans-serif;letter-spacing:-.01em;margin:2px 0 4px}
+.hstep span{font-size:14px;line-height:1.4;color:#5E5268;display:block}
+.h2s{font:800 20px 'Bricolage Grotesque',sans-serif;margin:6px 0 -14px;letter-spacing:-.01em}
+.occsub{margin:0;font-size:14px}
+.cta.stick{position:sticky;bottom:calc(14px + env(safe-area-inset-bottom));z-index:2;box-shadow:0 8px 24px rgba(43,26,58,.12)}
+.ctr{text-align:center}
+.cprim{position:relative;width:250px;height:210px;border-radius:22px;background:#FBE8EC;margin:4px auto 0;flex:none}
+.cpic{position:absolute;inset:30px 50px}.cpic svg{width:100%;height:100%}
+.cb{position:absolute;width:36px;height:36px;border:0 solid #2B1A3A}
+.cb.tl{left:14px;top:14px;border-left-width:5px;border-top-width:5px;border-top-left-radius:12px}
+.cb.tr{right:14px;top:14px;border-right-width:5px;border-top-width:5px;border-top-right-radius:12px}
+.cb.bl{left:14px;bottom:14px;border-left-width:5px;border-bottom-width:5px;border-bottom-left-radius:12px}
+.cb.br{right:14px;bottom:14px;border-right-width:5px;border-bottom-width:5px;border-bottom-right-radius:12px}
+.pcards{display:flex;flex-direction:column;gap:10px}
+.pcard{display:flex;gap:14px;align-items:flex-start;border-radius:22px;padding:16px}
+.pci{width:44px;height:44px;border-radius:14px;background:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.pci svg{width:22px;height:22px;fill:none;stroke:#2B1A3A;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pcard b{display:block;font-size:17px}.pcard span span{display:block;font-size:14px;color:#5E5268;line-height:1.4}
+#camUp{text-decoration:underline;text-underline-offset:3px;display:block;margin:0 auto}
+.cnote{font-size:13px;color:var(--mute);text-align:center;margin:-10px 0 0}
+#s-cam .cta{margin-top:auto}
+/* gift */
+.gbig{position:relative;height:200px;border-radius:24px;background:#2B1A3A;overflow:hidden;box-shadow:0 18px 36px rgba(43,26,58,.22);flex:none;color:#fff}
+.gbc{position:absolute;right:-40px;bottom:-60px;width:175px;height:175px;border-radius:50%;background:#F2475F;opacity:.9}
+.gbl{position:absolute;left:20px;top:16px;font:800 22px 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em}
+.gbi{position:absolute;right:18px;top:16px;width:72px;height:72px;border-radius:50%;background:#FFFCF8;display:flex;align-items:center;justify-content:center}.gbi svg{width:50px;height:50px}
+.gbv{position:absolute;left:20px;bottom:18px;display:flex;flex-direction:column;gap:2px}
+.gbv b{font:800 54px/1 'Bricolage Grotesque',sans-serif}.gbv span{font-size:15px;font-weight:700;color:#F4EEF8}
+.gbv b.up{animation:rollup .32s cubic-bezier(.2,.8,.2,1)}.gbv b.down{animation:rolldown .32s cubic-bezier(.2,.8,.2,1)}
+.gicons{display:flex;justify-content:space-between;gap:4px}
+.gic{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;font:600 13px 'DM Sans',sans-serif;color:#2B1A3A;width:60px}
+.gic i{width:56px;height:56px;border-radius:50%;background:#F4F0F7;display:flex;align-items:center;justify-content:center;transition:box-shadow .2s,background .2s}
+.gic svg{width:40px;height:40px}
+.gic[aria-checked=true] i{background:#FBE8EC;box-shadow:0 0 0 3px #F2475F}
+.gamts{display:flex;background:#F4F0F7;border-radius:999px;padding:4px}
+.gamts button{flex:1;border:0;background:none;border-radius:999px;height:46px;font:800 17px 'DM Sans',sans-serif;color:#2B1A3A}
+.gamts button[aria-checked=true]{background:#fff;box-shadow:0 2px 8px rgba(43,26,58,.12)}
+.gfee{font-size:13px;color:var(--mute);text-align:center;margin:-10px 0 -6px}
+.gskip{text-decoration:underline;text-underline-offset:3px;align-self:center}
+#s-gift .cta{margin-top:auto}
+/* tuck note */
+.tkbot{display:flex;flex-direction:column;gap:10px}
+.tkbot .lbl small{font-weight:500;color:var(--mute)}
+.tknote{position:relative;border:2px solid #2B1A3A;border-radius:16px;background:#fff;padding:10px 14px 22px}
+.tknote textarea{border:0;outline:0;width:100%;resize:none;font:500 16px/1.4 'DM Sans',sans-serif;color:var(--plum);background:none}
+.tknote span{position:absolute;right:12px;bottom:6px;font-size:12px;color:var(--mute)}
+.tkchips{display:flex;gap:8px;flex-wrap:wrap}
+.tkchips button{border:1.5px solid #E6E1EA;background:#fff;border-radius:999px;padding:8px 14px;font:700 14px 'DM Sans',sans-serif;color:#2B1A3A}
+.tkchips button:first-child{background:#2B1A3A;color:#fff;border-color:#2B1A3A}
+/* ready */
+#s-go{gap:14px}
+.gpv{position:relative;height:214px;border-radius:22px;overflow:hidden;box-shadow:0 10px 24px rgba(43,26,58,.12);flex:none;background:#3a2147}
+#s-go .gpv .gcard{position:absolute;inset:0;width:100%;height:100%;min-height:100%;max-height:none;animation:none;margin:0;border-radius:0;transform:none!important;background-size:cover!important;background-position:50% 30%!important;aspect-ratio:auto}
+.glen{position:absolute;left:14px;top:14px;background:rgba(43,26,58,.72);color:#fff;border-radius:12px;padding:5px 10px;font-size:13px;font-weight:700}
+.gtry{position:absolute;right:14px;bottom:14px;height:44px;padding:0 16px;border-radius:22px;border:0;background:#fff;color:#2B1A3A;font:800 15px 'DM Sans',sans-serif;display:flex;align-items:center;gap:8px;box-shadow:0 6px 16px rgba(43,26,58,.16)}
+.gtry svg{width:18px;height:18px;fill:none;stroke:#2B1A3A;stroke-width:2}
+.grows{display:flex;flex-direction:column}
+#s-go [hidden]{display:none!important}
+.tuck{justify-content:flex-start;padding-top:calc(70px + env(safe-area-inset-top));gap:22px}
+.grow{display:flex;align-items:center;gap:12px;border:0;background:none;border-bottom:1px solid #EDE8F0;padding:12px 2px;text-align:left;font:inherit;color:#2B1A3A}
+.grow.gift{background:#FEF3D6;border-radius:22px;padding:14px 16px;border:0;margin-bottom:4px}
+.gri{width:54px;height:54px;border-radius:16px;background:#fff;display:flex;align-items:center;justify-content:center;flex:none}.gri svg{width:38px;height:38px}
+.grt{flex:1;display:flex;flex-direction:column}.grt b{font-size:17px}.grt span{font-size:14px;color:#5E5268}
+.grl{flex:1;font-size:15px;color:#5E5268}
+.grv{display:flex;flex-direction:column;align-items:flex-end}.grv b{font-size:15px}.grv span{font-size:12px;color:#5E5268}
+.grow em{font-style:normal;font-weight:800;font-size:15px;color:#D22F4A;min-width:52px;text-align:right}
+.bill{display:flex;flex-direction:column;gap:6px;font-size:15px}
+.bill div{display:flex;justify-content:space-between}.bill div span:last-child{font-weight:700}
+.bill .tot{border-top:1px solid #EDE8F0;padding-top:8px;font-size:17px;font-weight:800}
+#s-go #pay{margin-top:auto}
+#s-go .gdemo{margin:-6px 0 0}
+.pbill{border:1.5px solid #E6E1EA;border-radius:18px;padding:14px 16px;margin:6px 0}
+.paysig{margin:0;font-size:14px}
+.pfine{font-size:13px;color:var(--mute);margin:0}
+.gpay{background:#2B1A3A!important;color:#fff!important;gap:10px;margin-top:10px!important}.gpay svg{width:20px;height:20px;fill:#fff}
+.magic{position:fixed;inset:0;z-index:40;background:#2B1A3A;color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:30px;gap:14px}
+.magic[hidden]{display:none}
+.magic h1{font-size:40px;color:#fff}.magic p{color:#D9D0E2;margin:0;max-width:300px}
+.mgdot{width:150px;height:150px}.mgdot svg{width:100%;height:100%}
+.mgbar{width:100%;max-width:300px;height:8px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden;margin-top:10px}.mgbar i{display:block;height:100%;width:0;background:#FDB52F;transition:width .5s}
+.mgt{display:flex;gap:14px;font-size:13px;color:#9C8FA8}.mgt span.ok{color:#8FE0A8}.mgt span.ok::before{content:'✓ '}
+.rts{position:fixed;inset:0;z-index:41;background:#FFFCF8;display:flex;flex-direction:column;gap:12px;padding:calc(100px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom));overflow:auto}
+.rts[hidden]{display:none}
+.rtsx{position:absolute;right:20px;top:calc(48px + env(safe-area-inset-top))}.rtsx svg{width:20px;height:20px;stroke:#2B1A3A;stroke-width:2.4;fill:none;stroke-linecap:round}
+.chatp{border-radius:28px;background:#E3F3FB;padding:20px 18px;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.cbub{max-width:250px;border-radius:20px 20px 6px 20px;background:#2B1A3A;color:#fff;padding:10px 14px;font-size:15px;line-height:1.4}
+.clink{width:260px;border-radius:20px 20px 6px 20px;background:#fff;box-shadow:0 8px 22px rgba(43,26,58,.10);overflow:hidden}
+.clink img{display:block;width:100%;height:132px;object-fit:cover;object-position:50% 30%;background:#3a2147}
+.clink span{display:flex;flex-direction:column;padding:10px 14px 12px}.clink b{font-size:15px}.clink small{font-size:13px;color:#5E5268}
+.rtsok{display:flex;gap:10px;align-items:center;font-size:14px;margin:0}.rtsok svg{width:20px;height:20px;fill:none;stroke:#3A9E5C;stroke-width:2.6;flex:none}
+.rtsb{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.rtsb .cta{gap:8px}.rtsb svg{width:20px;height:20px;fill:none;stroke:#2B1A3A;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+/* review sheet */
+.revsh{position:absolute;left:0;right:0;bottom:0;background:#FFFCF8;border-radius:28px 28px 0 0;padding:20px 20px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;color:#2B1A3A}
+.revhd{display:flex;justify-content:space-between;align-items:baseline}.revhd h2{margin:0;font:800 24px 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em}.revhd span{font-size:14px;font-weight:700;color:#5E5268}
+.revpv{display:flex;gap:8px;align-items:center;font-size:13px;color:#5E5268;margin:0}.revpv svg{width:16px;height:16px;fill:none;stroke:#5E5268;stroke-width:2}
+#rev .revbot{position:static;flex-direction:row!important;gap:10px}
+#rev .revbot button{flex:1}
+#revAgain{background:#fff;border:1.5px solid #E6E1EA!important;color:#2B1A3A}
+#revUse{background:#FDB52F;color:#2B1A3A}
+#rev video{bottom:180px;height:auto}
+.cmode button{min-width:0;padding:8px 16px}
 </style>
 </head>
 <body>
@@ -855,12 +972,14 @@ h1{letter-spacing:-.025em}
       <span class="wm"><span data-brand>dottio</span><span class="fs">.</span></span>
     </div>
     <div class="hero"><div class="dhero" id="dWel" aria-hidden="true"></div></div>
-    <h1>Say it in person<span class="fs">.</span></h1>
-    <p>Record a message. They see you life-size in their room.</p>
+    <h1>Be there, even if you can't<span class="fs">.</span></h1>
+    <p>Record a message and appear life size in their room, with a gift tucked inside.</p>
     <div class="draft" id="draft" hidden><video id="draftV" muted playsinline></video><div><b>You recorded a message earlier</b><span id="draftS"></span><div class="draftb"><button id="draftUse">Carry on</button><button id="draftDel">Delete it</button></div></div></div>
-    <button class="cta" data-go="s-occ">Start a moment</button>
+    <button class="cta" data-go="s-occ">Let's get started</button>
+    <button class="cta line wline" data-go="s-how">See how it works</button>
+    <p class="wprice">Every dottio is £2.99. Add a gift for a little more.</p>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver" id="ver">Trial, Version 76 (dottio)</span>
+    <span class="ver" id="ver">Trial, Version 77 (dottio)</span>
   </div>
 </section>
 
@@ -871,15 +990,43 @@ h1{letter-spacing:-.025em}
   <button class="cta exgo" id="exGo">Make one</button>
 </div>
 
-<section class="scr" id="s-occ">
-  <div class="top"><button class="back" data-go="s-welcome" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="tsp"></span></div>
-  <h1>What's the occasion<span class="fs">.</span></h1>
-  <label class="lbl" for="who">Who's it for?</label>
-  <div class="field"><input id="who" placeholder="Mum" autocomplete="off"></div>
-  <div class="grid" id="occ"></div>
-  <button class="cta" id="occNext">Next</button>
+<section class="scr" id="s-how">
+  <div class="top"><button class="back" data-go="s-welcome" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
+  <h1>Three little steps<span class="fs">.</span></h1>
+  <p class="sub">No card, no post, no fuss. Just you, showing up.</p>
+  <div class="hsteps">
+    <div class="hstep" style="background:#FBE8EC"><div class="hsi" id="dHow1" aria-hidden="true"></div><div><em>Step 1</em><b>Record yourself, head to toe</b><span>Say it in your own words. We'll help you get in shot.</span></div></div>
+    <div class="hstep" style="background:#FEF3D6"><div class="hsi" id="dHow2" aria-hidden="true"></div><div><em>Step 2 · Optional</em><b>Tuck a gift inside</b><span>Coffee, dinner, flowers. Works at lots of places.</span></div></div>
+    <div class="hstep" style="background:#E3F3FB"><div class="hsi" id="dHow3" aria-hidden="true"></div><div><em>Step 3</em><b>You appear in their room</b><span>You stand right there, life size, then they tap to open your gift.</span></div></div>
+  </div>
+  <button class="cta" data-go="s-occ">Let's make one</button>
 </section>
 
+<section class="scr" id="s-occ">
+  <div class="top"><button class="back" data-go="s-welcome" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="prog"><div class="pbars"><i class="on"></i><i class=""></i><i class=""></i></div><span>Step 1 of 3 · Record</span></div></div>
+  <h1>Who's it for<span class="fs">?</span></h1>
+  <label class="lbl" for="who">Their name</label>
+  <div class="field"><input id="who" placeholder="Mum" autocomplete="off" maxlength="30"></div>
+  <h2 class="h2s">What's the occasion?</h2>
+  <p class="sub occsub">It sets the envelope and card they open.</p>
+  <div class="grid" id="occ"></div>
+  <button class="cta stick" id="occNext">Next: record your message</button>
+</section>
+
+
+<section class="scr" id="s-cam">
+  <div class="top"><button class="back" data-go="s-occ" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="prog"><div class="pbars"><i class="on"></i><i class=""></i><i class=""></i></div><span>Step 1 of 3 · Record</span></div></div>
+  <div class="cprim"><div class="cpic" id="dCam" aria-hidden="true"></div><i class="cb tl"></i><i class="cb tr"></i><i class="cb bl"></i><i class="cb br"></i></div>
+  <h1 class="ctr">Let's get you on camera<span class="fs">.</span></h1>
+  <p class="sub ctr" id="camS">They'll see you standing right there in their room.</p>
+  <div class="pcards">
+    <div class="pcard" style="background:#E3F3FB"><span class="pci"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="10" rx="3"/><path d="M16 11l5-3v8l-5-3"/></svg></span><span><b>Camera</b><span>So you can record your message.</span></span></div>
+    <div class="pcard" style="background:#FEF3D6"><span class="pci"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span><span><b>Microphone</b><span id="camM">So they can hear your voice, not just see it.</span></span></div>
+  </div>
+  <button class="cta" id="camGo">Turn on camera and mic</button>
+  <label class="glink ctr" for="pick" id="camUp">Upload a video instead</label>
+  <p class="cnote">We only record when you press the button.</p>
+</section>
 
 <section class="scr" id="s-who">
   <div class="top"><button class="back" data-go="s-occ" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="tsp"></span></div>
@@ -892,19 +1039,15 @@ h1{letter-spacing:-.025em}
   <button class="cta" id="whoNext" disabled>Next</button>
 </section>
 <section class="scr" id="s-gift">
-  <div class="top"><button class="back" id="gBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="tsp"></span></div>
-  <div class="ghero" id="gHero" aria-hidden="true"></div>
-  <h1 class="gh1">Tuck a gift inside<span class="fs">.</span></h1>
-  <div class="gscroll" id="gft" role="radiogroup" aria-label="Gift"></div>
-  <div class="gbox" id="gopts">
-    <div class="gstep"><button class="gpm" id="gMinus" aria-label="Less">&#8722;</button><div class="gval" aria-live="polite"><b id="gVal">£20</b></div><button class="gpm" id="gPlus" aria-label="More">+</button></div>
-    <p class="gwhere" id="gWhere">to spend at cafés near them</p>
-    <div class="field gnote"><input id="gnote" placeholder="Add a note, like: treat yourself x" maxlength="60" autocomplete="off" aria-label="A little note with it"></div>
-  </div>
-  <p class="gnone" id="gNoneMsg" hidden>Just you, and that's plenty. Pick one above if you change your mind.</p>
-  <button class="cta" id="gnext">Add the gift</button>
-  <button class="glink" id="gSkip">No gift, just me</button>
-  <p class="gdemo">Demo only: no money changes hands in this trial.</p>
+  <div class="top"><button class="back" id="gBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="prog"><div class="pbars"><i class="on"></i><i class="on"></i><i class=""></i></div><span>Step 2 of 3 · Gift</span></div></div>
+  <h1 id="gH">Pick a treat<span class="fs">.</span></h1>
+  <p class="sub" id="gS">They open it in their room, right after your message.</p>
+  <div class="gbig" id="gBig"><i class="gbc"></i><span class="gbl"><span data-brand>dottio</span></span><span class="gbi"><svg viewBox="0 0 100 100" id="gBigIc" aria-hidden="true"></svg></span><span class="gbv"><b id="gVal">£10</b><span id="gWhere">To spend on coffee</span></span></div>
+  <div class="gicons" id="gft" role="radiogroup" aria-label="Gift"></div>
+  <div class="gamts" id="gAmts" role="radiogroup" aria-label="Amount"></div>
+  <button class="cta" id="gnext">Add the coffee · £12.99</button>
+  <p class="gfee" id="gFee">£10 to spend + £2.99 gift fee</p>
+  <button class="glink gskip" id="gSkip">No gift this time</button>
 </section>
 
 <section class="scr" id="s-you">
@@ -943,22 +1086,48 @@ h1{letter-spacing:-.025em}
 </section>
 
 <section class="scr" id="s-go">
-  <div class="top"><button class="back" id="goBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
-  <div class="gtitle"><h1 id="goH">Ready to go<span class="fs">.</span></h1><p id="goS">This is what they find first. Try it in your room before you send.</p></div>
-  <div class="gdot" id="dGo" aria-hidden="true"></div>
-  <button class="gcard" id="gcover" aria-label="Preview in your room"><span class="gct" hidden><b id="gHead"></b><span id="gFrom"></span></span></button>
-  <div class="gchips">
-    <button data-edit="frame"><em><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="7" y="6" width="27" height="31" rx="4" fill="#E9C9D2" transform="translate(1 1)"/><rect x="7" y="6" width="27" height="31" rx="4" fill="#FFFCF8"/><rect x="10.5" y="9.5" width="20" height="17" rx="2" fill="#9ED8F5"/><path d="M10.5 22l6-5 5 4 3-2 6 4v3.5h-20z" fill="#5FAF7E"/><circle cx="25" cy="14" r="2.6" fill="#FFB82E"/><rect x="11" y="29.5" width="13" height="2.6" rx="1.3" fill="#2D1838"/><circle cx="26.5" cy="30.8" r="1.5" fill="#F5476A"/></svg></em><span>Frame<b id="cFrame"></b></span></button>
-    <button data-edit="gift"><em><svg viewBox="0 0 40 40" aria-hidden="true" id="cGiftIc"><rect x="7" y="16" width="26" height="19" rx="4" fill="#D93358"/><rect x="7" y="14" width="26" height="19" rx="4" fill="#F5476A"/><rect x="17.5" y="14" width="5" height="19" fill="#FFB82E"/><rect x="5" y="11" width="30" height="7" rx="3" fill="#FF7A8E"/><path d="M20 11 q-9 -11 -11 -2 q2 4 11 2 q9 2 11 -2 q-2 -9 -11 2z" fill="#FFB82E"/></svg></em><span>Gift<b id="cGift"></b></span></button>
-    <button data-edit="height"><em><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="13" y="4" width="14" height="33" rx="4" fill="#E0961A" transform="translate(1 1)"/><rect x="13" y="4" width="14" height="33" rx="4" fill="#FFB82E"/><path d="M13 10h6M13 16h4M13 22h6M13 28h4" stroke="#2D1838" stroke-width="2" stroke-linecap="round"/></svg></em><span>Height<b id="cHeight"></b></span></button>
-    <button data-edit="trim"><em><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="11" width="32" height="19" rx="4" fill="#2D1838"/><rect x="8" y="15" width="7" height="11" rx="1.5" fill="#9ED8F5"/><rect x="16.5" y="15" width="7" height="11" rx="1.5" fill="#F98BA0"/><rect x="25" y="15" width="7" height="11" rx="1.5" fill="#9ED8F5"/><path d="M9 9h-3v23h3M31 9h3v23h-3" stroke="#FFB82E" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></em><span>Length<b id="cTrim"></b></span></button>
+  <div class="top"><button class="back" id="goBack" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D1838" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="prog"><div class="pbars"><i class="on"></i><i class="on"></i><i class="on"></i></div><span>Step 3 of 3 · Send</span></div></div>
+  <h1 id="goH">Ready<span class="fs">.</span></h1>
+  <p id="goS" hidden></p><div id="dGo" hidden></div>
+  <div class="gpv"><button class="gcard" id="gcover" aria-label="Try in my room"><span class="gct" hidden><b id="gHead"></b><span id="gFrom"></span></span></button><span class="glen" id="gLen">Life size</span><button class="gtry" id="gTry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Try in my room</button></div>
+  <div class="grows">
+    <button class="grow gift" data-edit="gift"><span class="gri"><svg viewBox="0 0 100 100" id="cGiftIc" aria-hidden="true"></svg></span><span class="grt"><b id="cGift"></b><span id="cGiftS">Works at lots of places</span></span><em id="cGiftA">Change</em></button>
+    <button class="grow" data-edit="height"><span class="grl">Their size</span><span class="grv"><b id="cHeight"></b><span id="cHeightS">Sized automatically</span></span><em>Adjust</em></button>
+    <button class="grow" data-edit="trim"><span class="grl">Length</span><span class="grv"><b id="cTrim"></b></span><em>Trim</em></button>
+    <span id="cFrame" hidden></span>
   </div>
   <button class="gthx" id="gthx"><span><b id="thxT">Add your name</b><span id="thxS">So they know who it’s from</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
-  <button class="gthx ggrp" id="ggrp"><span><b id="grpT">Add more people</b><span id="grpS">Friends record their own part from a link</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
+  <button class="gthx ggrp" id="ggrp" hidden><span><b id="grpT">Add more people</b><span id="grpS">Friends record their own part from a link</span></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></i></button>
+  <div class="bill" id="bill"></div>
   <p class="err" id="msg2"></p>
-  <button class="cta line" id="start">Preview in your room</button>
-  <button class="cta send" id="send"><span id="sendT">Deliver it</span></button>
-  <p class="gdemo" id="sendNote">Trial: for now this shares your video file.</p>
+  <button class="cta line" id="start" hidden>Preview in your room</button>
+  <button class="cta" id="pay">Pay £2.99 and send</button>
+  <p class="gdemo" id="sendNote">Trial: nothing is charged. Prices to be confirmed.</p>
+  <button class="cta send" id="send" hidden><span id="sendT">Send</span></button>
+  <div class="tsheet" id="paysh" hidden><div class="tsbg" id="paybg"></div><div class="tsin">
+    <div class="grab"></div>
+    <h2 id="payT">Pay for their dottio<span class="fs">.</span></h2>
+    <p class="sub paysig" id="paySig"></p>
+    <div class="bill pbill" id="pbill"></div>
+    <p class="pfine">Prices to be confirmed. The gift is bought when you pay.</p>
+    <button class="cta gpay" id="payGo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a9.5 9.5 0 1 0 9.3 11.4H12v-3.8h9.3A9.5 9.5 0 0 0 12 2.5z"/></svg>Pay with Google Pay</button>
+    <p class="pfine ctr">Trial: this is pretend. Nothing is charged.</p>
+  </div></div>
+  <div class="magic" id="magic" hidden>
+    <div class="mgdot" id="dMagic" aria-hidden="true"></div>
+    <h1>Making the magic happen<span class="fs">.</span></h1>
+    <p>About a minute. You can close the app, and we'll let you know when it's ready.</p>
+    <div class="mgbar"><i id="mgB"></i></div>
+    <div class="mgt"><span id="mg1">Video</span><span id="mg2">Gift</span><span id="mg3">Wrapping</span></div>
+  </div>
+  <div class="rts" id="rts" hidden>
+    <button class="back rtsx" id="rtsX" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h1 id="rtsH">Ready to send<span class="fs">.</span></h1>
+    <p class="sub" id="rtsS">Send it from your own chat, so they know it's really from you. This is what they'll get:</p>
+    <div class="chatp"><div class="cbub" id="rtsMsg"></div><div class="clink"><img id="rtsImg" alt=""><span><b id="rtsL"></b><small>Tap to open · dottio</small></span></div></div>
+    <p class="rtsok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>Opens on their phone, no app to download.</p>
+    <div class="rtsb"><button class="cta" id="rtsGo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span id="rtsGoT">Send</span></button><button class="cta line" id="rtsLater">I'll send it later</button></div>
+  </div>
   <div class="tsheet" id="tsheet" hidden><div class="tsbg" id="tsbg"></div><div class="tsin">
     <div class="grab"></div>
     <h2 id="tsT">Add your name</h2>
@@ -1088,7 +1257,11 @@ h1{letter-spacing:-.025em}
     <div class="tkdot" id="tkDot" aria-hidden="true"></div>
   </div>
   <div class="tkcap" id="tkCap"><b id="tkT"></b><span id="tkS"></span></div>
-  <div class="tkbot" id="tkBot"><button class="cta" id="tkGo">Next, record your message</button><button class="glink" id="tkBack">Change the gift</button></div>
+  <div class="tkbot" id="tkBot">
+    <label class="lbl" for="gnote" id="gnoteL">Add a note <small>· optional</small></label>
+    <div class="tknote"><textarea id="gnote" placeholder="Happy birthday. Go and treat yourself x" maxlength="120" rows="2" aria-label="A little note with it"></textarea><span id="gnoteN">0 / 120</span></div>
+    <div class="tkchips" id="tkChips"><button>Treat yourself x</button><button>This one's on me</button></div>
+    <button class="cta" id="tkGo">Next</button><button class="glink" id="tkBack">Change the gift</button></div>
 </div>
 <div id="edit" role="dialog" aria-label="Trim your message">
   <div class="edtop"><button class="txt" id="edReset">Reset</button><h1>Trim</h1><button class="done" id="edDone">Done</button></div>
@@ -1109,21 +1282,23 @@ h1{letter-spacing:-.025em}
   <video id="cv" playsinline muted></video>
   <svg viewBox="0 0 100 100" preserveAspectRatio="none" id="sil"></svg>
   <canvas id="bodyv"></canvas>
-  <div class="chead" id="chead"><div class="chtxt"><b id="chT">Record your message</b><span id="chS">Step back so we see you head to toe. 10 to 20 seconds is plenty.</span><span class="cgtag" id="cGTag" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M3 9h18M12 9c-2-5-6-4-5-1M12 9c2-5 6-4 5-1"/></svg><em id="cGTagT"></em></span><ul class="cideas" id="cIdeas" hidden></ul></div><button class="cidea" id="cIdea" aria-expanded="false">Need ideas?</button></div>
+  <div class="chead" id="chead"><div class="chtxt"><b id="chT">Record your message</b><span id="chS">Step back so we see you head to toe. 10 to 20 seconds is plenty.</span><span class="cgtag" id="cGTag" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M3 9h18M12 9c-2-5-6-4-5-1M12 9c2-5 6-4 5-1"/></svg><em id="cGTagT"></em></span><ul class="cideas" id="cIdeas" hidden></ul></div><button class="cidea" id="cIdea" aria-expanded="false">Need an idea?</button></div>
   <div class="cbar" id="cbar"><i id="cbarI"></i><b style="left:33.3%"></b><b style="left:66.6%"></b></div>
   <div class="ctopbar"><button class="cic" id="cClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="ctime" id="ctime"></div><button class="cic" id="cLens" style="display:none" aria-label="Switch lens"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></button></div>
   <div class="ctop"><span class="ctip" id="ctip"></span><span class="cwarn" id="cwarn" hidden></span></div>
   <div id="cdbg" hidden></div>
   <div class="cnum" id="cnum"></div>
-  <div class="cmode" id="cmode"><i class="cmk"></i><button data-m="helper" aria-pressed="true">Them</button><button data-m="self" aria-pressed="false">Me</button></div>
+  <div class="cmode" id="cmode"><i class="cmk"></i><button data-m="self" aria-pressed="true">Me</button><button data-m="helper" aria-pressed="false">Filming someone</button></div>
   <div class="cbot"><label class="cgal" for="pick" aria-label="Use a video you already have" id="cgal"></label><button id="shut" aria-label="Record"></button><button class="cic big" id="cFlip" aria-label="Flip camera"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9.5 13a2.5 2.5 0 0 1 4.6-1.4M14.5 13a2.5 2.5 0 0 1-4.6 1.4M14 10.5v1.3h-1.3M10 15.5v-1.3h1.3"/></svg></button></div>
   <button id="cVoice" hidden></button>
   <div class="cok" id="cOk" hidden role="dialog" aria-labelledby="cOkT"><div class="cokin"><b id="cOkT">Recording a child?</b><p>That's lovely. Just check you're their parent or guardian, or you have their permission.</p><button class="cta" id="cOkY">Yes, that's fine</button><button class="glink" id="cOkN">I'm recording a grown-up</button></div></div>
 </div>
 <div id="rev" hidden>
   <video id="revV" playsinline loop></video>
-  <div class="revtop"><span id="revT">Watch it back</span></div>
-  <div class="revbot"><button id="revAgain">Retake</button><button id="revUse">Use this</button></div>
+  <div class="revtop"><span id="revT">This is what they'll see</span></div>
+  <div class="revsh"><div class="revhd"><h2>Happy with this one<span class="fs">?</span></h2><span id="revD"></span></div>
+    <p class="revpv"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Only you are sent. Your room stays private.</p>
+    <div class="revbot"><button id="revAgain">Retake</button><button id="revUse">Use this one</button></div></div>
 </div>
 <div id="ov">
   <div class="top2"><div class="tilt" id="tilt" aria-hidden="true"><svg viewBox="0 0 120 90"><path class="tfl" d="M10 80 L110 80"/><g class="tph"><rect x="46" y="8" width="28" height="48" rx="6"/><circle cx="60" cy="49" r="2.2"/></g><ellipse class="tring" cx="60" cy="80" rx="22" ry="6"/></svg></div><span class="tip" id="tip">Point your phone at the floor</span><button class="anyway" id="bAnyway" hidden>Put them here anyway</button></div>
@@ -1157,6 +1332,6 @@ h1{letter-spacing:-.025em}
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=76"></script>
+<script type="module" src="./app.js?v=77"></script>
 </body>
 </html>

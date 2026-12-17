@@ -3,10 +3,10 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=76';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=76';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=76';
-import { estimateHeight } from './size.js?v=76';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=77';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=77';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=77';
+import { estimateHeight } from './size.js?v=77';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -28,7 +28,7 @@ const OCC = {
   justbecause: { name: 'Just because',    icon: 'M12 3a5 5 0 0 1 5 5c0 4-5 7-5 7s-5-3-5-7a5 5 0 0 1 5-5zM12 15c-1 3 1 4 0 6', cols: [0xFF5A4E, 0xFFB82E, 0xFFE9E1], snow: false },
 };
 const SCN = { garland: { name: 'Balloon garland' }, shimmer: { name: 'Shimmer wall' }, number: { name: 'Big number' }, lights: { name: 'Fairy lights' }, none: { name: 'Nothing' } };
-const st = { group: null, grpSeen: false, frame: null, occ: 'birthday', scn: 'none', num: '', items: [], fx: new Set(), height: 1.7, gift: 'coffee', amt: 20 };
+const st = { group: null, grpSeen: false, frame: null, occ: 'birthday', scn: 'none', num: '', items: [], fx: new Set(), height: 1.7, gift: 'coffee', amt: 10 };
 // group cards: friends add their own part from a link, and everyone stands together in the room
 const QS = new URLSearchParams(location.search);
 // dottio decision (Dec 2026): the AR moment is realistic only. The person, a soft shadow and
@@ -49,7 +49,11 @@ const GIFTS = {
   cinema: { name: 'Cinema',      sub: 'A film night',             icon: 'M4 7h16v12H4zM4 11h16M8 7l2 4M13 7l2 4' },
   books:  { name: 'Books',       sub: 'Bookshops',                icon: 'M4 5a2 2 0 0 1 2-2h5v17H6a2 2 0 0 0-2 2zM20 5a2 2 0 0 0-2-2h-5v17h5a2 2 0 0 1 2 2z' },
 };
-const AMTS = { 10: '£10', 20: '£20', 25: '£25', 50: '£50', 100: '£100' };
+const AMTS = { 5: '£5', 10: '£10', 20: '£20' };
+// prices are placeholders until the costings are done (Dec 2026): every dottio £2.99,
+// a gift adds a £2.99 gift fee instead (the dottio is included), all in one payment
+const PRICE = 2.99, GIFT_FEE = 2.99, money = n => '£' + n.toFixed(2);
+const GIFT_FOR = { coffee: 'To spend on coffee', shop: 'To spend at the shops', dinner: 'For dinner out', cinema: 'For a film night', books: 'To spend on books' };
 
 
 function chips(el, map, isOn, onTap) {
@@ -63,28 +67,34 @@ function chips(el, map, isOn, onTap) {
 }
 chips($('occ'), OCC, k => st.occ === k, k => { st.occ = k; });
 {
-  // gift step: Dot holds the present, gifts scroll sideways, one big amount with minus and plus
+  // gift step (canvas "Pick a treat for Mum."): one big gift card, round icons, three amounts
   const gEl = $('gft'), STEPS = Object.keys(AMTS).map(Number);
-  const WHERE = { coffee: 'to spend at cafés near them', shop: 'to spend at high-street shops', dinner: 'for dinner at a restaurant near them', cinema: 'for a film night', books: 'to spend at bookshops' };
-  let lastHero = '';
-  const hero = hop => { const k = st.gift === 'none' ? 'nogift' : 'gift'; if (k !== lastHero) { $('gHero').innerHTML = dSvg(DOTG[k]); lastHero = k; } if (hop) { const h = $('gHero'); h.classList.remove('hop'); void h.offsetWidth; h.classList.add('hop'); } };
-  const drawAmt = dir => { const b = $('gVal'); b.textContent = AMTS[st.amt]; b.className = ''; if (dir) { void b.offsetWidth; b.className = dir; } const i = STEPS.indexOf(st.amt); $('gMinus').disabled = i <= 0; $('gPlus').disabled = i >= STEPS.length - 1; };
-  const drawG = () => {
-    gEl.innerHTML = Object.entries(GIFTS).filter(([k]) => k !== 'none').map(([k, v]) => `<button class="gcard2" role="radio" data-k="${k}" aria-checked="${st.gift === k}"><svg viewBox="0 0 100 100" aria-hidden="true">${GIC[k]}</svg>${v.name}</button>`).join('');
-    const none = st.gift === 'none';
-    $('gopts').classList.toggle('off', none); $('gNoneMsg').hidden = !none;
-    $('gWhere').textContent = WHERE[st.gift] || '';
-    $('gnext').textContent = none ? (editFromGo ? 'Done' : 'Next: record your message') : 'Add the gift';
-    hero();
+  const drawAmt = dir => {
+    const b = $('gVal'); b.textContent = AMTS[st.amt]; b.className = ''; if (dir) { void b.offsetWidth; b.className = dir; }
+    $('gAmts').innerHTML = STEPS.map(n => `<button role="radio" data-a="${n}" aria-checked="${n === st.amt}">${AMTS[n]}</button>`).join('');
+    const g = GIFTS[st.gift] ? st.gift : 'coffee';
+    $('gnext').textContent = editFromGo && ready ? `Done · ${money(st.amt + GIFT_FEE)}` : `Add the ${GIFTS[g].name.toLowerCase()} · ${money(st.amt + GIFT_FEE)}`;
+    $('gFee').textContent = `${AMTS[st.amt]} to spend + ${money(GIFT_FEE)} gift fee`;
   };
-  gEl.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === st.gift) return; st.gift = b.dataset.k; buzz(8); drawG(); hero(true); });
-  const step = d => { const i = STEPS.indexOf(st.amt), j = Math.max(0, Math.min(STEPS.length - 1, (i < 0 ? 1 : i) + d)); if (STEPS[j] === st.amt) return; st.amt = STEPS[j]; buzz(6); drawAmt(d > 0 ? 'up' : 'down'); };
-  $('gMinus').onclick = () => step(-1); $('gPlus').onclick = () => step(1);
-  $('gSkip').onclick = () => { st.gift = 'none'; drawG(); $('gnext').click(); };
+  const drawG = () => {
+    if (!GIFTS[st.gift] || st.gift === 'none') st.gift = 'coffee';
+    gEl.innerHTML = Object.entries(GIFTS).filter(([k]) => k !== 'none').map(([k, v]) => `<button class="gic" role="radio" data-k="${k}" aria-checked="${st.gift === k}"><i><svg viewBox="0 0 100 100" aria-hidden="true">${GIC[k] || ''}</svg></i>${v.name}</button>`).join('');
+    $('gBigIc').innerHTML = GIC[st.gift] || ''; $('gWhere').textContent = GIFT_FOR[st.gift] || '';
+    const who = $('who').value.trim();
+    fstop($('gH'), who ? `Pick a treat for ${who}` : 'Pick a treat');
+    $('gS').textContent = `${who ? 'They open' : 'They open'} it in their room, right after your message.`;
+    $('gSkip').textContent = editFromGo && ready ? 'Remove the gift' : 'No gift this time';
+    drawAmt();
+  };
+  gEl.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === st.gift) return; st.gift = b.dataset.k; buzz(8); drawG(); });
+  $('gAmts').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const n = +b.dataset.a; if (n === st.amt) return; const d = n > st.amt ? 'up' : 'down'; st.amt = n; buzz(6); drawAmt(d); });
+  $('gSkip').onclick = () => { buzz(6); st.gift = 'none'; giftNext(); };
   let before = null;
-  window.drawGift = () => { before = { gift: st.gift, amt: st.amt, note: $('gnote').value }; if (st.gift === 'none' && editFromGo) st.gift = 'coffee'; drawG(); drawAmt(); };
-  $('gBack').onclick = () => { if (editFromGo && ready) { if (before) { st.gift = before.gift; st.amt = before.amt; $('gnote').value = before.note; } editFromGo = false; go('s-go'); } else go('s-who'); };
-  drawG(); drawAmt();
+  window.drawGift = () => { before = { gift: st.gift, amt: st.amt, note: $('gnote').value }; if (!AMTS[st.amt]) st.amt = 10; drawG(); };
+  $('gBack').onclick = () => {
+    if (editFromGo && ready) { if (before) { st.gift = before.gift; st.amt = before.amt; $('gnote').value = before.note; } editFromGo = false; go('s-go'); }
+    else if (revBlob) review(revBlob, revDur, revMirror); else go('s-cam');
+  };
 }
 // height: worked out automatically from the video (see autoSize and size.js). The presets
 // and slider stay as a backup for when the video can't tell, or the guess looks wrong.
@@ -122,6 +132,8 @@ function go(id) {
   document.querySelectorAll('.scr').forEach(x => { const on = x.id === id; if (on && !x.classList.contains('on')) { x.classList.remove('enter'); void x.offsetWidth; x.classList.add('enter'); clearTimeout(x._en); x._en = setTimeout(() => x.classList.remove('enter'), 1600); } x.classList.toggle('on', on); });
   scrollTo(0, 0);
   if (id === 's-welcome') $('dWel').innerHTML = dSvg(DOTX.wave);
+  if (id === 's-how') { $('dHow1').innerHTML = dSvg(DOTX.wave); $('dHow2').innerHTML = dSvg(DOTG.gift); $('dHow3').innerHTML = dSvg(DOTX.aww); }
+  if (id === 's-cam') { $('dCam').innerHTML = dSvg(DOTX.wave); const w = $('who').value.trim(); $('camS').textContent = `${w || 'They'}'ll see you standing right there in their room.`; $('camM').textContent = `So ${w || 'they'} can hear your voice, not just see it.`; }
   if (id === 's-thanks') { $('dThx').innerHTML = dSvg(DOTX.aww); $('dBack').innerHTML = dSvg(DOTX.wave); }
   if (id === 's-who') drawWho();
   if (id === 's-gift' && window.drawGift) window.drawGift();
@@ -131,8 +143,11 @@ function go(id) {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 nextBtn.onclick = () => go('s-go');
-const giftNext = () => { if (editFromGo && ready) { editFromGo = false; go('s-go'); } else { editFromGo = false; openFilm(); } };
-$('gnext').onclick = () => { buzz(8); if (st.gift !== 'none') tuckGift(giftNext); else giftNext(); };
+const giftNext = () => { editFromGo = false; toReady(); };
+// Ready needs the clip finished. If it's still being prepared (or someone went out of shot
+// and there's a choice to make), show that screen first; it carries on to Ready by itself.
+function toReady() { if (ready && $('oos').hidden) go('s-go'); else go('s-you'); }
+$('gnext').onclick = () => { buzz(8); tuckGift(giftNext); };
 // "Gift added": the gift card slides into the same cream envelope they'll open later, the
 // flap shuts with a little buzz, and Dot looks pleased. Like Apple Wallet sliding a new card
 // in, you see the money go somewhere, so you know it worked. Then straight on, no extra tap.
@@ -141,8 +156,9 @@ function tuckGift(then) {
   $('tkIc').innerHTML = GIC[st.gift] || ''; $('tkAmt').textContent = AMTS[st.amt];
   fstop($('tkT'), `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()} gift tucked in`);
   const who = $('who').value.trim();
-  $('tkGo').textContent = back ? 'Back to my moment' : 'Record your message';
-  $('tkS').textContent = back ? '' : `Now record your message${who ? ' for ' + who : ''}.`;
+  fstop($('tkT'), `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()} tucked in${who ? ' for ' + who : ''}`);
+  $('tkGo').textContent = 'Next'; $('tkS').textContent = '';
+  $('gnoteL').innerHTML = `Add a note${who ? ' for ' + who : ''} <small>· optional</small>`; noteCount();
   tuckThen = then;
   $('tkDot').innerHTML = dSvg(DOTX.aww);
   ['tkVeil', 'tkStage', 'tkEnv', 'tkFlap', 'tkCard', 'tkDot', 'tkCap', 'tkSh', 'tkBot'].forEach(id => $(id).getAnimations().forEach(a => a.cancel()));
@@ -181,8 +197,12 @@ function closeTuck(next) {
 }
 $('tkGo').onclick = () => { buzz(8); const t = tuckThen; tuckThen = null; closeTuck(t); };
 $('tkBack').onclick = () => { buzz(6); tuckThen = null; closeTuck(null); };
+const noteCount = () => { $('gnoteN').textContent = `${$('gnote').value.length} / 120`; };
+$('gnote').addEventListener('input', noteCount);
+$('tkChips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; buzz(6); const n = $('gnote'); n.value = (n.value.trim() ? n.value.trim() + ' ' : '') + b.textContent; noteCount(); });
 
-$('occNext').onclick = () => { editFromGo = false; go('s-who'); };
+$('occNext').onclick = () => { editFromGo = false; buzz(8); go('s-cam'); };
+$('camGo').onclick = () => { buzz(8); openFilm(); };
 function drawWho() { document.querySelectorAll('#s-who .ctile').forEach(b => b.setAttribute('aria-checked', String(st.group !== null && (b.dataset.g === 'true') === st.group))); $('whoNext').disabled = st.group === null; }
 document.querySelectorAll('#s-who .ctile').forEach(b => b.onclick = () => { st.group = b.dataset.g === 'true'; buzz(8); drawWho(); });
 $('whoNext').onclick = () => { buzz(8); go('s-gift'); };
@@ -202,10 +222,10 @@ const IDEAS = {
 function drawIdeas(open) {
   const ul = $('cIdeas'), b = $('cIdea');
   ul.innerHTML = (IDEAS[st.occ] || IDEAS.justbecause).map(t => `<li>${t}</li>`).join('');
-  ul.hidden = !open; $('chS').hidden = open; b.setAttribute('aria-expanded', open); b.textContent = open ? 'Hide ideas' : 'Need ideas?';
+  ul.hidden = !open; $('chS').hidden = open; b.setAttribute('aria-expanded', open); b.textContent = open ? 'Hide ideas' : 'Need an idea?';
 }
 $('cIdea').onclick = () => { buzz(6); drawIdeas($('cIdeas').hidden); };
-function openFilm() { st.grpSeen = false; $('cGTag').hidden = st.gift === 'none' || !GIFTS[st.gift]; if (!$('cGTag').hidden) $('cGTagT').textContent = `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()} gift inside`; drawIdeas(false); fstop($('chT'), filmLabel()[0]); filmIntro = true; go('s-you'); $('prev').classList.remove('done'); $('pst').textContent = ''; $('pnote').textContent = ''; $('pb').style.width = '0'; $('mkerr').hidden = true; setMode(filmMode === 'self' ? 'self' : 'helper'); }
+function openFilm() { st.grpSeen = false; $('cGTag').hidden = true; drawIdeas(false); fstop($('chT'), filmLabel()[0]); filmIntro = true; go('s-you'); $('prev').classList.remove('done'); $('pst').textContent = ''; $('pnote').textContent = ''; $('pb').style.width = '0'; $('mkerr').hidden = true; setMode(filmMode === 'self' ? 'self' : 'helper'); }
 $('mkAgain').onclick = () => openFilm();
 // "See an example": a few seconds of what the person gets, because nobody can picture
 // a life-size message in their room from words alone
@@ -270,8 +290,10 @@ async function refreshCover() {
   const key = [frameKey(), cardTitle(), cardFrom(), srcOriginal || srcFile ? twinJob : 0, trim.tin, cutS2 ? 2 : cutS ? 1 : 0].join('|');
   if (key === coverKey && coverURL) return; coverKey = key;
   await fontsP; const s = await grabStill(); if (key !== coverKey) return;
-  coverURL = renderFrame(frameKey(), 600, 1000, s).toDataURL('image/jpeg', 0.88);
-  $('gcover').style.backgroundImage = `url(${coverURL})`;
+  if (!s) return;
+  { const k = Math.min(1, 720 / s.c.width), c = document.createElement('canvas'); c.width = s.c.width * k | 0; c.height = s.c.height * k | 0; c.getContext('2d').drawImage(s.c, 0, 0, c.width, c.height); coverURL = c.toDataURL('image/jpeg', 0.86); }
+  $('gcover').style.backgroundImage = `url(${coverURL})`; $('gcover').style.backgroundPosition = `${Math.round(s.fx * 100)}% ${Math.max(0, Math.round(s.fy * 100 - 20))}%`;
+  $('rtsImg').src = coverURL;
 }
 let fKeys = [], fImgs = {}, fi = 0, fBusy = false;
 async function openFrames() {
@@ -321,13 +343,28 @@ function summary() {
   const d = Math.max(0, trim.tout - trim.tin), dur = `${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, '0')}`;
   $('gFrom').textContent = `from ${me || 'you'}`;
   $('cFrame').textContent = FRAMES[frameKey()].name;
-  $('cTrim').textContent = dur;
+  $('cTrim').textContent = dur; $('gLen').textContent = `Life size · ${dur}`;
   refreshCover();
-  $('cGift').textContent = st.gift === 'none' ? 'Add one' : `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()}`;
-  $('sendT').textContent = who ? `Deliver it to ${who}` : 'Deliver it';
-  $('goS').textContent = who ? `This is what ${who} finds first. Try it in your room before you send.` : 'This is what they find first. Try it in your room before you send.';
+  fstop($('goH'), who ? `Ready for ${who}` : 'Ready to send');
+  const gift = st.gift !== 'none' && GIFTS[st.gift];
+  $('cGiftIc').innerHTML = gift ? GIC[st.gift] || '' : '';
+  $('cGift').textContent = gift ? `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()}${who ? ' for ' + who : ''}` : `Add a ${AMTS[10]} coffee? ${money(10 + GIFT_FEE)}`;
+  $('cGiftS').textContent = gift ? 'Works at lots of places' : 'Tucked into the envelope they open';
+  $('cGiftA').textContent = gift ? 'Change' : 'Add';
   $('cHeight').textContent = (st.height >= 1 ? st.height.toFixed(2).replace(/0$/, '') + ' m' : Math.round(st.height * 100) + ' cm');
+  $('cHeightS').textContent = st.hAuto && (Math.abs(st.height - st.hAuto.height) < 0.01 || (st.hAuto.child && Math.abs(st.height - st.hAuto.child) < 0.01)) ? 'Sized automatically' : 'Set by you';
+  const tot = billHTML($('bill'));
+  $('pay').textContent = `Pay ${money(tot)} and send`; $('pay').disabled = !ready;
+  $('sendT').textContent = who ? `Send to ${who}` : 'Send it';
   thxRow();
+}
+// what they pay, one payment (placeholders until the costings are done)
+function billHTML(el) {
+  const who = $('who').value.trim(), gift = st.gift !== 'none' && GIFTS[st.gift];
+  const rows = gift ? [['dottio message, life size', 'Included'], [`${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()}${who ? ' for ' + who : ''}`, money(st.amt)], ['Gift fee', money(GIFT_FEE)]] : [['dottio message, life size', money(PRICE)]];
+  const tot = gift ? st.amt + GIFT_FEE : PRICE;
+  el.innerHTML = rows.map(r => `<div><span>${r[0]}</span><span>${r[1]}</span></div>`).join('') + `<div class="tot"><span>Total</span><span>${money(tot)}</span></div>`;
+  return tot;
 }
 function thxRow() {
   const who = $('who').value.trim() || 'they', me = $('fname').value.trim(), ph = $('fphone').value.trim(), call = $('fcall').value.trim();
@@ -369,11 +406,44 @@ function showSent() {
   $('dSent').innerHTML = dSvg(DOTX.aww); const cf = $('cfx'); cf.innerHTML = '';
   const cols = ['#F5476A', '#FFB82E', '#9ED8F5', '#B79AE0', '#5FAF7E', '#FF7A8E'];
   for (let n = 0; n < 46; n++) { const i = document.createElement('i'); if (n % 3 === 0) i.className = 'sq'; i.style.cssText = `left:${Math.random() * 100}%;background:${cols[n % cols.length]};--r:${(Math.random() * 900 - 450) | 0}deg;animation-duration:${(2.4 + Math.random() * 2.2).toFixed(2)}s;animation-delay:${(Math.random() * 0.9).toFixed(2)}s`; cf.appendChild(i); }
-  $('sentov').hidden = false; buzz([10, 40, 10]);
+  $('rts').hidden = true; $('sentov').hidden = false; buzz([10, 40, 10]);
 }
 $('sentBack').onclick = () => { $('sentov').hidden = true; };
 $('sentAgain').onclick = () => { $('sentov').hidden = true; location.reload(); };
 $('send').onclick = sendCard;
+// Pay (pretend in the trial) > Making the magic happen > Ready to send, as on the screens canvas
+function openPay() {
+  const me = $('fname').value.trim(), who = $('who').value.trim();
+  if (!me) { afterSign = openPay; $('tsheet').hidden = false; setTimeout(() => $('fname').focus(), 350); return; }
+  fstop($('payT'), who ? `Pay for ${who}'s dottio` : 'Pay for your dottio');
+  $('paySig').textContent = `Sending as ${me}`;
+  const tot = billHTML($('pbill')); $('payGo').lastChild.textContent = `Pay ${money(tot)} with Google Pay`;
+  $('paysh').hidden = false; buzz(6);
+}
+$('pay').onclick = () => { if (ready) openPay(); };
+$('paybg').onclick = () => { $('paysh').hidden = true; };
+$('payGo').onclick = () => {
+  buzz([10, 40, 10]); $('paysh').hidden = true;
+  const m = $('magic'); $('dMagic').innerHTML = dSvg(st.gift !== 'none' ? DOTG.gift : DOTX.aww);
+  ['mg1', 'mg2', 'mg3'].forEach(id => $(id).className = ''); $('mg2').hidden = st.gift === 'none'; $('mgB').style.width = '0';
+  m.hidden = false;
+  const steps = [[500, 'mg1', 35], [1200, 'mg2', 65], [1900, 'mg3', 100]];
+  steps.forEach(([t, id, w]) => setTimeout(() => { $(id).className = 'ok'; $('mgB').style.width = w + '%'; }, t));
+  setTimeout(() => { m.hidden = true; openRTS(); }, 2600);
+};
+function openRTS() {
+  const who = $('who').value.trim(), me = $('fname').value.trim(), h = HEAD[st.occ] || 'Hello';
+  fstop($('rtsH'), who ? `Ready to send to ${who}` : 'Ready to send');
+  $('rtsS').textContent = `Send it from your own chat, so ${who || 'they'} know${who ? 's' : ''} it's really from you. This is what ${who ? 'they' : 'they'}'ll get:`;
+  $('rtsMsg').textContent = `${h}${who ? ' ' + who : ''}, open this somewhere with a bit of floor x`;
+  $('rtsL').textContent = `${me || 'Someone'} sent you a dottio`;
+  $('rtsImg').src = coverURL || '';
+  $('rtsGoT').textContent = who ? `Send to ${who}` : 'Send it';
+  $('rts').hidden = false;
+}
+$('rtsGo').onclick = () => sendCard();
+$('rtsX').onclick = $('rtsLater').onclick = () => { $('rts').hidden = true; };
+$('gTry').onclick = () => startBtn.click();
 ['fname', 'fphone', 'fcall'].forEach(id => $(id).addEventListener('input', thxRow));
 $('gcover').onclick = () => startBtn.click();
 const watchOriginal = () => {
@@ -383,7 +453,7 @@ const watchOriginal = () => {
   $('watch').hidden = false; wv.play().catch(() => {}); wv.onended = () => { $('watch').hidden = true; };
 };
 $('wX').onclick = () => { $('wv').pause(); $('watch').hidden = true; };
-document.querySelector('.gchips').addEventListener('click', e => {
+document.querySelector('.grows').addEventListener('click', e => {
   const b = e.target.closest('[data-edit]'); if (!b) return; const k = b.dataset.edit;
   if (k === 'gift') { editFromGo = true; go('s-gift'); return; }
   if (k === 'frame') return openFrames();
@@ -597,7 +667,10 @@ function getSegmenter() {
 for (const id of ['pick', 'proPick']) $(id).addEventListener('change', e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   closeCam();
-  if (id === 'proPick' || /_cutout/i.test(f.name || '')) prepare(f, 0, 'sbs'); else makeTwin(f, 0);
+  revBlob = null;
+  if (id === 'proPick' || /_cutout/i.test(f.name || '')) prepare(f, 0, 'sbs');
+  else if ($('s-cam').classList.contains('on') || $('s-you').classList.contains('on')) { bgPrep = true; makeTwin(f, 0); go('s-gift'); }
+  else makeTwin(f, 0);
 });
 
 // Send the video to our server for a full-quality cut-out, then load it.
@@ -760,7 +833,7 @@ async function prepare(file, knownDur, isPro) {
   pro = isPro || false; stdy = null;
   msg(''); ready = false; frames = []; cutS = null; cutS2 = null; coverKey = ''; stats = null; thumbs = []; peaks = null; talk = null; guess = null; srcFile = pro === 'alpha' && srcOriginal ? srcOriginal : file;
   nextBtn.disabled = true; nextBtn.textContent = 'Getting it ready…';
-  go('s-you'); $('prev').classList.remove('done'); $('prev').classList.add('busy'); $('mkerr').hidden = true; fstop($('pst'), 'Making the magic happen'); $('pb').style.width = '0';
+  const stay = bgPrep; bgPrep = false; if (!stay) go('s-you'); $('prev').classList.remove('done', 'err'); $('prev').classList.add('busy'); $('mkerr').hidden = true; fstop($('pst'), 'Making it look real'); $('pb').style.width = '0';
   clearTimeout(makeTwin.nt); makeTwin.nt = setTimeout(() => { if ($('prev').classList.contains('busy')) fstop($('pst'), 'Wrapping it up…'); }, 4500);
   $('pnote').textContent = 'Getting it ready'; drawDot();
   if (video) { video.pause(); URL.revokeObjectURL(video.src); }
@@ -971,7 +1044,7 @@ let segTs = 0, camStream = null, facing = 'user', rec = null, chunks = [], recT0
 // Two ways to film: a friend holds the phone (back camera, best quality), or you prop it up
 // and film yourself (front camera so you can see the screen; spoken coaching).
 let filmMode = 'self';
-filmMode = 'helper'; let filmIntro = false;
+let filmIntro = false;
 function setMode(m) {
   filmMode = m; facing = m === 'self' ? 'user' : 'environment'; lensIdx = 0; voiceOn = m === 'self';
   $('cmode').classList.toggle('me', m === 'self');
@@ -1000,7 +1073,7 @@ const TIPS = {
   },
 };
 const tipT = k => TIPS[filmMode][k];
-$('cClose').onclick = () => { closeCam(); if (!$('prev').classList.contains('busy')) go(ready ? 's-go' : 's-gift'); };
+$('cClose').onclick = () => { closeCam(); if (!$('prev').classList.contains('busy')) go(ready ? 's-go' : 's-cam'); };
 $('goBack').onclick = () => { editFromGo = true; go('s-gift'); };
 $('cVoice').onclick = () => { voiceOn = !voiceOn; $('cVoice').textContent = voiceOn ? 'Voice on' : 'Voice off'; if (!voiceOn && 'speechSynthesis' in window) speechSynthesis.cancel(); lastSaid = ''; };
 $('cLens').onclick = () => { if (rec || !backCams.length) return; lensIdx = (lensIdx + 1) % backCams.length; openCam(); };
@@ -1235,19 +1308,21 @@ function startRec() {
 }
 // Watch it back before using it (Instagram, TikTok, Snapchat all do this): a fluffed
 // take is redone straight away instead of after waiting for the cut-out.
-let revBlob = null, revDur = 0;
+let revBlob = null, revDur = 0, revMirror = false, bgPrep = false;
 function review(blob, dur, mirror) {
-  revBlob = blob; revDur = dur;
+  revBlob = blob; revDur = dur; revMirror = mirror; go('s-you');
+  $('revD').textContent = dur ? `0:${String(Math.round(Math.min(dur, 59))).padStart(2, '0')}` : '';
   const r = $('rev'), v = $('revV');
   r.className = mirror ? 'mirror' : ''; r.hidden = false;
   if (v.src) URL.revokeObjectURL(v.src);
   v.src = URL.createObjectURL(blob); v.muted = false; v.currentTime = 0;
   v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
-  $('revT').textContent = filmLabel()[1];
+  $('revT').textContent = "This is what they'll see";
 }
 function closeReview() { const v = $('revV'); v.pause(); $('rev').hidden = true; }
 $('revAgain').onclick = () => { buzz(8); closeReview(); openFilm(); };
-$('revUse').onclick = () => { buzz(8); closeReview(); makeTwin(revBlob, revDur); };
+// Use this one: the clip is prepared in the background while they pick a gift
+$('revUse').onclick = () => { buzz(8); closeReview(); bgPrep = true; makeTwin(revBlob, revDur); go('s-gift'); };
 
 // Never lose a take: the last recording is kept on the phone (IndexedDB) until the card
 // has been seen, so a phone call or a closed app doesn't throw it away. Like TikTok drafts.
