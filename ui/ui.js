@@ -2,10 +2,10 @@
 // (ui/screens.js, made by ui/gen/build.py). This file only puts in the real names, numbers
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
-import { SCREENS } from './screens.js?v=82';
-import { SAY } from '../place.js?v=82';
+import { SCREENS } from './screens.js?v=83';
+import { SAY } from '../place.js?v=83';
 
-const VER = 'v82';
+const VER = 'v83';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -265,7 +265,7 @@ WIRE.lckmo2 = r => {
 // Same header and step bar as the screens around it, the camera in a rounded window on
 // the cream page, and every control on a solid deck underneath, never over your face.
 const cap = $('cap'), camui = $('camui'), cv = $('cv');
-let camState = '', camT0 = 0, camTimer = 0, idea = null, ideaPage = 0, CV = null;
+let camState = '', camT0 = 0, camTimer = 0, CV = null;
 const ICON = {
   back: '<path d="M15 5l-7 7 7 7"/>',
   timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 3h5"/>',
@@ -277,38 +277,31 @@ const ICON = {
   chat: '<path d="M5 6h14v9H10l-4 3v-3H5z"/>',
   gift: '<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M3 9h18M12 9c-2-5-6-4-5-1M12 9c2-5 6-4 5-1"/>',
   x: '<path d="M7 7l10 10M17 7L7 17"/>',
+  shuffle: '<path d="M4 7h3.5c2 0 3.2 1 4.5 3l1.5 2.5c1.2 2 2.5 3 4.5 3H20M4 17h3.5c1.6 0 2.6-.6 3.5-1.8M14 8.8c.9-1.2 1.9-1.8 3.5-1.8H20M17.5 4.5L20 7l-2.5 2.5M17.5 13L20 15.5 17.5 18"/>',
+  person: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.8 3.6-6 7-6s6.2 2.2 7 6"/>',
   tick: '<path d="M6 12.5l4 4 8-9"/>',
 };
 const svg = (n, sz = 24, c = '#2B1A3A', w = 2) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
-// ways in, written for who it's for and the occasion. A start, never a script.
-function ideaList() {
-  const w = words(), W = w.who || 'Hey', o = E().st.occ;
-  const first = {
-    birthday: ['A birthday wish', `Happy birthday, ${W}! This year I really hope…`, 'gift'],
-    bigbirthday: ['A big birthday wish', `Happy birthday, ${W}! I can’t believe it’s…`, 'gift'],
-    mothersday: ['Why she’s the best', `${W}, I just wanted to say thank you for…`, 'heart'],
-    fathersday: ['Why he’s the best', `${W}, I just wanted to say thank you for…`, 'heart'],
-    christmas: ['A Christmas memory', `Do you remember the Christmas when…`, 'gift'],
-    newbaby: ['Hello to the baby', `Hello, little one! I can’t wait to…`, 'smile'],
-    wedding: ['A wish for you both', `I knew you two were right together when…`, 'heart'],
-    anniversary: ['A wish for you both', `I knew you two were right together when…`, 'heart'],
-    getwell: ['Something to lift them', `${W}, I’m thinking of you, and I wanted to say…`, 'smile'],
-    toughweek: ['Something to lift them', `${W}, I know it’s been a hard week, so…`, 'smile'],
-    thanks: ['Say what they did', `${W}, thank you so much for…`, 'heart'],
-    newhome: ['Their new place', `Congratulations on the new place! I can’t wait to…`, 'smile'],
-  }[o];
-  const L = [
-    ['A memory you share', `${W}, I keep thinking about the time we…`, 'heart'],
-    ['Why you wish you were there', `If I could be with you today, I’d…`, 'clock'],
-    ['Something to look forward to', `Next time I see you, we’re going to…`, 'arrow'],
-    ['What you love about them', `The thing I love most about you is…`, 'heart'],
-    ['A bit of your news', `Guess what happened this week…`, 'chat'],
-    ['Something you never say', `I don’t say it enough, but…`, 'smile'],
-  ];
-  if (first) L.unshift(first);
-  return L;
+// prompts: short questions for the chosen occasion (like VidDay's "What do you love most
+// about them?"), one at a time, with a shuffle. A nudge, never a script.
+function prompts() {
+  const W = $('who').value.trim() || 'them', o = E().st.occ, p = pro(W), her = p === 'she' ? 'her' : p === 'he' ? 'him' : 'them';
+  const B = {
+    birthday: [`What do you wish for ${W} this year?`, `What’s your favourite birthday memory together?`, `What would you be doing together today?`, `What do you love most about ${her}?`],
+    bigbirthday: [`What do you wish for ${W} this year?`, `What’s a story about ${W} everyone should hear?`, `What has ${W} taught you?`, `What do you love most about ${her}?`],
+    mothersday: [`What are you thankful to ${W} for?`, `What’s a memory of ${W} you always come back to?`, `What did ${W} teach you?`, `What would you do together today?`],
+    fathersday: [`What are you thankful to ${W} for?`, `What’s a memory of ${W} you always come back to?`, `What did ${W} teach you?`, `What would you do together today?`],
+    christmas: [`What’s your favourite Christmas memory together?`, `What would you be doing together today?`, `What are you looking forward to next year?`, `What made this year special?`],
+    newbaby: [`What do you want to say to the baby?`, `What are you most excited about?`, `What will you do together first?`, `What’s your best advice for ${W}?`],
+    wedding: [`What do you wish for them both?`, `When did you know they were right together?`, `What’s your best advice for married life?`, `What’s your favourite memory of them together?`],
+    anniversary: [`What do you wish for them both?`, `What’s your favourite memory of them together?`, `What makes them work so well?`, `What would you toast them with?`],
+    getwell: [`What would cheer ${W} up right now?`, `What will you do together when ${p} feel${p === 'they' ? '' : 's'} better?`, `What’s a memory that always makes ${her} laugh?`, `What do you want ${her} to know?`],
+    toughweek: [`What do you want ${W} to know?`, `What would cheer ${W} up right now?`, `What’s a memory that always makes ${her} laugh?`, `What will you do together soon?`],
+    thanks: [`What did ${W} do that you’re thankful for?`, `How did it help you?`, `What would you love to do for ${her}?`, `What do you love most about ${her}?`],
+    newhome: [`What do you wish for the new place?`, `When are you coming round?`, `What will you miss about the old place?`, `What should they do first in the new home?`],
+  }[o] || [`What made you think of ${W} today?`, `What do you love most about ${her}?`, `What’s your favourite memory together?`, `What would you do together right now?`];
+  return B;
 }
-const PASTEL = ['#FBE8EC', '#E3F3FB', '#FEF3D6', '#E4F3E9', '#EFE7F7'];
 function openCamera() {
   stage.hidden = true; camState = '';
   try { localStorage.setItem('arcard-ok', '1'); } catch {}
@@ -319,34 +312,31 @@ function openCamera() {
 }
 function camReset() { clearInterval(camTimer); camui.innerHTML = ''; CV = null; cv.style.cssText = ''; }
 UI.camClosed = () => { camReset(); show('lckmo2'); };
+let promptI = 0;
 function buildCam() {
   camui.innerHTML = `<div class="art"><div class="cv2">
     <div class="cv2-hd"><button type="button" class="cv2-back" aria-label="Back">${svg('back', 22, '#2B1A3A', 2.2)}</button>
       <div class="cv2-prog"><div class="cv2-bars"><i class="on"></i><i></i><i></i></div><small>Step 1 of 3 · Record</small></div></div>
-    <div class="cv2-vf"><i class="cr a"></i><i class="cr b"></i><i class="cr c"></i><i class="cr d"></i>
-      <button type="button" class="cv2-chip" hidden></button>
-      <div class="cv2-big" hidden><small>START WITH</small><p></p></div>
-      <div class="cv2-num" hidden></div>
+    <div class="cv2-vf"><div class="cv2-num" hidden></div>
       <div class="cv2-pill" role="status"><span class="dot"></span><span class="t"></span></div></div>
     <div class="cv2-deck">
-      <div class="cv2-ready"><div class="cv2-seg" role="radiogroup" aria-label="Who's being filmed"><button type="button" data-m="self">Me</button><button type="button" data-m="helper">Someone else</button></div>
-        <div class="cv2-row"><button type="button" class="cv2-tool t-timer"><span class="ic">${svg('timer')}<b class="badge"></b></span>Timer</button>
+      <div class="cv2-ready"><div class="cv2-prompt"><span class="q" aria-live="polite"></span><button type="button" class="cv2-shuf" aria-label="Another idea">${svg('shuffle', 20)}</button></div>
+        <div class="cv2-row"><button type="button" class="cv2-tool t-timer" aria-label="Countdown"><span class="ic">${svg('timer')}</span><span class="lb"></span></button>
           <button type="button" class="cv2-shut" aria-label="Start recording"><i></i></button>
-          <button type="button" class="cv2-tool t-idea"><span class="ic">${svg('spark')}</span>Ideas</button></div></div>
-      <div class="cv2-count" hidden><p></p><button type="button" class="cv2-cancel">Cancel</button></div>
+          <button type="button" class="cv2-tool t-who" aria-label="Who's being filmed"><span class="ic">${svg('person')}</span><span class="lb"></span></button></div></div>
+      <div class="cv2-count" hidden><div class="q"></div><p></p><button type="button" class="cv2-cancel">Cancel</button></div>
       <div class="cv2-rec" hidden><div class="cv2-recbar"><span class="now">0:00</span><div class="track"><i></i></div><span class="max">0:30</span></div>
         <button type="button" class="cv2-shut stop" aria-label="Stop recording"><i></i></button></div>
     </div></div></div>`;
   const art = camui.firstElementChild, r = art.firstElementChild; fitArt(art);
   const q = s => r.querySelector(s);
-  CV = { r, vf: q('.cv2-vf'), pill: q('.cv2-pill'), chip: q('.cv2-chip'), big: q('.cv2-big'), num: q('.cv2-num'), ready: q('.cv2-ready'), count: q('.cv2-count'), rec: q('.cv2-rec'), seg: q('.cv2-seg'), timer: q('.t-timer'), ideaB: q('.t-idea'), back: q('.cv2-back') };
+  CV = { r, vf: q('.cv2-vf'), pill: q('.cv2-pill'), num: q('.cv2-num'), ready: q('.cv2-ready'), count: q('.cv2-count'), rec: q('.cv2-rec'), timer: q('.t-timer'), who: q('.t-who'), back: q('.cv2-back'), q: q('.cv2-prompt .q') };
   CV.back.onclick = () => { if (!cap.classList.contains('rec')) $('cClose').click(); };
   qa(r, '.cv2-shut').forEach(b => b.onclick = () => $('shut').click());
   q('.cv2-cancel').onclick = () => $('shut').click();
-  qa(CV.seg, 'button').forEach(b => b.onclick = () => { if (E().filmMode === b.dataset.m) return; const m = $('cmode').querySelector(`[data-m="${b.dataset.m}"]`); if (m) m.click(); buzz(6); setTimeout(syncCam, 80); });
-  CV.timer.onclick = timerSheet;
-  CV.ideaB.onclick = ideaSheet;
-  CV.chip.onclick = () => { idea = null; buzz(6); syncCam(); };
+  CV.timer.onclick = () => { window.CNT = (window.CNT || 5) === 5 ? 10 : 5; buzz(6); syncCam(); };
+  CV.who.onclick = () => { const m = $('cmode').querySelector(`[data-m="${E().filmMode === 'helper' ? 'self' : 'helper'}"]`); if (m) m.click(); buzz(6); setTimeout(syncCam, 80); };
+  q('.cv2-shuf').onclick = () => { promptI++; buzz(6); const b = q('.cv2-shuf'); b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin'); CV.q.classList.remove('in'); void CV.q.offsetWidth; CV.q.classList.add('in'); syncCam(); };
   syncCam();
 }
 // the live camera sits exactly in the window. What you see is what's recorded.
@@ -367,13 +357,12 @@ function placeVid() {
 addEventListener('resize', () => setTimeout(placeVid, 50));
 function syncCam() {
   if (!CV) return;
-  const e = E(), helper = e.filmMode === 'helper';
-  qa(CV.seg, 'button').forEach(b => { const on = b.dataset.m === (helper ? 'helper' : 'self'); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  const helper = E().filmMode === 'helper', P = prompts();
   CV.timer.style.visibility = helper ? 'hidden' : '';
-  CV.timer.querySelector('.badge').textContent = (window.CNT || 5) + 's';
-  CV.ideaB.classList.toggle('sel', !!idea);
-  CV.chip.hidden = !idea || camState !== 'ready';
-  if (idea) CV.chip.innerHTML = `Starting with: ${idea[0].toLowerCase()} ${svg('x', 16)}`;
+  CV.timer.querySelector('.lb').textContent = (window.CNT || 5) + ' s';
+  CV.who.querySelector('.lb').textContent = helper ? 'Someone else' : 'Me';
+  CV.who.classList.toggle('sel', helper);
+  CV.q.textContent = P[promptI % P.length];
 }
 function camTick() {
   if (cap.style.display !== 'block' || !CV) return;
@@ -398,55 +387,28 @@ function updateCam() {
   const e = E(), helper = e.filmMode === 'helper';
   const ins = cap.classList.contains('inshot'), flag = cap.classList.contains('flag') ? flagWords($('cwarn').textContent, helper) : '';
   if (camState === 'ready') {
-    CV.big.hidden = true; CV.num.hidden = true;
+    CV.num.hidden = true;
     if (flag) setPill(flag, 'wait');
     else if (ins) setPill(helper ? 'They’re all in. Tap record' : 'You’re all in', 'ok');
     else setPill(helper ? 'Get them head to toe, then tap record' : 'Prop me up, then step back', 'wait');
+    if (ins && !flag) CV.r.dataset.ok = ''; else delete CV.r.dataset.ok;
   }
   if (camState === 'cnt') {
     const n = $('cnum').textContent || '';
-    CV.num.hidden = !n; CV.num.innerHTML = n ? `${n}<em>.</em>` : '';
-    CV.big.hidden = !idea; if (idea) CV.big.querySelector('p').textContent = idea[1];
+    if (n && CV.num.dataset.n !== n) { CV.num.dataset.n = n; CV.num.innerHTML = `${n}<em>.</em>`; CV.num.classList.remove('pop'); void CV.num.offsetWidth; CV.num.classList.add('pop'); }
+    CV.num.hidden = !n;
+    CV.count.querySelector('.q').textContent = CV.q.textContent;
     CV.count.querySelector('p').textContent = n ? `Recording starts in ${n}` : 'Get ready';
     if (flag) setPill(flag, 'wait'); else setPill(ins ? (helper ? 'They’re all in' : 'You’re all in') : (helper ? 'Get them head to toe' : 'Walk into place, head to toe'), ins ? 'ok' : 'wait');
   }
   if (camState === 'rec') {
-    CV.big.hidden = true; CV.num.hidden = true;
+    CV.num.hidden = true;
     const s = Math.min(30, (performance.now() - camT0) / 1000);
     CV.rec.querySelector('.now').textContent = mmss(s);
     CV.rec.querySelector('.track i').style.width = (s / 30 * 100) + '%';
     if (flag) setPill(flag, 'flag'); else setPill('Recording', 'rec');
   }
 }
-function timerSheet() {
-  buzz(6);
-  const c = document.createElement('div'); c.className = 'cv2-opts';
-  const draw = () => {
-    const v = window.SOUND !== false;
-    c.innerHTML = `<div class="cv2-seg wide" role="radiogroup" aria-label="Countdown">${[5, 10].map(n => `<button type="button" data-n="${n}" class="${(window.CNT || 5) === n ? 'on' : ''}">${n} seconds</button>`).join('')}</div>
-      <button type="button" class="cv2-switch" role="switch" aria-checked="${v}"><span><b>Count me in out loud</b><small>So you know when to start, even from across the room.</small></span><i></i></button>`;
-    qa(c, '[data-n]').forEach(b => b.onclick = () => { window.CNT = +b.dataset.n; buzz(6); draw(); syncCam(); });
-    c.querySelector('.cv2-switch').onclick = () => { E().setVoice(window.SOUND === false); buzz(6); draw(); };
-  };
-  draw();
-  sheet(camui, { title: 'Time to get into place', body: 'How long before recording starts once you tap.', content: c, yes: 'Done' });
-}
-function ideaSheet() {
-  buzz(6);
-  const L = ideaList(), w = words();
-  let pick = idea ? L.findIndex(x => x[1] === idea[1]) : -1;
-  const c = document.createElement('div'); c.className = 'cv2-ideas';
-  const draw = () => {
-    const start = (ideaPage * 3) % L.length, page = [0, 1, 2].map(i => (start + i) % L.length);
-    if (!page.includes(pick)) pick = page[0];
-    c.innerHTML = page.map((i, j) => `<button type="button" class="cv2-idea${i === pick ? ' sel' : ''}" data-i="${i}" style="background:${PASTEL[(start + j) % PASTEL.length]}"><span class="ii">${svg(L[i][2], 20)}</span><span class="tx"><b>${L[i][0]}</b><span>“${L[i][1]}”</span></span><span class="tk">${svg('tick', 14, '#fff', 3)}</span></button>`).join('') + `<button type="button" class="cv2-more">Show me different ones</button>`;
-    qa(c, '.cv2-idea').forEach(b => b.onclick = () => { pick = +b.dataset.i; buzz(6); draw(); });
-    c.querySelector('.cv2-more').onclick = () => { ideaPage++; pick = -1; buzz(6); draw(); };
-  };
-  draw();
-  sheet(camui, { title: 'Not sure what to say', q: true, body: `Pick a way in${w.who ? ` for ${w.who}` : ''}. Then just talk, there’s no script.`, content: c, yes: 'Start with this', onYes: () => { idea = L[pick]; syncCam(); } });
-}
-
 // ---------- happy with this one? ----------
 let revV = null;
 function stopRevVideo() { if (revV) { revV.pause(); revV = null; } }
@@ -647,7 +609,7 @@ WIRE.g6sajz = r => {
   on(r, 'Say thank you', async () => { const t = `Thank you ${w.M}! I loved my dottio x`; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); } } catch {} });
   on(r, 'Save the video', () => { const b = $('tSave'); if (b && !b.hidden) b.click(); else { const src = e.video && e.video.src; if (!src) return toast('Nothing to save yet.'); const a = Object.assign(document.createElement('a'), { href: src, download: 'dottio.webm' }); a.click(); } });
   on(r, 'Watch again', () => watch());
-  on(r, 'Send one back', () => { location.href = location.pathname + '?v=82' + (FREE ? '&free=1' : ''); });
+  on(r, 'Send one back', () => { location.href = location.pathname + '?v=83' + (FREE ? '&free=1' : ''); });
   on(r, 'Close', () => { if (S.mode === 'preview') { S.mode = 'send'; show(S.back || 'rscs9n'); } else show('fbpm56'); });
 };
 WIRE.qigfmg = r => {
