@@ -43,15 +43,25 @@ export function judgeSpot(i) {
   if (d > R.maxDist) return { ok: false, why: 'far' };
   let blocked = null;
   const ss = (i.samples || []).filter(Boolean);
-  if (ss.length >= 8) {
+  // A depth reading of 0 means "the depth camera couldn't tell" (dark rooms, blank walls, a phone
+  // that has barely moved). That must never count as "clear": only readings that came back count.
+  let all = 0, bad = 0, valid = 0, validW = 0;
+  for (const s of ss) {
+    const w = s.w || 1; all += w;
+    if (s.real > 0) { valid++; validW += w; if (s.real < s.exp - (R.blockTol + 0.025 * s.exp)) bad += w; }   // the depth camera gets less sure further away
+  }
+  if (valid >= 8 && validW >= 0.6 * all) {
     // depth camera: is anything real where they'd stand, or between you and them?
-    let bad = 0, all = 0;
-    for (const s of ss) { const w = s.w || 1; all += w; if (s.real > 0 && s.real < s.exp - (R.blockTol + 0.025 * s.exp)) bad += w; }   // the depth camera gets less sure further away
-    blocked = all ? bad / all : 0;
+    blocked = bad / validW;
     if (blocked > R.blockFrac) return { ok: false, why: 'blocked', blocked };
   } else if (i.sides && i.sides.length) {
     // no depth camera: the floor all round the spot must be the same flat floor
     for (const s of i.sides) if (!s || s.upY < 0.9 || Math.abs(s.y - i.spot.y) > R.sideTol) return { ok: false, why: 'blocked' };
+  } else if (i.inPlane == null) {
+    // nothing could check this spot (no usable depth, no floor shape found): we only have a guess
+    // at the floor's height, so don't claim there's a floor here. The person can still tap
+    // "Put them here anyway".
+    return { ok: false, why: 'unseen' };
   }
   if (i.inPlane === false) return { ok: false, why: 'edge' };
   return { ok: true, why: 'ok', blocked };
@@ -64,6 +74,7 @@ export const SAY = {
   close: 'A bit further away',
   far: 'Come a little closer',
   blocked: 'Something’s in the way. Try a clearer spot',
+  unseen: 'I can’t see the floor here yet. Move your phone slowly and show me more floor',
   edge: 'Move your phone slowly to see more floor',
   ok: 'Here’s a good spot. Hold still…',
   look: 'Hold your phone up and look where you’d like them',

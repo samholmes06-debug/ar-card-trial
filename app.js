@@ -3,10 +3,10 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=74';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=74';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=74';
-import { estimateHeight } from './size.js?v=74';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=75';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=75';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=75';
+import { estimateHeight } from './size.js?v=75';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -2576,10 +2576,11 @@ function placingTick(t, frame, ref, vpose, view) {
   searchT = 0; $('tilt').hidden = true;
   // 3. pick a clear spot where you're looking (checked a few times a second)
   if (room.n % 3 === 0 || !room.pick) {
-    const test = spot => judgeSpot({ spot, upY: 1, cam, floorY: room.floorY, samples: depthSamples(view, bodyPoints(spot, cam, st.height)), inPlane: room.di ? null : inFloorPlane(frame, ref, spot) });
+    let tried = 0, unseen = 0;
+    const test = spot => { const v = judgeSpot({ spot, upY: 1, cam, floorY: room.floorY, samples: depthSamples(view, bodyPoints(spot, cam, st.height)), inPlane: room.di ? null : inFloorPlane(frame, ref, spot) }); tried++; if (v.why === 'unseen') unseen++; return v; };
     const pick = chooseSpot(cam, room.head, room.floorY, test);
     if (pick && room.pick && Math.hypot(pick.spot.x - room.pick.spot.x, pick.spot.z - room.pick.spot.z) < 0.2) room.stable += 3; else room.stable = 0;
-    room.pick = pick; room.verdict = pick ? pick.v : { ok: false, why: 'noroom' };
+    room.pick = pick; room.verdict = pick ? pick.v : { ok: false, why: tried && unseen === tried ? 'unseen' : 'noroom' };
   }
   room.n++;
   const pick = room.pick, sp = pick ? pick.spot : { x: cam.x + room.head.x * 1.8, y: room.floorY, z: cam.z + room.head.z * 1.8 };
@@ -2587,7 +2588,7 @@ function placingTick(t, frame, ref, vpose, view) {
   if (!room.ring) room.ring = new THREE.Vector3(sp.x, sp.y, sp.z); else room.ring.lerp(new THREE.Vector3(sp.x, sp.y, sp.z), 0.2);
   reticle.matrix.makeTranslation(room.ring.x, room.ring.y, room.ring.z); reticle.visible = true;
   reticle.material.color.copy(pick ? (room.stable > 9 ? OKC : WAITC) : BADC);
-  setWhy(pick ? (room.stable > 9 ? (autoPlace ? 'ok' : 'tapok') : 'look') : 'noroom', t);
+  setWhy(pick ? (room.stable > 9 ? (autoPlace ? 'ok' : 'tapok') : 'look') : (room.verdict && room.verdict.why === 'unseen' ? 'unseen' : 'noroom'), t);
   if (!pick) { if (!roomBadT) roomBadT = t; else if (t - roomBadT > 4) $('bAnyway').hidden = false; } else roomBadT = 0;
   // 4. like Apple's and Google's viewers: once the spot is steady, they just appear there
   if (autoPlace && pick && room.stable > 24) { room.stable = 0; reticle.matrix.makeTranslation(sp.x, sp.y, sp.z); place(true); }

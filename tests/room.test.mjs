@@ -78,3 +78,18 @@ for (const [name, c, dir, want] of look) {
 }
 console.log(`${lp}/${look.length} look-ahead cases passed`);
 console.log('floor from glimpses with 2 bad readings:', floorFrom([0.01, 0.02, 0.0, 0.03, 0.02, -0.35, 0.01, 0.02, 0.45, 0.02, 0.01]).toFixed(2));
+
+// A dark room or a bedroom: the depth camera gives back nothing (0) and no floor shapes are found.
+// We must NOT say "there's a floor here" just because nothing said there wasn't.
+{
+  cam = { x: 0, y: 0.9, z: 0 };
+  const spot = { x: 0, y: 0, z: -1.6 };
+  const blank = samplesFor(spot).map(x => ({ ...x, real: 0 }));
+  const a = judgeSpot({ spot, upY: 1, cam, floorY: 0, samples: blank, inPlane: null });
+  const b = judgeSpot({ spot, upY: 1, cam, floorY: 0, samples: null, inPlane: null });
+  const c = judgeSpot({ spot, upY: 1, cam, floorY: 0, samples: null, inPlane: true });
+  const d = judgeSpot({ spot, upY: 1, cam, floorY: 0, samples: blank, inPlane: false });
+  const okAll = a.why === 'unseen' && b.why === 'unseen' && c.ok && d.why === 'edge';
+  console.log(`${okAll ? 'PASS' : 'FAIL'}  blank depth is "unseen", a found floor shape is trusted, a spot off the floor shape is refused`);
+  if (!okAll) process.exitCode = 1;
+}
