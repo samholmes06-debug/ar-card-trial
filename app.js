@@ -3,10 +3,10 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=83';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=83';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=83';
-import { estimateHeight } from './size.js?v=83';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=84';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=84';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=84';
+import { estimateHeight } from './size.js?v=84';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -828,6 +828,7 @@ async function autoSize(file, s, tok) {
     const sbs = pro === 'sbs', W = sbs ? v.videoWidth / 2 : v.videoWidth, H = v.videoHeight;
     const c = document.createElement('canvas'), k = Math.min(1, 720 / H); c.width = Math.round(W * k); c.height = Math.round(H * k);
     const x = c.getContext('2d', { willReadFrequently: true }), faces = [], faceLen = [], standing = [];
+    const hc = document.createElement('canvas'); hc.width = hc.height = 256;
     const a = trim.tin + 0.3, b = Math.max(a + 0.1, trim.tout - 0.3), N = 10;
     for (let i = 0; i < N; i++) {
       if (tok !== twinJob) return;
@@ -841,8 +842,26 @@ async function autoSize(file, s, tok) {
         if (p && q) f.push(Math.hypot((p.x - q.x) * W, (p.y - q.y) * H));
         if (lm[10] && lm[152]) len = Math.max(len, Math.hypot((lm[10].x - lm[152].x) * W, (lm[10].y - lm[152].y) * H));   // forehead to chin
       }
+      let pr = null; try { pr = pl ? pl.detect(c) : null; } catch {}
+      // Head to toe, two metres back, a face is small in the picture and the face finder (made
+      // for selfies) often misses it. So find each head from the body first, cut a close-up of it
+      // from the full-size video, and measure the eyes there.
+      if (!f.length && pr && pr.landmarks) {
+        for (const b of pr.landmarks) {
+          const n = b[0], e1 = b[7], e2 = b[8], s1 = b[11], s2 = b[12];
+          if (!n || (n.visibility ?? 1) < 0.4) continue;
+          const side = Math.max(Math.hypot((e1.x - e2.x) * W, (e1.y - e2.y) * H) * 2.6, Math.hypot((s1.x - s2.x) * W, (s1.y - s2.y) * H) * 0.9, H * 0.035);
+          const sx = Math.max(0, Math.min(W - side, n.x * W - side / 2)), sy = Math.max(0, Math.min(H - side, n.y * H - side * 0.55));
+          hc.getContext('2d').drawImage(v, sx, sy, side, side, 0, 0, 256, 256);
+          const rr = fl.detect(hc);
+          const lm = rr && rr.faceLandmarks && rr.faceLandmarks[0]; if (!lm) continue;
+          const u = side / 256 * 256;   // crop units back to video pixels
+          if (lm[468] && lm[473]) f.push(Math.hypot(lm[468].x - lm[473].x, lm[468].y - lm[473].y) * u);
+          if (lm[10] && lm[152]) len = Math.max(len, Math.hypot(lm[10].x - lm[152].x, lm[10].y - lm[152].y) * u);
+        }
+      }
       faces.push(f); faceLen.push(len);
-      try { standing.push(pl ? standingIn(pl.detect(c), W, H) : null); } catch { standing.push(null); }
+      try { standing.push(pr ? standingIn(pr, W, H) : null); } catch { standing.push(null); }
     }
     URL.revokeObjectURL(v.src);
     if (tok !== twinJob) return;

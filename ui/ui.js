@@ -2,10 +2,10 @@
 // (ui/screens.js, made by ui/gen/build.py). This file only puts in the real names, numbers
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
-import { SCREENS } from './screens.js?v=83';
-import { SAY } from '../place.js?v=83';
+import { SCREENS } from './screens.js?v=84';
+import { SAY } from '../place.js?v=84';
 
-const VER = 'v83';
+const VER = 'v84';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -442,8 +442,13 @@ WIRE.wdp2rt = r => {
     const play = el(r, 'Play');
     const sync = () => { if (play) play.style.visibility = v.paused ? '' : 'hidden'; };
     v.onplay = v.onpause = sync;
-    on(r, play, () => { v.muted = false; v.play().catch(() => {}); });
-    v.onclick = () => { if (v.paused) v.play().catch(() => {}); else v.pause(); };
+    if (play) play.style.zIndex = '5';
+    // the still drawn over the box must not swallow taps: tap anywhere on the picture to play or pause
+    qa(r, 'img').forEach(i => { if (box.contains(i) || i.closest('div') === box.parentElement) i.style.pointerEvents = 'none'; });
+    qa(box.parentElement || box, 'img').forEach(i => i.style.pointerEvents = 'none');
+    box.style.cursor = 'pointer';
+    box.parentElement.onclick = e => { if (e.target.closest('button,a') && e.target.closest('button,a') !== play) return; if (v.paused) { v.muted = false; if (v.ended) v.currentTime = 0; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); } else v.pause(); };
+    v.onended = () => { v.currentTime = 0; sync(); };
     v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
     sync();
   }
@@ -609,7 +614,7 @@ WIRE.g6sajz = r => {
   on(r, 'Say thank you', async () => { const t = `Thank you ${w.M}! I loved my dottio x`; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); } } catch {} });
   on(r, 'Save the video', () => { const b = $('tSave'); if (b && !b.hidden) b.click(); else { const src = e.video && e.video.src; if (!src) return toast('Nothing to save yet.'); const a = Object.assign(document.createElement('a'), { href: src, download: 'dottio.webm' }); a.click(); } });
   on(r, 'Watch again', () => watch());
-  on(r, 'Send one back', () => { location.href = location.pathname + '?v=83' + (FREE ? '&free=1' : ''); });
+  on(r, 'Send one back', () => { location.href = location.pathname + '?v=84' + (FREE ? '&free=1' : ''); });
   on(r, 'Close', () => { if (S.mode === 'preview') { S.mode = 'send'; show(S.back || 'rscs9n'); } else show('fbpm56'); });
 };
 WIRE.qigfmg = r => {
@@ -736,7 +741,8 @@ function arTick() {
 UI.gift = () => { arTick(); };
 function moreSheet() {
   const c = document.createElement('div'); c.className = 'uimore';
-  c.innerHTML = '<button type="button" data-b="bMove">Move them</button><button type="button" data-b="size">Change their size</button><button type="button" data-b="bSound">Sound on or off</button>';
+  // the person opening it never has to size or move anyone: that's all automatic
+  c.innerHTML = (S.mode === 'recv' ? '' : '<button type="button" data-b="bMove">Move them</button><button type="button" data-b="size">Change their size</button>') + '<button type="button" data-b="bSound">Sound on or off</button>';
   const s = sheet(arui, { title: 'More', content: c, no: 'Back to the room' });
   qa(c, 'button').forEach(b => b.onclick = () => { buzz(); s.close(); if (b.dataset.b === 'size') sizeSheet(arui, true); else $(b.dataset.b).click(); });
 }
