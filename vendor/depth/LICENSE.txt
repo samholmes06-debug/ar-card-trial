@@ -1,0 +1,1 @@
+Depth Anything V2 Small (Apache-2.0, https://github.com/DepthAnything/Depth-Anything-V2), ONNX export by fabio-sim/Depth-Anything-ONNX, 4-bit weight quantised (MatMulNBits) for phones.

@@ -31,3 +31,13 @@ assert.ok(shadowPose(0, 1, 0).len >= 0.3 && shadowPose(1, 0.01, 0).len <= 1.4);
 // strong direct light = darker shadow; soft ambient only = faint
 assert.ok(shadowStrength(5, 0.2) > shadowStrength(0.2, 0.5));
 console.log('real tests passed');
+
+import { sideLight, relightAmount } from '../real.js';
+{
+  const a = sideLight(0.2, 0.6); assert.ok(a.x > 0.9 && a.amt > 0.9, 'bright right half = light from the right');
+  const b = sideLight(0.5, 0.5); assert.ok(Math.abs(b.x) < 1e-6 && b.amt === 0, 'even room = no side light');
+  const c = sideLight(0.42, 0.38); assert.ok(c.x < 0 && c.x > -0.3, 'slightly brighter left = gentle left light');
+  assert.ok(relightAmount(3, 0.2) > relightAmount(1, 1), 'lamp in a dark room lights one side more than flat light');
+  assert.ok(relightAmount(0, 1) >= 0.15 && relightAmount(100, 0) <= 1, 'kept within range');
+  console.log('relight helpers ok');
+}

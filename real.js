@@ -35,3 +35,17 @@ export function shadowPose(x, y, z) {
 }
 
 export function shadowStrength(dirI, amb) { const r = dirI / (dirI + 3 * amb); return Math.min(0.55, Math.max(0.15, r * 0.7)); }
+
+// Which side the room's light comes from, judged from the camera picture around the person:
+// the brighter half of the room is the lamp side. x: -1 left .. 1 right, amt: 0 (even) .. 1.
+export function sideLight(lumL, lumR) {
+  const s = (lumR - lumL) / Math.max(1e-3, lumR + lumL);
+  return { x: Math.max(-1, Math.min(1, s * 3)), amt: Math.max(0, Math.min(1, Math.abs(s) * 4)) };
+}
+
+// How strongly to light one side of the person: a strong lamp in a dark room (ratio of direct to
+// ambient light) gives a clear side light, flat daylight almost none.
+export function relightAmount(dirI, amb) {
+  const r = dirI / Math.max(1e-3, dirI + 2 * amb);
+  return Math.max(0.15, Math.min(1, (r - 0.1) * 1.6));
+}
