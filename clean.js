@@ -1,47 +1,37 @@
-// Clean voice for recordings. The microphone sound runs through a small speech-cleaning
-// neural network inside the app (GTCRN, 2024, about 200 KB), which strips out background
-// noise such as traffic, fans, TV chatter and room hum while keeping the voice. It runs in
-// the browser on any phone with Web Audio, so it doesn't depend on the phone's own noise
-// settings, and every phone gets the same result. If GTCRN can't start, RNNoise (older, smaller)
-// takes over; if neither can, the raw sound is used so a recording never fails.
-// Library: @sapphi-red/web-noise-suppressor (MIT), vendor/ns.
-import { GtcrnWorkletNode, loadGtcrn, RnnoiseWorkletNode, loadRnnoise } from './vendor/ns/index.js';
+// Clean voice for recordings. The microphone sound runs through DeepFilterNet3, an open
+// speech-cleaning neural network (MIT/Apache licence, vendor/dfn), inside the app. It removes
+// background noise (traffic, fans, TV, chatter, hum) and leaves silence, not hiss, between
+// words. It runs the same way on every phone, so it doesn't depend on the phone's own noise
+// settings. The model is big (about 13 MB to download), so it starts loading as soon as the
+// camera opens and the browser keeps it for next time. If it isn't ready or can't run, the
+// phone's own noise reduction is switched back on, so a recording never fails.
+// Build: @lofcz/deepfilternet-web 0.1.0 (DeepFilterNet3 weights baked into the wasm).
+const base = new URL('./vendor/dfn/', import.meta.url).href;
+let modP = null;
 
-const base = new URL('./vendor/ns/', import.meta.url).href;
-let wasm = null;
+export function prefetchClean() {
+  if (!modP && window.AudioWorkletNode && window.WebAssembly) {
+    modP = (WebAssembly.compileStreaming ? WebAssembly.compileStreaming(fetch(base + 'df_bg.wasm')) : fetch(base + 'df_bg.wasm').then(r => r.arrayBuffer()).then(b => WebAssembly.compile(b)))
+      .catch(e => { console.warn('clean voice: model failed to load', e); modP = null; return null; });
+  }
+  return modP;
+}
 
-export async function cleanVoice(stream, prefer = 'gtcrn') {
-  const tracks = stream.getAudioTracks(); if (!tracks.length || !window.AudioWorkletNode) return null;
+// wait up to `waitMs` for the model; returns null when it isn't there in time
+export async function cleanVoice(stream, waitMs = 20000) {
+  const tracks = stream.getAudioTracks(); if (!tracks.length) return null;
+  const mod = await Promise.race([prefetchClean(), new Promise(r => setTimeout(() => r(null), waitMs))]);
+  if (!mod) return null;
   const ctx = new AudioContext({ sampleRate: 48000 });
   try {
     if (ctx.state !== 'running') await ctx.resume().catch(() => {});
+    await ctx.audioWorklet.addModule(base + 'worklet.js');
     const src = ctx.createMediaStreamSource(new MediaStream(tracks));
-    // remove rumble below the voice (footsteps, traffic, handling noise)
-    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 80; hp.Q.value = 0.7;
-    let node = null, kind = '';
-    for (const k of prefer === 'rnnoise' ? ['rnnoise', 'gtcrn'] : ['gtcrn', 'rnnoise']) {
-      try { node = await make(ctx, k); kind = k; break; } catch (e) { console.warn('clean voice: ' + k + ' failed', e); }
-    }
-    if (!node) { ctx.close(); return null; }
-    node.channelCount = 1; node.channelCountMode = 'explicit'; node.channelInterpretation = 'speakers';
-    // even out loud and quiet words a little, like a podcast mic, then lift to a steady level
-    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -26; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.2;
-    const gain = ctx.createGain(); gain.gain.value = 1.4;
+    // remove rumble below the voice (handling noise, footsteps, traffic)
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 70; hp.Q.value = 0.7;
+    const node = new AudioWorkletNode(ctx, 'deepfilternet-processor', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit', processorOptions: { wasmModule: mod, attenuationLimit: 100 } });
     const dest = ctx.createMediaStreamDestination();
-    src.connect(hp); hp.connect(node); node.connect(comp); comp.connect(gain); gain.connect(dest);
-    const track = dest.stream.getAudioTracks()[0];
-    return { track, kind, ctx, stop() { try { node.destroy && node.destroy(); } catch {} ctx.close().catch(() => {}); } };
+    src.connect(hp); hp.connect(node); node.connect(dest);
+    return { track: dest.stream.getAudioTracks()[0], kind: 'dfn3', ctx, stop() { try { src.disconnect(); node.disconnect(); } catch {} ctx.close().catch(() => {}); } };
   } catch (e) { console.warn('clean voice off', e); ctx.close().catch(() => {}); return null; }
-}
-
-async function make(ctx, k) {
-  wasm = wasm || {};
-  if (k === 'gtcrn') {
-    wasm.g = wasm.g || await loadGtcrn({ url: base + 'gtcrn.wasm' });
-    await ctx.audioWorklet.addModule(base + 'gtcrnWorklet.js');
-    return new GtcrnWorkletNode(ctx, { maxChannels: 1, wasmBinary: wasm.g });
-  }
-  wasm.r = wasm.r || await loadRnnoise({ url: base + 'rnnoise.wasm', simdUrl: base + 'rnnoise_simd.wasm' });
-  await ctx.audioWorklet.addModule(base + 'rnnoiseWorklet.js');
-  return new RnnoiseWorkletNode(ctx, { maxChannels: 1, wasmBinary: wasm.r });
 }

@@ -3,12 +3,12 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=88';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=88';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=88';
-import { estimateHeight } from './size.js?v=88';
-import { cleanVoice } from './clean.js?v=88';
-import { meterBox, meterAvg, meterLight, shadowPose, shadowStrength } from './real.js?v=88';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=89';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=89';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=89';
+import { estimateHeight } from './size.js?v=89';
+import { cleanVoice, prefetchClean } from './clean.js?v=89';
+import { meterBox, meterAvg, meterLight, shadowPose, shadowStrength } from './real.js?v=89';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -1155,8 +1155,8 @@ addEventListener('resize', () => cap.style.display === 'block' && drawGuide());
 let backCams = [], lensIdx = 0;
 // The phone's own noise reduction differs from phone to phone (and some barely have one), so
 // it's switched off and the app cleans the voice itself, the same way on every phone (clean.js).
-// ?clean=0 records the raw sound, ?clean=rnnoise uses the older cleaner, for comparing.
-const CLEAN = QS.get('clean') || 'gtcrn';
+// ?clean=0 records the raw sound (no cleaning at all), for comparing.
+const CLEAN = QS.get('clean') || 'dfn3';
 const MIC = CLEAN === '0' || !window.AudioWorkletNode ? true : { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 };
 let voice = null;
 async function getCam(extra) {
@@ -1176,11 +1176,17 @@ async function getCam(extra) {
   return best;
 }
 async function openCam() {
+  if (CLEAN !== '0') prefetchClean();
   stopStream();
   cap.style.display = 'block'; cap.className = (facing === 'user' ? 'mirror' : '') + (filmIntro ? ' intro' : ''); filmIntro = false;
   ctip.textContent = ''; cnum.textContent = ''; ctime.textContent = ''; ctime.className = 'ctime'; $('cbarI').style.width = '0'; $('cbar').className = 'cbar';
   const extra = facing === 'environment' && backCams[lensIdx] ? { deviceId: { exact: backCams[lensIdx].deviceId } } : { facingMode: facing };
-  try { camStream = await getCam(extra); if (CLEAN !== '0') { const st = camStream; cleanVoice(st, CLEAN).then(v => { if (camStream === st) { if (voice) voice.stop(); voice = v; } else if (v) v.stop(); }); } }
+  try { camStream = await getCam(extra); if (CLEAN !== '0') { const st = camStream; cleanVoice(st).then(v => {
+      if (camStream !== st) { if (v) v.stop(); return; }
+      if (voice) voice.stop(); voice = v;
+      // model not available: let the phone's own noise reduction do what it can instead
+      if (!v) st.getAudioTracks().forEach(t => t.applyConstraints({ noiseSuppression: true, echoCancellation: true }).catch(() => {}));
+    }); } }
   catch (e) { closeCam(); msg('We need your camera and microphone to record you. Allow them in Chrome and try again.'); return; }
   // widest view the lens allows: some phones start the selfie camera slightly zoomed in
   try { const t = camStream.getVideoTracks()[0], c = t.getCapabilities && t.getCapabilities(); if (c && c.zoom && c.zoom.min < (t.getSettings().zoom || 1)) await t.applyConstraints({ advanced: [{ zoom: c.zoom.min }] }); } catch {}
