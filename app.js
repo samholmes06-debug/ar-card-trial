@@ -3,15 +3,16 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=94';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=94';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=94';
-import { estimateHeight } from './size.js?v=94';
-import { cleanVoice, prefetchClean } from './clean.js?v=94';
-import { meterBox, meterAvg, meterLight, sideLight, lightModel, roomSH, viewerLight, senderLight, shIrr } from './real.js?v=94';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=95';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=95';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=95';
+import { estimateHeight } from './size.js?v=95';
+import { cleanVoice, prefetchClean } from './clean.js?v=95';
+import { meterBox, meterAvg, meterLight, sideLight, lightModel, roomSH, viewerLight, senderLight, shIrr } from './real.js?v=95';
 const SENDER = senderLight();
-import { startDepth, bodyShape, roomDepth, depthState } from './depth.js?v=94';
-import { TUNE, buildTune } from './tune.js?v=94';
+import { startDepth, bodyShape, roomDepth, depthState } from './depth.js?v=95';
+import { TUNE, buildTune } from './tune.js?v=95';
+import { PLANT, findSoles, findTops, senderCamera, plan as plantPlan, footPoints } from './plant.js?v=95';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -1618,8 +1619,9 @@ function buildWorld() {
   const mat = new THREE.ShaderMaterial({
     uniforms: { map: { value: vt }, mask: { value: maskTex }, tx: { value: new THREE.Vector2(1 / MS, 1 / MS) }, tint: { value: new THREE.Vector3(1, 1, 1) }, grain: { value: 0.012 }, gt: { value: 0 }, ...occU,
       nTex: { value: blankN }, nInfo: { value: new THREE.Vector4(1, 1, 5, 0) }, nT: { value: 0 }, lDir: { value: new THREE.Vector3(0, 0.4, 1) }, lCol: { value: new THREE.Vector3(1, 1, 1) }, lAmt: { value: 0 },
+      plantTex: { value: null }, camC: { value: new THREE.Vector3(0, 1, 2) }, pOff: { value: new THREE.Vector3() }, kneeUv: { value: 0.1 }, plantOn: { value: 0 },
       shR: { value: Array.from({ length: 9 }, (_, i) => new THREE.Vector3(i ? 0 : 1, i ? 0 : 1, i ? 0 : 1)) }, shS: { value: Array.from({ length: 9 }, (_, i) => new THREE.Vector3(i ? 0 : 1, i ? 0 : 1, i ? 0 : 1)) }, kDir: { value: new THREE.Vector3(0, 1, 0) }, kCol: { value: new THREE.Vector3() }, pRot: { value: new THREE.Matrix3() }, rlOn: { value: 0 } },
-    vertexShader: VS_OCC,
+    vertexShader: VS_PERSON,
     // Edge-aware smoothing: the cut-out mask is low resolution, so each edge pixel looks at
     // its neighbours and trusts the ones whose colour matches its own. Edges snap to
     // real edges in the video instead of showing the mask's blocky steps.
@@ -1706,12 +1708,15 @@ function buildWorld() {
   });
   const s = stats, f = s.bot - s.top;
   const H = st.height / f, W = H * vW() / video.videoHeight;
-  person = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
+  person = new THREE.Mesh(new THREE.PlaneGeometry(W, H, 64, 96), mat); person.frustumCulled = false;
   person.position.set((0.5 - s.cx) * W, H / 2 - (1 - s.bot) * H, 0);
   person.renderOrder = 2;
   personPivot = new THREE.Group(); personPivot.add(person); world.add(personPivot);
-  personPivot.position.y = -0.012;   // the cut-out's soft edge stops just short of the soles: sink a touch so they stand ON the floor
+  // without planting, the cut-out's soft edge stops just short of the soles: sink a touch so they
+  // stand ON the floor. Planting finds the faint edge itself and puts every sole on the floor.
+  personPivot.position.y = QS.get('plant') === '0' ? -0.012 : 0;
   personPivot.userData = { W, H }; arBase = st.height;
+  plantSetup(vt, maskTex, pro, W, H, 1 - s.bot, person.position, mat.uniforms);
   if (body) { body.dispose(); body = null; }
   if (RELIGHT) { startDepth(); body = bodyShape(video, pro === 'alpha' ? 'alpha' : pro ? 'pro' : 'free'); }
 
@@ -1719,66 +1724,70 @@ function buildWorld() {
   // line right under each sole (contact) inside a wider, faint darkening (light blocked by their
   // body near the floor). It follows the feet: lift one and its shadow fades. A grey disc under
   // the person is what made them look like they were hovering.
-  const fy = 1 - s.bot, PS = 3.2, fg = new THREE.PlaneGeometry(PS, PS); fg.translate(person.position.x, 0, 0); fg.rotateX(-Math.PI / 2);
+  const fy = 1 - s.bot, PS = 5.0, fg = new THREE.PlaneGeometry(PS, PS); fg.translate(person.position.x, 0, 0); fg.rotateX(-Math.PI / 2);
+  // Everything on the floor round their feet, in one pass, from where their feet really are once
+  // planted (plantTick): a thin dark line where each sole meets the floor, the room's glow partly
+  // blocked all round them, and, under a high light, the patch their body shades. Several people:
+  // each gets their own.
   const fmat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: vt }, mask: { value: maskTex }, fy: { value: fy }, dv: { value: 0.06 / H }, sx: { value: 1 / W }, ps: { value: PS / W }, op: { value: 1 }, sf: { value: 1 }, hs: { value: st.height / 1.7 }, sc: { value: new THREE.Vector3(0.05, 0.045, 0.04) }, ...occU },
+    uniforms: { fp: { value: Array.from({ length: 32 }, () => new THREE.Vector2()) }, nfp: { value: 0 }, zA: { value: new THREE.Vector2(0, -1) },
+      sg: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, nsg: { value: 0 },
+      op: { value: 1 }, sc: { value: new THREE.Vector3(1, 1, 1) }, hs: { value: st.height / 1.7 },
+      bOp: { value: 0 }, bDir: { value: new THREE.Vector2(0, -1) }, bOff: { value: 0 }, bRz: { value: 0.15 }, bEdge: { value: 0.05 }, ...occU },
     vertexShader: VS_OCC,
-    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform float fy; uniform float dv; uniform float sx; uniform float ps; uniform float op; uniform float sf; uniform float hs; uniform vec3 sc; varying vec2 vUv; varying float vOccZ;
+    fragmentShader: `uniform vec2 fp[32]; uniform float nfp; uniform vec2 zA; uniform vec4 sg[6]; uniform float nsg;
+      uniform float op; uniform vec3 sc; uniform float hs; uniform float bOp; uniform vec2 bDir; uniform float bOff; uniform float bRz; uniform float bEdge;
+      varying vec2 vUv; varying float vOccZ;
       ${OCC_DECL}
-      float al(vec2 uv){
-        #if defined(ALPHA)
-        return texture2D(map, uv).a;
-        #elif defined(PRO)
-        return texture2D(map, vec2(0.5 + clamp(uv.x, 0.0, 1.0) * 0.5, uv.y)).r;
-        #else
-        return texture2D(mask, vec2(uv.x, 1.0 - uv.y)).r;
-        #endif
-      }
-      // how much of their feet is above this spot, blurred sideways by sigma metres
-      float footX(float x, float sg){
-        float s = 0.0, w = 0.0;
-        for (int i = -10; i <= 10; i++) {
-          float d = float(i) * sg * 0.25, k = exp(-0.5 * (d * d) / (sg * sg));
-          vec2 p = vec2(x + d * sx, fy);
-          s += k * (al(p + vec2(0.0, dv * 0.15)) + al(p + vec2(0.0, dv * 0.5)) + al(p + vec2(0.0, dv * 0.85)));
-          w += 3.0 * k;
-        }
-        return s / w;
-      }
-      float erfA(float x){ x = clamp(x, -3.0, 3.0); return tanh(1.128 * x + 0.1009 * x * x * x); }   // clamped: tanh of a huge number is NaN on some phones
-      // how much of the feet's footprint (z0..z1 metres, + is towards you) is here, blurred by sg
-      float footZ(float z, float z0, float z1, float sg){ float q = 1.0 / (sg * 1.4142); return 0.5 * (erfA((z - z0) * q) - erfA((z - z1) * q)); }
+      // distance from p to a foot: the planted sole line, only a little way back (the flat picture of
+      // the shoe doesn't cover the floor behind it the way a real shoe would, so a longer patch shows)
+      float footD(vec2 p, vec2 f){ vec2 d = p - f; float t = clamp(dot(d, zA), 0.0, 0.03 * hs); return length(d - zA * t); }
       void main(){
-        float z = (0.5 - vUv.y) * ${PS.toFixed(2)};   // metres in front (+) / behind (-) the person
-        float xm = (vUv.x - 0.5) * ${PS.toFixed(2)};  // metres right (+) / left (-) of them
-        float x = 0.5 + (vUv.x - 0.5) * ps;           // the same spot across the video frame
-        // contact: where the sole meets the floor almost no light gets in from any direction, so a
-        // thin, very dark line hugs the edge of each shoe (true renders: 50-95% darker within 2-3 cm)
-        float c = x < 0.0 || x > 1.0 ? 0.0 : smoothstep(0.05, 0.45, footX(x, 0.025)) * footZ(z, -0.1, 0.05, 0.022);
-        // the room's glow, partly blocked by the body all round the feet. Measured from true renders:
-        // about a quarter of the glow is gone at the feet, a tenth half a metre out, almost none at 1.5 m
-        vec2 q = abs(vec2(xm, z + 0.03)) - vec2(0.15, 0.07) * hs;
-        float d = max(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0), 0.0) / hs;
-        float o = 0.26 / (1.0 + (d / 0.36) * (d / 0.36));
-        float a = o * op * (1.0 - occAmt(vOccZ)), cc = c * 0.9 * (1.0 - occAmt(vOccZ));
-        if (a < 0.004 && cc < 0.004) discard;
-        // the floor keeps the light that isn't blocked: what the main light gives (sc is the share of
-        // the floor's light that is the room's glow, per colour)
-        gl_FragColor = vec4(pow(clamp((1.0 - a * sc) * (1.0 - cc), 0.0, 1.0), vec3(0.4545)), 1.0);
+        vec2 p = vOccW.xz;
+        float dc = 1e3;
+        for (int i = 0; i < 32; i++) { if (float(i) >= nfp) break; dc = min(dc, footD(p, fp[i])); }
+        // the room's glow blocked by the body (true renders: about a quarter at the feet, a tenth half a
+        // metre out, almost none past 1.5 m), measured from each person's feet and legs
+        float db = dc, blob = 0.0;
+        for (int j = 0; j < 6; j++) {
+          if (float(j) >= nsg) break;
+          vec2 c = sg[j].xy; float hw = sg[j].z;
+          vec2 r = p - c; vec2 q = abs(vec2(dot(r, vec2(zA.y, -zA.x)), dot(r, zA))) - vec2(hw * 0.7, max(0.07 * hs, sg[j].w));
+          db = min(db, max(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0), 0.0));
+          // under a high light: the body seen from above (its middle is a little behind the toes), slid away from the light
+          // (from the front foot back to the other foot, when one is stepped back)
+          float rz = bRz + sg[j].w;
+          vec2 b = r - bDir * bOff - zA * (0.05 * hs); vec2 e2 = vec2(dot(b, vec2(zA.y, -zA.x)) / hw, dot(b, zA) / rz);
+          float m = min(hw, rz); blob = max(blob, 1.0 - smoothstep(-bEdge / m, bEdge / m, length(e2) - 1.0));
+        }
+        float o = 0.26 / (1.0 + (db / (0.36 * hs)) * (db / (0.36 * hs)));
+        // a dark line hugging the sole, fading over about 1.5 cm
+        float de = max(dc - 0.025 * hs, 0.0);
+        float cc = exp(-de * de / (2.0 * 0.015 * 0.015 * hs * hs)) * 0.8;
+        float occ = 1.0 - occAmt(vOccZ);
+        float a = o * op * occ; cc *= occ; float ba = blob * bOp * occ;
+        if (a < 0.003 && cc < 0.003 && ba < 0.003) discard;
+        // the floor keeps the light that isn't blocked (sc: the share of the floor's light that is
+        // the room's glow, per colour; the rest is the main light)
+        vec3 f = (1.0 - a * sc) * (1.0 - cc) * (1.0 - ba * (1.0 - sc));
+        gl_FragColor = vec4(pow(clamp(f, 0.0, 1.0), vec3(0.4545)), 1.0);
       }`,
-    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, defines: pro === 'alpha' ? { ALPHA: '' } : pro ? { PRO: '' } : {},
+    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
   });
-  const fsh = new THREE.Mesh(fg, fmat); fsh.position.y = 0.003; fsh.renderOrder = 1; world.add(fsh); arSh = [fsh];
+  const fsh = new THREE.Mesh(fg, fmat); fsh.position.y = 0.003; fsh.renderOrder = 1; fsh.frustumCulled = false; world.add(fsh); arSh = [fsh];
   footShadow = fsh;
   // the person's own shadow: their real outline, laid on the floor and thrown away from the
   // room's main light. Sharp at the feet and blurring as it stretches away, like a real shadow.
   // Made like a real shadow: every point of the person (the same flat card they're drawn on) is
   // pushed down onto the floor along the light's direction. Points at floor height don't move, so
   // the shadow always starts exactly at their soles, whichever side the light is on.
-  const cg = new THREE.PlaneGeometry(W, H, 8, 64);
+  // wider than the picture: a soft shadow spreads past the picture's own edges (someone standing at
+  // the edge of the shot would otherwise get a shadow cut off by a straight line)
+  const CW = 1.5, cg = new THREE.PlaneGeometry(W * CW, H, 96, 64);
+  { const uv = cg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 0.5 + (uv.getX(i) - 0.5) * CW); }
   const cmat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: vt }, mask: { value: maskTex }, op: { value: 0 }, sf: { value: 1 }, fy: { value: fy }, lw: { value: new THREE.Vector3(0, 1, 0) }, floorY: { value: 0 }, sc: { value: new THREE.Vector3(0.3, 0.3, 0.3) }, ...occU },
-    vertexShader: `uniform vec3 lw; uniform float floorY; uniform float fy; varying vec2 vUv; varying float vOccZ; varying vec3 vOccW;
+    uniforms: { map: { value: vt }, mask: { value: maskTex }, softTex: { value: plant.rt ? plant.rt.texture : null }, hasSoft: { value: 0 }, asp: { value: H / W }, cH: { value: H }, op: { value: 0 }, sf: { value: 0.1 }, fy: { value: fy }, lw: { value: new THREE.Vector3(0, 1, 0) }, floorY: { value: 0 }, plantTex: mat.uniforms.plantTex, camC: mat.uniforms.camC, pOff: mat.uniforms.pOff, kneeUv: mat.uniforms.kneeUv, plantOn: mat.uniforms.plantOn, sc: { value: new THREE.Vector3(0.3, 0.3, 0.3) }, ...occU },
+    vertexShader: PLANT_GLSL + `\n uniform vec3 lw; uniform float floorY; uniform float fy; uniform float cH; varying vec2 vUv; varying float vOccZ; varying vec3 vOccW;
       void main(){
         vUv = uv;
         // seen from a light at their side, a body is its depth wide, not zero: above the ankles, turn
@@ -1786,15 +1795,20 @@ function buildWorld() {
         mat3 R = mat3(modelMatrix); float sc0 = length(R[0]); mat3 Rn = R / sc0;
         vec3 ll = transpose(Rn) * lw; float ph = atan(ll.x, ll.z);
         if (ph > 1.5708) ph -= 3.14159; if (ph < -1.5708) ph += 3.14159;
-        float t = clamp((uv.y - fy) / max(0.05, 1.0 - fy), 0.0, 1.0), k = smoothstep(0.0, 0.2, t) * ph;
-        float wd = mix(1.0, 0.75, abs(sin(k)));
-        vec3 q = vec3(position.x * cos(k) * wd, position.y, -position.x * sin(k) * wd);
+        float t = clamp((uv.y - fy) / max(0.05, 1.0 - fy), 0.0, 1.0), k = smoothstep(0.0, 0.06, t) * ph;
+        // a body is about half as deep as it is wide; each person turns about their own middle
+        // (plantTex alpha), so in a group nobody's shadow swings onto someone else's spot
+        float wd = mix(1.0, 0.85, abs(sin(k)));
+        float cx = plantOn > 0.5 ? texture2D(plantTex, vec2(clamp(uv.x, 0.0, 1.0), 0.5)).a : 0.0;
+        vec3 pp = plantP(position, uv), dp = pp - position;
+        float rx = position.x - cx;
+        vec3 q = vec3(cx + rx * cos(k) * wd, position.y, position.z - rx * sin(k) * wd) + dp;
         vec4 w = modelMatrix * vec4(q, 1.0);
         vec3 l = normalize(vec3(lw.x, max(lw.y, 0.2), lw.z));   // never longer than about 5x their height
         vec3 p = w.xyz - l * max(w.y - floorY, 0.0) / l.y; p.y = floorY + 0.002;
         vec4 mv = viewMatrix * vec4(p, 1.0); vOccZ = -mv.z; vOccW = p; gl_Position = projectionMatrix * mv;
       }`,
-    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform float op; uniform float sf; uniform float fy; uniform vec3 sc; varying vec2 vUv; varying float vOccZ;
+    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform sampler2D softTex; uniform float hasSoft; uniform float asp; uniform float op; uniform float sf; uniform float fy; uniform vec3 sc; varying vec2 vUv; varying float vOccZ;
       ${OCC_DECL}
       float al(vec2 uv){
         #if defined(ALPHA)
@@ -1805,17 +1819,27 @@ function buildWorld() {
         return texture2D(mask, vec2(uv.x, 1.0 - uv.y)).r;
         #endif
       }
+      float inb(vec2 u){ return step(0.0, u.x) * step(u.x, 1.0) * step(0.0, u.y) * step(u.y, 1.0); }
       void main(){
         // a lamp is a big light, not a point: the shadow is fairly sharp at the feet and goes
         // very soft and faint as it stretches away, so it never reads as a cut-out of the body
         float t = (vUv.y - fy) / max(0.05, 1.0 - fy);     // 0 at the soles, 1 at the top of the head
         if (t < -0.02) discard;
-        float r = (0.004 + 0.05 * max(t, 0.0)) * sf, s = 0.0;
-        for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) s += al(vUv + vec2(float(i) * r * 0.5, float(j) * r * 0.6));
+        // how blurred: the light's size times how far that bit of body is above the floor (sf: metres
+        // of blur per metre of height, from the light's measured size and height)
+        float r = 0.003 + sf * max(t, 0.0) * (1.0 - fy), rs = min(r, 0.012), s = 0.0;
+        for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { vec2 u = vUv + vec2(float(i) * rs * 0.5 * asp, float(j) * rs * 0.5); s += al(u) * inb(u); }
+        s /= 25.0;
+        if (hasSoft > 0.5 && r > 0.012) {
+          // wide blur from the small outline's smaller copies: smooth, no streaks
+          float lod = log2(max(1.0, r * 128.0)), b = 0.0;   // the outline copy is 256 rows tall
+          for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 u = vUv + vec2(float(i) * asp, float(j)) * r * 0.3; b += texture2D(softTex, u, lod).r * inb(u); }
+          s = mix(s, b / 9.0, smoothstep(0.012, 0.04, r));
+        }
         // a real shadow doesn't fade along its length, it only gets softer; a little fade hides the
         // flat card's limits at the head end
-        float f = 1.0 - 0.45 * clamp(t, 0.0, 1.0);
-        float a = smoothstep(0.1, 0.9, s / 25.0) * op * f * (1.0 - occAmt(vOccZ));
+        float f = 1.0 - 0.15 * clamp(t, 0.0, 1.0);
+        float a = smoothstep(0.05, 0.95, s) * op * f * (1.0 - occAmt(vOccZ));
         if (a < 0.006) discard;
         // in the shadow only the room's glow is left: bluish under a sunny sky, warm by a lamp
         gl_FragColor = vec4(pow(clamp(1.0 - a * (1.0 - sc), 0.0, 1.0), vec3(0.4545)), 1.0);
@@ -2932,14 +2956,19 @@ function applyReal() {
   const c = shadowCast;
   if (c) {
     c.g.rotation.y = real.castRot; c.op = real.cast; c.m.material.uniforms.lw.value.fromArray(real.kDir).normalize();
-    if (personPivot) { personPivot.getWorldPosition(_vw2); c.m.material.uniforms.floorY.value = _vw2.y + 0.012; } c.m.material.uniforms.op.value = real.cast; c.m.material.uniforms.sf.value = real.soft;
+    if (personPivot) { personPivot.getWorldPosition(_vw2); c.m.material.uniforms.floorY.value = _vw2.y - personPivot.position.y; } c.m.material.uniforms.op.value = real.cast; c.m.material.uniforms.sf.value = 2 * real.spread / Math.max(0.25, real.kDir[1]); c.m.material.uniforms.hasSoft.value = plant.u && plant.u.plantOn.value > 0.5 ? 1 : 0;
     // high-light patch: centred under the chest's shadow, stretched as the light drops, edges as
     // soft as the light is big (its angular size times the chest's height above the floor)
     const bu = c.b.material.uniforms, hs = (arBase || 1.7) / 1.7;
     bu.op.value = real.blob; bu.off.value = real.castLen * 0.95 * hs; bu.rz.value = (0.12 + real.castLen * 0.5) * hs; bu.hw.value = 0.2 * hs;
     bu.edge.value = (0.02 + real.spread * 0.95) * hs; bu.sc.value.fromArray(real.ta); c.m.material.uniforms.sc.value.fromArray(real.ta);
   }
-  if (footShadow) { const fu = footShadow.material.uniforms; fu.sc.value.fromArray(real.ta); fu.op.value = real.pool; fu.sf.value = Math.max(0.6, real.soft); }
+  if (footShadow) {
+    const fu = footShadow.material.uniforms, hs = (arBase || 1.7) / 1.7; fu.sc.value.fromArray(real.ta); fu.op.value = real.pool;
+    fu.bOp.value = real.blob; fu.bOff.value = real.castLen * 0.95 * hs; fu.bRz.value = (0.12 + real.castLen * 0.5) * hs; fu.bEdge.value = (0.02 + real.spread * 0.95) * hs;
+    fu.bDir.value.set(-Math.sin(real.castRot), -Math.cos(real.castRot));
+    if (c) c.b.material.uniforms.op.value = 0;   // drawn by the floor pass now, one per person
+  }
   const u = person && person.material.uniforms; if (!u || !u.lAmt) return;
   u.lAmt.value = real.side; u.lDir.value.copy(real.sideDir); u.lCol.value.copy(real.sideCol);
   // the body shape, as frames come in from the depth model
@@ -2952,6 +2981,95 @@ function applyReal() {
     } else if (body.dirty && now - bodyT > 400) { bodyTex.needsUpdate = true; body.dirty = false; bodyT = now; }
   }
 }
+
+
+// ---------- planting: every sole on the floor ----------
+const plant = { rt: null, sc: null, cam: null, px: null, tex: null, data: null, last: 0, W: 1, H: 1, fy: 0, off: null, u: null, cur: null, feet: [], segs: [] };
+function plantSetup(vt, maskTex, pro, W, H, fy, off, u) {
+  const P = PLANT;
+  if (!plant.rt) {
+    plant.rt = new THREE.WebGLRenderTarget(P.cols, P.rows, { samples: 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+    plant.px = new Uint8Array(P.cols * P.rows * 4);
+    // half floats: smooth (linear) lookups work on every WebGL2 phone; full floats need an extension
+    // many Android phones don't have, and without it the lookup reads nothing
+    plant.data = new Float32Array(P.cols * 4); plant.half = new Uint16Array(P.cols * 4);
+    plant.tex = new THREE.DataTexture(plant.half, P.cols, 1, THREE.RGBAFormat, THREE.HalfFloatType);
+    plant.tex.magFilter = plant.tex.minFilter = THREE.LinearFilter; plant.tex.needsUpdate = true;
+    plant.cam = new THREE.Camera();
+  }
+  // the person's outline, small: one pixel per column x row
+  const m = new THREE.ShaderMaterial({
+    uniforms: { map: { value: vt }, mask: { value: maskTex } }, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; varying vec2 vUv;
+      float al(vec2 uv){
+        #if defined(ALPHA)
+        return texture2D(map, uv).a;
+        #elif defined(PRO)
+        return texture2D(map, vec2(0.5 + uv.x * 0.5, uv.y)).r;
+        #else
+        return texture2D(mask, vec2(uv.x, 1.0 - uv.y)).r;
+        #endif
+      }
+      void main(){ gl_FragColor = vec4(al(vUv), 0.0, 0.0, 1.0); }`,
+    defines: pro === 'alpha' ? { ALPHA: '' } : pro ? { PRO: '' } : {},
+  });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false;
+  plant.sc = new THREE.Scene(); plant.sc.add(q);
+  plant.W = W; plant.H = H; plant.fy = fy; plant.off = off; plant.u = u; plant.cur = null; plant.last = 0;
+  const C = senderCamera(H, fy, off.x);
+  u.plantTex.value = plant.tex; u.camC.value.set(C[0], C[1], C[2]); u.pOff.value.copy(off); u.kneeUv.value = PLANT.knee / H;
+  u.plantOn.value = QS.get('plant') === '0' ? 0 : 1;
+}
+const _pv = new THREE.Vector3();
+function plantTick(now, force) {
+  if (!plant.u || !person || !renderer || plant.u.plantOn.value < 0.5) return;
+  if (!force && now - plant.last < 100) return; plant.last = now;
+  const P = PLANT, prev = renderer.getRenderTarget(), xe = renderer.xr.enabled;
+  renderer.xr.enabled = false; renderer.setRenderTarget(plant.rt); renderer.render(plant.sc, plant.cam);
+  renderer.readRenderTargetPixels(plant.rt, 0, 0, P.cols, P.rows, plant.px);
+  renderer.setRenderTarget(prev); renderer.xr.enabled = xe;
+  const a = new Uint8Array(P.cols * P.rows); for (let i = 0; i < a.length; i++) a[i] = plant.px[i * 4];
+  const ys = findSoles(a), pl = plantPlan(ys, plant.fy, plant.H, PLANT, { W: plant.W, tops: findTops(a) });
+  // ease, so a foot lifting or landing glides instead of snapping (and the cut-out's frame-to-frame
+  // flicker doesn't shake them)
+  const k = force ? 1 : 0.35;
+  if (!plant.cur) plant.cur = { lift: Float32Array.from(pl.lift), foot: Float32Array.from(pl.foot), sole: Float32Array.from(pl.sole) };
+  for (let c = 0; c < P.cols; c++) for (const f of ['lift', 'foot', 'sole']) plant.cur[f][c] += (pl[f][c] - plant.cur[f][c]) * k;
+  for (let c = 0; c < P.cols; c++) { plant.data[c * 4] = plant.cur.lift[c]; plant.data[c * 4 + 1] = plant.cur.foot[c]; plant.data[c * 4 + 2] = plant.cur.sole[c]; plant.data[c * 4 + 3] = ((pl.mid[c] + 0.5) / P.cols - 0.5) * plant.W; }
+  for (let i = 0; i < plant.data.length; i++) plant.half[i] = THREE.DataUtils.toHalfFloat(plant.data[i]);
+  plant.tex.needsUpdate = true;
+  // the planted feet and the people, in the world, for the floor shadows
+  const C = senderCamera(plant.H, plant.fy, plant.off.x), cx0 = plant.off.x;
+  const pts = footPoints(ys, plant.cur, plant.fy, plant.H, plant.W, cx0, C);
+  personPivot.updateMatrixWorld();
+  plant.feet = pts.map(p => { _pv.set(p[0], 0, p[2]); personPivot.localToWorld(_pv); return [_pv.x, _pv.z]; });
+  plant.segs = pl.seg.map(sg => {
+    const x0 = cx0 + (sg.c0 / P.cols - 0.5) * plant.W, x1 = cx0 + ((sg.c1 + 1) / P.cols - 0.5) * plant.W;
+    const sc = C[1] / Math.max(C[1] - sg.lift, 0.05 * C[1]);
+    const xm = C[0] + ((x0 + x1) / 2 - C[0]) * sc, z = C[2] + (0 - C[2]) * sc;
+    // body width from its height on the card: a standing adult's shoulders are about a quarter of their height
+    const hw = Math.min((x1 - x0) * sc * 0.5, 0.25 * (1 - sg.low) * plant.H * sc * 0.5 + 0.05);
+    // from their front foot to a foot stepped back: the body stands over the space between them
+    let z0 = z, z1 = z; for (const p of pts) if (p.col >= sg.c0 && p.col <= sg.c1) { z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); }
+    _pv.set(xm, 0, (z0 + z1) / 2); personPivot.localToWorld(_pv);
+    return [_pv.x, _pv.z, hw, (z1 - z0) / 2];
+  });
+  plantFloor();
+}
+
+
+function plantFloor() {
+  if (!footShadow) return;
+  const fu = footShadow.material.uniforms, f = plant.feet, n = Math.min(32, f.length), step = f.length / Math.max(1, n);
+  for (let i = 0; i < n; i++) { const q = f[Math.floor(i * step)]; fu.fp.value[i].set(q[0], q[1]); }
+  fu.nfp.value = n;
+  for (let j = 0; j < Math.min(6, plant.segs.length); j++) fu.sg.value[j].set(...plant.segs[j]);
+  fu.nsg.value = Math.min(6, plant.segs.length);
+  // "back along the foot": away from where the sender's phone stood, on the floor
+  _pv.set(0, 0, -1).applyQuaternion(personPivot.getWorldQuaternion(_lq2)); fu.zA.value.set(_pv.x, _pv.z).normalize();
+}
+const _lq2 = new THREE.Quaternion();
 
 // ---------- hide them behind furniture, on phones without a depth sensor ----------
 // A few times a second: a small copy of the camera picture goes to the depth model, comes back
@@ -3114,6 +3232,17 @@ const OKC = new THREE.Color(0x3DBE7A), BADC = new THREE.Color(0xF5476A), WAITC =
 const room = { depth: false, planes: false, floorY: null, ys: [], pick: null, stable: 0, n: 0, head: null, why: 'find', whyT: 0, okN: 0, spot: null, verdict: null, di: null, dbg: QS.get('debug') };
 // Occlusion: shared by every material that should hide behind real things
 const occU = { dTex: { value: null }, dOn: { value: 0 }, dM: { value: new THREE.Matrix4() }, scr: { value: new THREE.Vector2(1, 1) }, dSz: { value: new THREE.Vector2(1, 1) }, dVP: { value: new THREE.Matrix4() } };
+// Planting (plant.js): each column of the picture is pushed back and down along the sender's
+// camera line until its sole touches the floor. Same sums as warp() in plant.js.
+const PLANT_GLSL = `uniform sampler2D plantTex; uniform vec3 camC; uniform vec3 pOff; uniform float kneeUv; uniform float plantOn;
+  vec3 plantP(vec3 lp, vec2 uv){
+    if (plantOn < 0.5) return lp;
+    vec4 t = texture2D(plantTex, vec2(clamp(uv.x, 0.0, 1.0), 0.5));
+    float h = t.r + t.g * (1.0 - smoothstep(t.b, t.b + kneeUv, uv.y));
+    float s = camC.y / max(camC.y - h, 0.05 * camC.y);
+    return camC + (lp + pOff - camC) * s - pOff;
+  }`;
+const VS_PERSON = PLANT_GLSL + '\n varying vec2 vUv; varying float vOccZ; varying vec3 vOccW; void main(){ vUv=uv; vec3 q = plantP(position, uv); vec4 mv = modelViewMatrix*vec4(q,1.0); vOccZ = -mv.z; vOccW = (modelMatrix*vec4(q,1.0)).xyz; gl_Position=projectionMatrix*mv; }';
 const VS_OCC = 'varying vec2 vUv; varying float vOccZ; varying vec3 vOccW; void main(){ vUv=uv; vec4 mv = modelViewMatrix*vec4(position,1.0); vOccZ = -mv.z; vOccW = (modelMatrix*vec4(position,1.0)).xyz; gl_Position=projectionMatrix*mv; }';
 const OCC_DECL = 'varying vec3 vOccW; uniform sampler2D dTex; uniform float dOn; uniform mat4 dM; uniform mat4 dVP; uniform vec2 scr; uniform vec2 dSz;\n float occ1(vec2 q, float zz){ float real = texture2D(dTex, q).r; return real <= 0.0 ? 0.0 : smoothstep(0.3, 0.6, zz - real); }\n float occAI(vec2 q, float zz){ float real = texture2D(dTex, q).r; return real <= 0.0 ? 0.0 : smoothstep(0.25, 0.55, zz - real); }\n float occAmt(float zz){ if (dOn < 0.5) return 0.0;\n  if (dOn > 1.5) { vec4 c = dVP * vec4(vOccW, 1.0); if (c.w <= 0.0) return 0.0; vec2 du = c.xy / c.w * 0.5 + 0.5; if (du.x < 0.0 || du.y < 0.0 || du.x > 1.0 || du.y > 1.0) return 0.0; du.y = 1.0 - du.y;\n   vec2 p = du * dSz - 0.5, f = fract(p), b = (floor(p) + 0.5) / dSz, s = 1.0 / dSz; float z2 = c.w;\n   return mix(mix(occAI(b, z2), occAI(b + vec2(s.x, 0.0), z2), f.x), mix(occAI(b + vec2(0.0, s.y), z2), occAI(b + s, z2), f.x), f.y); }\n  vec2 nv = vec2(gl_FragCoord.x / scr.x, 1.0 - gl_FragCoord.y / scr.y); vec2 du = (dM * vec4(nv, 0.0, 1.0)).xy; if (du.x < 0.0 || du.y < 0.0 || du.x > 1.0 || du.y > 1.0) return 0.0;\n  vec2 p = du * dSz - 0.5, f = fract(p), b = (floor(p) + 0.5) / dSz, s = 1.0 / dSz;\n  return mix(mix(occ1(b, zz), occ1(b + vec2(s.x, 0.0), zz), f.x), mix(occ1(b + vec2(0.0, s.y), zz), occ1(b + s, zz), f.x), f.y); }\n';
 
@@ -3240,6 +3369,7 @@ function render(t, frame) {
     // brightness setting, eased so it never flickers
     if (frame && view) meterTick(frame, view);
     if (person.material.uniforms.grain) { person.material.uniforms.grain.value += (grainAmt() - person.material.uniforms.grain.value) * 0.05; person.material.uniforms.gt.value = t % 97; }
+    plantTick(performance.now());
     realTick();
     if (frame && view) aiRoomTick(frame, view);
     spatialTick(renderer.xr.isPresenting ? renderer.xr.getCamera() : camera);
@@ -3619,6 +3749,8 @@ if (QS.get('selftest')) window.__t = { setSide: s => { hitSide = s; }, sim: (f, 
     video.pause(); video.currentTime = o.t || 1; await new Promise(r => video.addEventListener('seeked', r, { once: true }));
     const t0 = performance.now(); while (o.waitBody && (!body || body.ready < o.waitBody) && performance.now() - t0 < 240000) await new Promise(r => setTimeout(r, 300));
     scene.updateMatrixWorld(true); camera.updateMatrixWorld();
+    person.material.uniforms.map.value.needsUpdate = true; renderer.render(scene, camera);   // upload the paused frame
+    plantTick(performance.now(), true);
     estOverride = o.est || null; for (let i = 0; i < (o.est ? 1 : 0); i++) realTick(1); if (!o.est) applyReal(); estOverride = null;
     const u = person.material.uniforms;
     if (o.dir) u.lDir.value.set(...o.dir).normalize();
@@ -3633,5 +3765,5 @@ if (QS.get('selftest')) window.__t = { setSide: s => { hitSide = s; }, sim: (f, 
     } else occU.dOn.value = 0;
     for (const m of arSh) m.visible = o.shadows !== false; if (shadowCast && o.cast !== undefined) shadowCast.m.material.uniforms.op.value = o.cast;
     renderer.render(scene, camera);
-    return { url: renderer.domElement.toDataURL(o.png ? 'image/png' : 'image/jpeg', 0.9), body: body ? { n: body.n, ready: body.ready } : null, depth: depthState(), lAmt: u.lAmt.value, model: lastModel, real: JSON.parse(JSON.stringify(real)) };
+    return { url: renderer.domElement.toDataURL(o.png ? 'image/png' : 'image/jpeg', 0.9), body: body ? { n: body.n, ready: body.ready } : null, depth: depthState(), lAmt: u.lAmt.value, model: lastModel, real: JSON.parse(JSON.stringify(real)), plant: { feet: plant.feet, segs: plant.segs, lift: plant.cur ? Array.from(plant.cur.lift) : null, foot: plant.cur ? Array.from(plant.cur.foot) : null } };
   }, THREE, get camera() { return camera; }, get renderer() { return renderer; }, get person() { return person; }, get envelope() { return envelope; }, get world() { return world; } };
