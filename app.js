@@ -8,7 +8,7 @@ import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './pla
 import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=94';
 import { estimateHeight } from './size.js?v=94';
 import { cleanVoice, prefetchClean } from './clean.js?v=94';
-import { meterBox, meterAvg, meterLight, sideLight, lightModel, roomSH, viewerLight, senderLight } from './real.js?v=94';
+import { meterBox, meterAvg, meterLight, sideLight, lightModel, roomSH, viewerLight, senderLight, shIrr } from './real.js?v=94';
 const SENDER = senderLight();
 import { startDepth, bodyShape, roomDepth, depthState } from './depth.js?v=94';
 import { TUNE, buildTune } from './tune.js?v=94';
@@ -1745,37 +1745,56 @@ function buildWorld() {
         }
         return s / w;
       }
-      float erfA(float x){ return tanh(1.128 * x + 0.1009 * x * x * x); }
+      float erfA(float x){ x = clamp(x, -3.0, 3.0); return tanh(1.128 * x + 0.1009 * x * x * x); }   // clamped: tanh of a huge number is NaN on some phones
       // how much of the feet's footprint (z0..z1 metres, + is towards you) is here, blurred by sg
       float footZ(float z, float z0, float z1, float sg){ float q = 1.0 / (sg * 1.4142); return 0.5 * (erfA((z - z0) * q) - erfA((z - z1) * q)); }
       void main(){
         float z = (0.5 - vUv.y) * ${PS.toFixed(2)};   // metres in front (+) / behind (-) the person
         float xm = (vUv.x - 0.5) * ${PS.toFixed(2)};  // metres right (+) / left (-) of them
         float x = 0.5 + (vUv.x - 0.5) * ps;           // the same spot across the video frame
-        // contact: mostly hidden under the sole, peeking out just around it
-        float c = x < 0.0 || x > 1.0 ? 0.0 : smoothstep(0.05, 0.6, footX(x, 0.03 * sf)) * footZ(z, -0.08, 0.0, 0.03 * sf);
+        // contact: where the sole meets the floor almost no light gets in from any direction, so a
+        // thin, very dark line hugs the edge of each shoe (true renders: 50-95% darker within 2-3 cm)
+        float c = x < 0.0 || x > 1.0 ? 0.0 : smoothstep(0.05, 0.45, footX(x, 0.025)) * footZ(z, -0.1, 0.05, 0.022);
         // the room's glow, partly blocked by the body all round the feet. Measured from true renders:
         // about a quarter of the glow is gone at the feet, a tenth half a metre out, almost none at 1.5 m
         vec2 q = abs(vec2(xm, z + 0.03)) - vec2(0.15, 0.07) * hs;
         float d = max(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0), 0.0) / hs;
         float o = 0.26 / (1.0 + (d / 0.36) * (d / 0.36));
-        float a = clamp(o + c * 0.25, 0.0, 0.6) * op * (1.0 - occAmt(vOccZ));
-        a = 1.0 - pow(1.0 - clamp(a, 0.0, 0.98), 0.4545);   // blending happens on screen colours: this removes that share of the light
-        if (a < 0.004) discard;
-        gl_FragColor = vec4(sc, a);                  // a deep tint of the room, never flat grey
+        float a = o * op * (1.0 - occAmt(vOccZ)), cc = c * 0.9 * (1.0 - occAmt(vOccZ));
+        if (a < 0.004 && cc < 0.004) discard;
+        // the floor keeps the light that isn't blocked: what the main light gives (sc is the share of
+        // the floor's light that is the room's glow, per colour)
+        gl_FragColor = vec4(pow(clamp((1.0 - a * sc) * (1.0 - cc), 0.0, 1.0), vec3(0.4545)), 1.0);
       }`,
-    transparent: true, depthWrite: false, defines: pro === 'alpha' ? { ALPHA: '' } : pro ? { PRO: '' } : {},
+    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, defines: pro === 'alpha' ? { ALPHA: '' } : pro ? { PRO: '' } : {},
   });
   const fsh = new THREE.Mesh(fg, fmat); fsh.position.y = 0.003; fsh.renderOrder = 1; world.add(fsh); arSh = [fsh];
   footShadow = fsh;
   // the person's own shadow: their real outline, laid on the floor and thrown away from the
   // room's main light. Sharp at the feet and blurring as it stretches away, like a real shadow.
-  // laid so their soles (not the bottom of the video frame) sit at the person's feet
-  const cg = new THREE.PlaneGeometry(W, H); cg.translate(person.position.x, H / 2 - fy * H, 0); cg.rotateX(-Math.PI / 2);
+  // Made like a real shadow: every point of the person (the same flat card they're drawn on) is
+  // pushed down onto the floor along the light's direction. Points at floor height don't move, so
+  // the shadow always starts exactly at their soles, whichever side the light is on.
+  const cg = new THREE.PlaneGeometry(W, H, 8, 64);
   const cmat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: vt }, mask: { value: maskTex }, op: { value: 0 }, sf: { value: 1 }, fy: { value: fy }, ...occU },
-    vertexShader: VS_OCC,
-    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform float op; uniform float sf; uniform float fy; varying vec2 vUv; varying float vOccZ;
+    uniforms: { map: { value: vt }, mask: { value: maskTex }, op: { value: 0 }, sf: { value: 1 }, fy: { value: fy }, lw: { value: new THREE.Vector3(0, 1, 0) }, floorY: { value: 0 }, sc: { value: new THREE.Vector3(0.3, 0.3, 0.3) }, ...occU },
+    vertexShader: `uniform vec3 lw; uniform float floorY; uniform float fy; varying vec2 vUv; varying float vOccZ; varying vec3 vOccW;
+      void main(){
+        vUv = uv;
+        // seen from a light at their side, a body is its depth wide, not zero: above the ankles, turn
+        // the card to face the light (a little narrower), so a side light still throws a body shadow
+        mat3 R = mat3(modelMatrix); float sc0 = length(R[0]); mat3 Rn = R / sc0;
+        vec3 ll = transpose(Rn) * lw; float ph = atan(ll.x, ll.z);
+        if (ph > 1.5708) ph -= 3.14159; if (ph < -1.5708) ph += 3.14159;
+        float t = clamp((uv.y - fy) / max(0.05, 1.0 - fy), 0.0, 1.0), k = smoothstep(0.0, 0.2, t) * ph;
+        float wd = mix(1.0, 0.75, abs(sin(k)));
+        vec3 q = vec3(position.x * cos(k) * wd, position.y, -position.x * sin(k) * wd);
+        vec4 w = modelMatrix * vec4(q, 1.0);
+        vec3 l = normalize(vec3(lw.x, max(lw.y, 0.2), lw.z));   // never longer than about 5x their height
+        vec3 p = w.xyz - l * max(w.y - floorY, 0.0) / l.y; p.y = floorY + 0.002;
+        vec4 mv = viewMatrix * vec4(p, 1.0); vOccZ = -mv.z; vOccW = p; gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform float op; uniform float sf; uniform float fy; uniform vec3 sc; varying vec2 vUv; varying float vOccZ;
       ${OCC_DECL}
       float al(vec2 uv){
         #if defined(ALPHA)
@@ -1791,17 +1810,19 @@ function buildWorld() {
         // very soft and faint as it stretches away, so it never reads as a cut-out of the body
         float t = (vUv.y - fy) / max(0.05, 1.0 - fy);     // 0 at the soles, 1 at the top of the head
         if (t < -0.02) discard;
-        float r = (0.01 + 0.11 * max(t, 0.0)) * sf, s = 0.0;
+        float r = (0.004 + 0.05 * max(t, 0.0)) * sf, s = 0.0;
         for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) s += al(vUv + vec2(float(i) * r * 0.5, float(j) * r * 0.6));
-        float f = 1.0 - clamp(t, 0.0, 1.0);
-        float a = smoothstep(0.1, 0.9, s / 25.0) * op * f * f * (1.0 - occAmt(vOccZ));
-        a = 1.0 - pow(1.0 - clamp(a, 0.0, 0.98), 0.4545);   // blending happens on screen colours: this removes that share of the light
+        // a real shadow doesn't fade along its length, it only gets softer; a little fade hides the
+        // flat card's limits at the head end
+        float f = 1.0 - 0.45 * clamp(t, 0.0, 1.0);
+        float a = smoothstep(0.1, 0.9, s / 25.0) * op * f * (1.0 - occAmt(vOccZ));
         if (a < 0.006) discard;
-        gl_FragColor = vec4(0.05, 0.045, 0.04, a);
+        // in the shadow only the room's glow is left: bluish under a sunny sky, warm by a lamp
+        gl_FragColor = vec4(pow(clamp(1.0 - a * (1.0 - sc), 0.0, 1.0), vec3(0.4545)), 1.0);
       }`,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: pro === 'alpha' ? { ALPHA: '' } : pro ? { PRO: '' } : {},
+    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, side: THREE.DoubleSide, defines: pro === 'alpha' ? { ALPHA: '' } : pro ? { PRO: '' } : {},
   });
-  const cast = new THREE.Mesh(cg, cmat); cast.renderOrder = 1;
+  const cast = new THREE.Mesh(cg, cmat); cast.renderOrder = 1; cast.frustumCulled = false; person.add(cast); arSh.push(cast);
   // the body's shadow from a high light: the body seen from above (shoulders wide, chest deep),
   // slid away from the light a little. Sharp under a bare bulb or the sun, a soft dark patch under
   // a big ceiling light. Drawn in the shadow's own frame: -z points away from the light.
@@ -1815,14 +1836,13 @@ function buildWorld() {
         vec2 p = vec2((vUv.x - 0.5) * 2.4, (0.5 - vUv.y) * 2.4 + off);
         float e = length(vec2(p.x / hw, p.y / rz)) - 1.0, m = min(hw, rz);
         float a = (1.0 - smoothstep(-edge / m, edge / m, e)) * op * (1.0 - occAmt(vOccZ));
-        a = 1.0 - pow(1.0 - clamp(a, 0.0, 0.98), 0.4545);   // blending happens on screen colours: this removes that share of the light
         if (a < 0.004) discard;
-        gl_FragColor = vec4(sc, a);
+        gl_FragColor = vec4(pow(clamp(1.0 - a * (1.0 - sc), 0.0, 1.0), vec3(0.4545)), 1.0);
       }`,
-    transparent: true, depthWrite: false,
+    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, 
   });
   const blob = new THREE.Mesh(bg, bmat); blob.renderOrder = 1; blob.position.x = person.position.x;
-  const castG = new THREE.Group(); castG.position.y = 0.002; castG.add(cast); castG.add(blob); world.add(castG); arSh.push(castG);
+  const castG = new THREE.Group(); castG.position.y = 0.002; castG.add(blob); world.add(castG); arSh.push(castG);
   shadowCast = { g: castG, m: cast, b: blob, op: 0 };
   }
 
@@ -2839,7 +2859,7 @@ function meterTick(frame, view) {
 // no presets: a ceiling light, the sun, a backlit window or a dark room are just different numbers.
 const _lt = new THREE.Vector3(), _ld = new THREE.Vector3(), _lw = new THREE.Vector3(), _lq = new THREE.Quaternion(), _lc = new THREE.Vector3(1, 1, 1), _vw = new THREE.Vector3();
 let bodyT = 0, bodyTex = null, lastModel = null, estOverride = null;
-const real = { k: 1, kx: 1, shR: null, kCol: null, kDir: [0, 1, 0], col: new THREE.Vector3(1, 1, 1), cast: 0, blob: 0, castLen: 0.6, castRot: 0, soft: 1, spread: 0.5, pool: 0.75, side: 0, sideDir: new THREE.Vector3(0, 0.4, 1), sideCol: new THREE.Vector3(1, 1, 1) };
+const real = { k: 1, kx: 1, ta: [1, 1, 1], shR: null, kCol: null, kDir: [0, 1, 0], col: new THREE.Vector3(1, 1, 1), cast: 0, blob: 0, castLen: 0.6, castRot: 0, soft: 1, spread: 0.5, pool: 0.75, side: 0, sideDir: new THREE.Vector3(0, 0.4, 1), sideCol: new THREE.Vector3(1, 1, 1) };
 function roomEstimate() {
   if (estOverride) return estOverride;
   const e = { sh: null, dir: [-0.35, 1, 0.5], dirI: 0, dirCol: [1, 1, 1], meter: meter.ok ? { L: meter.kS, col: [meter.col.x, meter.col.y, meter.col.z] } : null };
@@ -2856,7 +2876,7 @@ function roomEstimate() {
   }
   return e;
 }
-const _m4 = new THREE.Matrix4();
+const _m4 = new THREE.Matrix4(), _vw2 = new THREE.Vector3();
 function lightTarget() { return _lt.copy(real.col).multiplyScalar(real.k); }
 function realTick(ease = 0.05) {
   const e = roomEstimate();
@@ -2881,11 +2901,17 @@ function realTick(ease = 0.05) {
   _lc.set(mc[0] * m.tint[0], mc[1] * m.tint[1], mc[2] * m.tint[2]); const ml = (_lc.x + _lc.y + _lc.z) / 3 || 1;
   _lc.set(1 + (_lc.x / ml - 1) * TUNE.col, 1 + (_lc.y / ml - 1) * TUNE.col, 1 + (_lc.z / ml - 1) * TUNE.col);
   real.k += (k - real.k) * ease; real.col.lerp(_lc, ease);
-  real.cast += (m.sil * TUNE.cast - real.cast) * ease; real.blob += (m.blob * TUNE.cast - real.blob) * ease; real.castLen += (m.castLen - real.castLen) * ease;
+  // how much of the floor each shadow covers (its darkness comes from the light itself, below)
+  const cov = m.castOp > 1e-3 ? 1 / m.castOp : 0;
+  real.cast += (m.sil * cov * TUNE.cast - real.cast) * ease; real.blob += (m.blob * cov * TUNE.cast - real.blob) * ease;
+  // the share of the floor's light, per colour, that is the room's glow rather than the main light:
+  // what's left inside a shadow
+  { const dl = Math.hypot(...dir) || 1, up = Math.max(0, dir[1] / dl), amb = shIrr(e.sh, [0, 1, 0]);
+    for (let c = 0; c < 3; c++) { const k = e.dirCol[c] * e.dirI * up, t = amb[c] / Math.max(1e-6, amb[c] + k); real.ta[c] += (t - real.ta[c]) * ease; } } real.castLen += (m.castLen - real.castLen) * ease;
   real.spread += (m.spread * TUNE.soft - real.spread) * ease;
   let dr = m.castRot - real.castRot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); real.castRot += dr * ease;
   real.soft += (Math.min(2.5, Math.max(0.15, m.spread / 0.2)) * TUNE.soft - real.soft) * ease;
-  real.pool += (m.ao * TUNE.dark - real.pool) * ease;
+  real.pool += (TUNE.dark - real.pool) * ease;
   real.side += ((RELIGHT ? m.sideAmt * 0.6 * TUNE.lamp : 0) - real.side) * ease;
   _lw.fromArray(dir).normalize(); if (person) { person.getWorldQuaternion(_lq); _lw.applyQuaternion(_lq.invert()); }
   real.sideDir.lerp(_lw, ease).normalize();
@@ -2905,14 +2931,15 @@ function applyReal() {
   }
   const c = shadowCast;
   if (c) {
-    c.g.rotation.y = real.castRot; c.m.scale.z = Math.max(0.001, real.castLen); c.op = real.cast; c.m.material.uniforms.op.value = real.cast; c.m.material.uniforms.sf.value = real.soft;
+    c.g.rotation.y = real.castRot; c.op = real.cast; c.m.material.uniforms.lw.value.fromArray(real.kDir).normalize();
+    if (personPivot) { personPivot.getWorldPosition(_vw2); c.m.material.uniforms.floorY.value = _vw2.y + 0.012; } c.m.material.uniforms.op.value = real.cast; c.m.material.uniforms.sf.value = real.soft;
     // high-light patch: centred under the chest's shadow, stretched as the light drops, edges as
     // soft as the light is big (its angular size times the chest's height above the floor)
     const bu = c.b.material.uniforms, hs = (arBase || 1.7) / 1.7;
     bu.op.value = real.blob; bu.off.value = real.castLen * 0.95 * hs; bu.rz.value = (0.12 + real.castLen * 0.5) * hs; bu.hw.value = 0.2 * hs;
-    bu.edge.value = (0.02 + real.spread * 0.95) * hs; bu.sc.value.set(0.05, 0.045, 0.04).multiply(real.col);
+    bu.edge.value = (0.02 + real.spread * 0.95) * hs; bu.sc.value.fromArray(real.ta); c.m.material.uniforms.sc.value.fromArray(real.ta);
   }
-  if (footShadow) { const fu = footShadow.material.uniforms; fu.sc.value.set(0.05, 0.045, 0.04).multiply(real.col); fu.op.value = real.pool; fu.sf.value = Math.max(0.6, real.soft); }
+  if (footShadow) { const fu = footShadow.material.uniforms; fu.sc.value.fromArray(real.ta); fu.op.value = real.pool; fu.sf.value = Math.max(0.6, real.soft); }
   const u = person && person.material.uniforms; if (!u || !u.lAmt) return;
   u.lAmt.value = real.side; u.lDir.value.copy(real.sideDir); u.lCol.value.copy(real.sideCol);
   // the body shape, as frames come in from the depth model
