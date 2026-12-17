@@ -8,7 +8,8 @@ import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './pla
 import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=94';
 import { estimateHeight } from './size.js?v=94';
 import { cleanVoice, prefetchClean } from './clean.js?v=94';
-import { meterBox, meterAvg, meterLight, sideLight, lightModel, roomSH } from './real.js?v=94';
+import { meterBox, meterAvg, meterLight, sideLight, lightModel, roomSH, viewerLight, senderLight } from './real.js?v=94';
+const SENDER = senderLight();
 import { startDepth, bodyShape, roomDepth, depthState } from './depth.js?v=94';
 import { TUNE, buildTune } from './tune.js?v=94';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
@@ -1616,13 +1617,15 @@ function buildWorld() {
   maskTex.magFilter = maskTex.minFilter = THREE.LinearFilter; maskTex.needsUpdate = true;
   const mat = new THREE.ShaderMaterial({
     uniforms: { map: { value: vt }, mask: { value: maskTex }, tx: { value: new THREE.Vector2(1 / MS, 1 / MS) }, tint: { value: new THREE.Vector3(1, 1, 1) }, grain: { value: 0.012 }, gt: { value: 0 }, ...occU,
-      nTex: { value: blankN }, nInfo: { value: new THREE.Vector4(1, 1, 5, 0) }, nT: { value: 0 }, lDir: { value: new THREE.Vector3(0, 0.4, 1) }, lCol: { value: new THREE.Vector3(1, 1, 1) }, lAmt: { value: 0 } },
+      nTex: { value: blankN }, nInfo: { value: new THREE.Vector4(1, 1, 5, 0) }, nT: { value: 0 }, lDir: { value: new THREE.Vector3(0, 0.4, 1) }, lCol: { value: new THREE.Vector3(1, 1, 1) }, lAmt: { value: 0 },
+      shR: { value: Array.from({ length: 9 }, (_, i) => new THREE.Vector3(i ? 0 : 1, i ? 0 : 1, i ? 0 : 1)) }, shS: { value: Array.from({ length: 9 }, (_, i) => new THREE.Vector3(i ? 0 : 1, i ? 0 : 1, i ? 0 : 1)) }, kDir: { value: new THREE.Vector3(0, 1, 0) }, kCol: { value: new THREE.Vector3() }, pRot: { value: new THREE.Matrix3() }, rlOn: { value: 0 } },
     vertexShader: VS_OCC,
     // Edge-aware smoothing: the cut-out mask is low resolution, so each edge pixel looks at
     // its neighbours and trusts the ones whose colour matches its own. Edges snap to
     // real edges in the video instead of showing the mask's blocky steps.
     fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform vec2 tx; uniform vec3 tint; uniform float grain; uniform float gt; varying vec2 vUv; varying float vOccZ;
       uniform sampler2D nTex; uniform vec4 nInfo; uniform float nT; uniform vec3 lDir; uniform vec3 lCol; uniform float lAmt;
+      uniform vec3 shR[9]; uniform vec3 shS[9]; uniform vec3 kDir; uniform vec3 kCol; uniform mat3 pRot; uniform float rlOn;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + gt) * 43758.5453); }
       ${OCC_DECL}
       float al(vec2 uv){
@@ -1642,8 +1645,11 @@ function buildWorld() {
         vec2 q = vec2((c + uv.x) / nInfo.x, (r + 1.0 - uv.y) / nInfo.y);
         return texture2D(nTex, q).rg * 2.0 - 1.0;
       }
+      vec3 shE(vec3 c[9], vec3 n){
+        return max(c[0] + c[1] * n.y + c[2] * n.z + c[3] * n.x + c[4] * n.x * n.y + c[5] * n.y * n.z + c[6] * (3.0 * n.z * n.z - 1.0) + c[7] * n.x * n.z + c[8] * (n.x * n.x - n.y * n.y), vec3(0.0));
+      }
       vec3 relight(vec3 c){
-        if (lAmt < 0.01) return c;
+        if (lAmt < 0.01 && rlOn < 0.5) return c;
         vec2 e = vec2(0.022, 0.0124), ne = vec2(0.0);
         for (int k = 1; k <= 3; k++) {
           float f = float(k);
@@ -1655,6 +1661,14 @@ function buildWorld() {
           nd = mix(bodyN(vUv, i0), bodyN(vUv, i1), fract(fr));
         }
         vec3 n = normalize(vec3(nd * 2.4 + ne * 1.1, 1.0));
+        if (rlOn > 0.5) {
+          // light arriving on this bit of them in the viewer's room, over the light it had in the
+          // sender's room: the filmed colour times that ratio is how it would look here
+          vec3 w = normalize(pRot * n);
+          vec3 er = shE(shR, w) + kCol * max(dot(w, kDir), 0.0);
+          vec3 es = shE(shS, n);
+          return c * clamp(er / max(es, vec3(0.05)), vec3(0.06), vec3(5.0));
+        }
         float lam = pow(clamp(dot(n, lDir) * 0.6 + 0.4, 0.0, 1.0), 2.0), lam0 = pow(clamp(lDir.z * 0.6 + 0.4, 0.0, 1.0), 2.0);
         vec3 k = 1.0 + lAmt * (lam - lam0) * lCol * 2.2;
         return c * max(k, vec3(0.45));
@@ -2825,7 +2839,7 @@ function meterTick(frame, view) {
 // no presets: a ceiling light, the sun, a backlit window or a dark room are just different numbers.
 const _lt = new THREE.Vector3(), _ld = new THREE.Vector3(), _lw = new THREE.Vector3(), _lq = new THREE.Quaternion(), _lc = new THREE.Vector3(1, 1, 1), _vw = new THREE.Vector3();
 let bodyT = 0, bodyTex = null, lastModel = null, estOverride = null;
-const real = { k: 1, col: new THREE.Vector3(1, 1, 1), cast: 0, blob: 0, castLen: 0.6, castRot: 0, soft: 1, spread: 0.5, pool: 0.75, side: 0, sideDir: new THREE.Vector3(0, 0.4, 1), sideCol: new THREE.Vector3(1, 1, 1) };
+const real = { k: 1, kx: 1, shR: null, kCol: null, kDir: [0, 1, 0], col: new THREE.Vector3(1, 1, 1), cast: 0, blob: 0, castLen: 0.6, castRot: 0, soft: 1, spread: 0.5, pool: 0.75, side: 0, sideDir: new THREE.Vector3(0, 0.4, 1), sideCol: new THREE.Vector3(1, 1, 1) };
 function roomEstimate() {
   if (estOverride) return estOverride;
   const e = { sh: null, dir: [-0.35, 1, 0.5], dirI: 0, dirCol: [1, 1, 1], meter: meter.ok ? { L: meter.kS, col: [meter.col.x, meter.col.y, meter.col.z] } : null };
@@ -2842,6 +2856,7 @@ function roomEstimate() {
   }
   return e;
 }
+const _m4 = new THREE.Matrix4();
 function lightTarget() { return _lt.copy(real.col).multiplyScalar(real.k); }
 function realTick(ease = 0.05) {
   const e = roomEstimate();
@@ -2856,6 +2871,12 @@ function realTick(ease = 0.05) {
   // how much light their front gets compared with the floor
   const L = e.meter ? e.meter.L : 0.42;
   const k = Math.min(2.0, Math.max(0.1, Math.pow(L / 0.42, 0.9) * m.rel)) * TUNE.bright;
+  // pixel-by-pixel relight: the viewer's light, and how bright the camera shows the room
+  const vl = viewerLight({ sh: e.sh, dir, dirI: e.dirI, dirCol: e.dirCol });
+  if (!real.shR) { real.shR = vl.sh.slice(); real.kCol = vl.kCol.slice(); }
+  for (let i = 0; i < 27; i++) real.shR[i] += (vl.sh[i] - real.shR[i]) * ease;
+  for (let c = 0; c < 3; c++) real.kCol[c] += (vl.kCol[c] - real.kCol[c]) * ease;
+  real.kDir = vl.kDir; real.kx += (Math.min(2.0, Math.max(0.1, Math.pow(L / 0.42, 0.9))) * TUNE.bright - real.kx) * ease;
   const mc = e.meter ? e.meter.col : [1, 1, 1];
   _lc.set(mc[0] * m.tint[0], mc[1] * m.tint[1], mc[2] * m.tint[2]); const ml = (_lc.x + _lc.y + _lc.z) / 3 || 1;
   _lc.set(1 + (_lc.x / ml - 1) * TUNE.col, 1 + (_lc.y / ml - 1) * TUNE.col, 1 + (_lc.z / ml - 1) * TUNE.col);
@@ -2872,7 +2893,16 @@ function realTick(ease = 0.05) {
   applyReal();
 }
 function applyReal() {
-  if (person && person.material.uniforms.tint) person.material.uniforms.tint.value.copy(lightTarget());
+  const pu = person && person.material.uniforms;
+  if (pu && pu.tint) {
+    if (RELIGHT && pu.shR && real.shR) {
+      // light from every direction, per pixel: the colour comes from the room's light itself
+      for (let i = 0; i < 9; i++) { pu.shR.value[i].set(real.shR[i * 3], real.shR[i * 3 + 1], real.shR[i * 3 + 2]); pu.shS.value[i].set(SENDER[i * 3], SENDER[i * 3 + 1], SENDER[i * 3 + 2]); }
+      pu.kDir.value.fromArray(real.kDir); pu.kCol.value.fromArray(real.kCol); pu.rlOn.value = 1;
+      person.updateMatrixWorld(); _m4.extractRotation(person.matrixWorld); pu.pRot.value.setFromMatrix4(_m4);
+      pu.tint.value.setScalar(real.kx);
+    } else pu.tint.value.copy(lightTarget());
+  }
   const c = shadowCast;
   if (c) {
     c.g.rotation.y = real.castRot; c.m.scale.z = Math.max(0.001, real.castLen); c.op = real.cast; c.m.material.uniforms.op.value = real.cast; c.m.material.uniforms.sf.value = real.soft;

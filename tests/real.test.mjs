@@ -75,3 +75,11 @@ import { lightModel, shIrr, roomSH } from '../real.js';
   assert.ok(shIrr(flat(1), [0, 1, 0])[0] > 0, 'irradiance positive');
   console.log('light model ok');
 }
+{
+  const { viewerLight, senderLight, roomSH } = await import('../real.js');
+  const ev = (o, n) => { const [x, y, z] = n, b = [1, y, z, x, x * y, y * z, 3 * z * z - 1, x * z, x * x - y * y]; let s = 0; for (let i = 0; i < 9; i++) s += o[i * 3 + 1] * b[i]; return s; };
+  const v = viewerLight({ sh: roomSH() });
+  assert.ok(Math.abs(ev(v.sh, [0, 0, 1]) - 1) < 0.02, 'even room: front of person unchanged');
+  assert.ok(Math.abs(ev(senderLight(), [0, 0, 1]) - 1) < 0.02, 'sender front reads 1');
+  console.log('relight light ok');
+}

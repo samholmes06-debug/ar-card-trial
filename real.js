@@ -138,3 +138,31 @@ export function lightModel({ sh, dir, dirI = 0, dirCol = [1, 1, 1], view = [0, 0
   return { rel, tint, castOp, castLen, castRot, spread, poolOp, ao, blob, sil, sideAmt, keyShare, ambShare, elev };
 }
 EVEN = 1; { const r = roomSH(), f = lum(shIrr(r, [0, 1, 0])), v = lum(shIrr(r, [0, 0, 1])); EVEN = v / f; }
+
+// ---- relighting the filmed person, pixel by pixel ----
+// Each bit of the person was lit by the sender's room. To light it by the viewer's room instead,
+// multiply it by (viewer's light on that bit) / (sender's light on that bit), where "light on that
+// bit" depends on which way it faces. Light from all directions is kept as 9 numbers per colour
+// (spherical harmonics); the shader evaluates them for each pixel's facing.
+const pre = sh => { const o = new Float32Array(27); for (let i = 0; i < 9; i++) for (let c = 0; c < 3; c++) o[i * 3 + c] = sh[i][c] * SHB[i] * SHA[i]; return o; };
+// The viewer's room, scaled so the floor reads 1 (the camera exposes for the room), and so that in
+// an evenly lit room the person comes out exactly as filmed.
+export function viewerLight({ sh, dir = [0, 1, 0], dirI = 0, dirCol = [1, 1, 1] }) {
+  const l = Math.hypot(...dir) || 1, d = dir.map(v => v / l);
+  const floor = lum(shIrr(sh, [0, 1, 0])) + lum(dirCol) * dirI * Math.max(0, d[1]);
+  const s = 1 / Math.max(1e-6, floor * EVEN);
+  const o = pre(sh); for (let i = 0; i < 27; i++) o[i] *= s;
+  return { sh: o, kDir: d, kCol: dirCol.map(c => c * dirI * s) };
+}
+// The sender's room, in the person's own frame (x right, y up, z towards the phone that filmed
+// them). We don't measure it yet, so assume what most self-filmed clips have: an ordinary room with
+// the main light (window or ceiling) in front of them and a little above. Scaled so the front of the
+// person reads 1.
+export function senderLight(top = 0.8, bottom = 0.28, key = 0.9, kd = [0.25, 0.5, 0.83]) {
+  const sh = roomSH(top, bottom), l = Math.hypot(...kd), d = kd.map(v => v / l);
+  // a soft key, folded into the harmonics (bands 0 and 1 carry a broad light)
+  const b0 = key * 0.282095, b1 = key * 0.488603;
+  for (let c = 0; c < 3; c++) { sh[0][c] += b0; sh[1][c] += b1 * d[1]; sh[2][c] += b1 * d[2]; sh[3][c] += b1 * d[0]; }
+  const front = lum(shIrr(sh, [0, 0, 1])), o = pre(sh); for (let i = 0; i < 27; i++) o[i] /= Math.max(1e-6, front);
+  return o;
+}
