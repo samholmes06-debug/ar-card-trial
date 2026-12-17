@@ -2,10 +2,10 @@
 // (ui/screens.js, made by ui/gen/build.py). This file only puts in the real names, numbers
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
-import { SCREENS } from './screens.js?v=86';
-import { SAY } from '../place.js?v=86';
+import { SCREENS } from './screens.js?v=87';
+import { SAY } from '../place.js?v=87';
 
-const VER = 'v86';
+const VER = 'v87';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -488,7 +488,7 @@ WIRE.mhi5sw = r => {
   const amts = ['£5', '£10', '£20'].map(n => el(r, n));
   let gi = 0, ai = 1;
   const setG = i => { choose(gifts[gi], gifts[i]); gi = i; };
-  const setA = i => { choose(amts[ai], amts[i]); ai = i; };
+  const setA = i => { choose(amts[ai], amts[i]); ai = i; amts.forEach(b => b && (b.style.position = 'relative')); };   // keeps the Most picked tag on £10
   setG(['coffee', 'flowers', 'spa', 'dinner'].indexOf(st.gift)); setA([5, 10, 20].indexOf(+st.amt));
   // the card and the button follow the choice
   const big = r.querySelector('img[src^="ui/img/g-"]');
@@ -617,7 +617,7 @@ WIRE.g6sajz = r => {
   on(r, 'Say thank you', async () => { const t = `Thank you ${w.M}! I loved my dottio x`; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); } } catch {} });
   on(r, 'Save the video', () => { const b = $('tSave'); if (b && !b.hidden) b.click(); else { const src = e.video && e.video.src; if (!src) return toast('Nothing to save yet.'); const a = Object.assign(document.createElement('a'), { href: src, download: 'dottio.webm' }); a.click(); } });
   on(r, 'Watch again', () => watch());
-  on(r, 'Send one back', () => { location.href = location.pathname + '?v=86' + (FREE ? '&free=1' : ''); });
+  on(r, 'Send one back', () => { location.href = location.pathname + '?v=87' + (FREE ? '&free=1' : ''); });
   on(r, 'Close', () => { if (S.mode === 'preview') { S.mode = 'send'; show(S.back || 'BT05'); } else show('fbpm56'); });
 };
 WIRE.qigfmg = r => {
