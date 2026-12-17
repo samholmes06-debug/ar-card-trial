@@ -2,10 +2,10 @@
 // (ui/screens.js, made by ui/gen/build.py). This file only puts in the real names, numbers
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
-import { SCREENS } from './screens.js?v=81';
-import { SAY } from '../place.js?v=81';
+import { SCREENS } from './screens.js?v=82';
+import { SAY } from '../place.js?v=82';
 
-const VER = 'v81';
+const VER = 'v82';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -352,7 +352,15 @@ function buildCam() {
 // the live camera sits exactly in the window. What you see is what's recorded.
 function placeVid() {
   if (!CV) return;
-  const b = CV.vf.getBoundingClientRect(), f = fitOf(), k = f ? f.k : 1;
+  const f = fitOf(), k = f ? f.k : 1;
+  // the window takes the camera's own shape, so nothing it sees is cut off (head and feet
+  // matter most). It is as big as the space between the header and the controls allows.
+  if (cv.videoWidth && f) {
+    const a = cv.videoWidth / cv.videoHeight, aH = f.H - 72 - 206, aW = 366;
+    let w = Math.min(aW, aH * a), h = w / a;
+    Object.assign(CV.vf.style, { left: (390 - w) / 2 + 'px', top: 72 + (aH - h) / 2 + 'px', width: w + 'px', height: h + 'px', right: 'auto', bottom: 'auto' });
+  }
+  const b = CV.vf.getBoundingClientRect();
   cv.style.cssText = `position:absolute;left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px;inset:auto;border-radius:${30 * k}px;object-fit:cover;z-index:0`;
   cv.style.left = b.left + 'px'; cv.style.top = b.top + 'px';
 }
@@ -639,7 +647,7 @@ WIRE.g6sajz = r => {
   on(r, 'Say thank you', async () => { const t = `Thank you ${w.M}! I loved my dottio x`; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); } } catch {} });
   on(r, 'Save the video', () => { const b = $('tSave'); if (b && !b.hidden) b.click(); else { const src = e.video && e.video.src; if (!src) return toast('Nothing to save yet.'); const a = Object.assign(document.createElement('a'), { href: src, download: 'dottio.webm' }); a.click(); } });
   on(r, 'Watch again', () => watch());
-  on(r, 'Send one back', () => { location.href = location.pathname + '?v=81' + (FREE ? '&free=1' : ''); });
+  on(r, 'Send one back', () => { location.href = location.pathname + '?v=82' + (FREE ? '&free=1' : ''); });
   on(r, 'Close', () => { if (S.mode === 'preview') { S.mode = 'send'; show(S.back || 'rscs9n'); } else show('fbpm56'); });
 };
 WIRE.qigfmg = r => {

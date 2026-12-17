@@ -3,10 +3,10 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=81';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=81';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=81';
-import { estimateHeight } from './size.js?v=81';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=82';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=82';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=82';
+import { estimateHeight } from './size.js?v=82';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -1155,6 +1155,8 @@ async function openCam() {
   const extra = facing === 'environment' && backCams[lensIdx] ? { deviceId: { exact: backCams[lensIdx].deviceId } } : { facingMode: facing };
   try { camStream = await getCam(extra); }
   catch (e) { closeCam(); msg('We need your camera and microphone to record you. Allow them in Chrome and try again.'); return; }
+  // widest view the lens allows: some phones start the selfie camera slightly zoomed in
+  try { const t = camStream.getVideoTracks()[0], c = t.getCapabilities && t.getCapabilities(); if (c && c.zoom && c.zoom.min < (t.getSettings().zoom || 1)) await t.applyConstraints({ advanced: [{ zoom: c.zoom.min }] }); } catch {}
   cv.srcObject = camStream; await cv.play().catch(() => {});
   await new Promise(r => cv.videoWidth ? r() : cv.onloadedmetadata = r);
   drawGuide();
