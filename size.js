@@ -9,13 +9,18 @@
 // all come out right, because we measure what the camera saw, not a typed-in height.
 //
 // Children's eyes are closer together (about 49 mm at 90 cm, 53 mm at 1.1 m, 63 mm from
-// 1.6 m up). We only use that when the sender says the person is a child.
+// 1.6 m up). Whether it's a child is worked out from body shape, not asked: standing up,
+// a grown-up is about 9 to 10 face-lengths tall (forehead to chin), a young child 5 to 8.
+// Someone sitting or crouching is also "short for their face", so that test is only used
+// when the body tracker sees straight legs.
 
 export const SIZE = {
   adultIPD: 0.063,      // metres between pupils, grown-up average
   childA: 0.030,        // child pupil gap = childA + childB x height (metres), up to adultIPD
   childB: 0.021,
-  askBelow: 1.45,       // one person shorter than this: ask if it's a child
+  askBelow: 1.45,       // one person shorter than this might be a child
+  childRatio: 8.4,      // standing, and fewer face-lengths tall than this: a child
+  standingShare: 0.6,   // straight legs in at least this share of frames counts as standing
   minH: 0.6, maxH: 2.1, // anything outside this is a bad measurement
   minFrames: 3,         // need a face in at least this many frames
   maxSpread: 0.25,      // the frames must roughly agree (spread of the middle half / median)
@@ -25,9 +30,12 @@ export const SIZE = {
 const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.round((s.length - 1) * p)))]; };
 
 // in:  { personPx: the visible person's height in video pixels (head to lowest point),
-//        faces: [[ipdPx, ...one per face in that frame], ...one per frame] }
-// out: { ok, height (metres, the visible height to show them at), why, ipd, n, group }
-export function estimateHeight({ personPx, faces }) {
+//        faces: [[ipdPx, ...one per face in that frame], ...one per frame],
+//        faceLen: [forehead-to-chin px of the biggest face, ...one per frame] (optional),
+//        standing: [true if the body tracker saw straight legs, ...one per frame] (optional) }
+// out: { ok, height (metres, the visible height to show them at), why, ipd, n, group,
+//        child (the height if it is a child), kid (true: worked out it's a child, false: a grown-up, null: can't tell) }
+export function estimateHeight({ personPx, faces, faceLen, standing }) {
   const S = SIZE;
   if (!(personPx > 0)) return { ok: false, why: 'noperson' };
   const withFace = (faces || []).filter(f => f && f.length);
@@ -50,5 +58,13 @@ export function estimateHeight({ personPx, faces }) {
     if (denom > 0) child = Math.round(S.childA * k / denom * 100) / 100;
   }
   if (!(h >= S.minH && h <= S.maxH)) return { ok: false, why: 'implausible', height: h, n: big.length };
-  return { ok: true, height: Math.round(h * 100) / 100, child: child && child >= S.minH ? child : null, ipd: p, n: big.length, group };
+  child = child && child >= S.minH ? child : null;
+  // child or grown-up, from body shape (only when they're standing up)
+  let kid = null;
+  const st = (standing || []).filter(x => x != null), fl = (faceLen || []).filter(x => x > 0);
+  if (child && st.length >= S.minFrames && st.filter(Boolean).length / st.length >= S.standingShare && fl.length >= S.minFrames) {
+    kid = personPx / pct(fl, 0.5) < S.childRatio;
+  } else if (!child) kid = false;
+  const out = kid ? child : h;
+  return { ok: true, height: Math.round(out * 100) / 100, adult: Math.round(h * 100) / 100, child, kid, ipd: p, n: big.length, group };
 }

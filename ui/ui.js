@@ -2,10 +2,10 @@
 // (ui/screens.js, made by ui/gen/build.py). This file only puts in the real names, numbers
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
-import { SCREENS } from './screens.js?v=79';
-import { SAY } from '../place.js?v=79';
+import { SCREENS } from './screens.js?v=80';
+import { SAY } from '../place.js?v=80';
 
-const VER = 'v79';
+const VER = 'v80';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -17,16 +17,34 @@ const android = /Android/i.test(navigator.userAgent);
 
 // ---------- drawing a mock-up page ----------
 const stage = $('stage');
-const scaleOf = () => Math.min(innerWidth / 390, innerHeight / 844);
-function fitAll() { const k = scaleOf(); document.querySelectorAll('.art').forEach(a => { a.style.transform = `scale(${k})`; }); }
+// Fill the phone: scale to the screen's width and let the page grow to the screen's full
+// height (the mock-ups pin their buttons to the bottom, so they move down with it). Only a
+// screen shorter than the mock-up's shape scales down to fit and leaves thin side margins.
+function fitOf() {
+  const vv = window.visualViewport, w = (vv && vv.width) || innerWidth || document.documentElement.clientWidth, h = (vv && vv.height) || innerHeight || document.documentElement.clientHeight;
+  if (!w || !h) return null;
+  const k = w / 390, H = h / k;
+  return H >= 844 ? { k, H } : { k: h / 844, H: 844 };
+}
+function fitArt(a) {
+  const f = fitOf(); if (!f) { requestAnimationFrame(() => fitArt(a)); return; }
+  a.style.transform = `scale(${f.k})`; a.style.height = f.H + 'px';
+  const r = a.firstElementChild; if (r) r.style.height = f.H + 'px';
+}
+function fitAll() { document.querySelectorAll('.art').forEach(fitArt); }
 addEventListener('resize', fitAll);
+if (window.visualViewport) visualViewport.addEventListener('resize', fitAll);
+addEventListener('pageshow', fitAll);
 function mount(host, key) {
   host.innerHTML = `<div class="art">${SCREENS[key]}</div>`;
   const art = host.firstElementChild, root = art.firstElementChild;
   root.dataset.key = key;
-  art.style.transform = `scale(${scaleOf()})`;
+  fitArt(art);
   return root;
 }
+// the phone's own top and bottom bars take the page's colour, so they blend in
+const themeMeta = document.querySelector('meta[name="theme-color"]');
+function barColour(c) { if (themeMeta && c) themeMeta.setAttribute('content', c); document.documentElement.style.background = c; }
 // find a button or link by its words or its label
 function el(r, t) {
   const all = qa(r, 'button,a');
@@ -138,7 +156,7 @@ function show(key) {
   const root = mount(stage, key);
   fill(root);
   photos(root, 'still');
-  stage.style.background = getComputedStyle(root).backgroundColor;
+  stage.style.background = getComputedStyle(root).backgroundColor; barColour(stage.style.background);
   (WIRE[key] || (() => {}))(root);
   if (key === 'qg1sva' || key === 'yl1v6k') verTag(root);
   return root;
@@ -191,7 +209,7 @@ function sizeSheet(host, inAR) {
   r.value = Math.round(st.height * 100); show_();
   const drive = cm => { const s = $(inAR ? 'zslide' : 'hslide'); s.value = cm; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); if (!inAR) e.setHeight(cm / 100); };
   r.oninput = () => { show_(); drive(+r.value); };
-  qa(c, '[data-k]').forEach(x => x.onclick = () => { buzz(); qa(c, '[data-k]').forEach(y => y.classList.toggle('on', y === x)); const m = x.dataset.k === '1' ? st.hAuto.child : st.hAuto.height; r.value = Math.round(m * 100); show_(); drive(+r.value); });
+  qa(c, '[data-k]').forEach(x => x.onclick = () => { buzz(); qa(c, '[data-k]').forEach(y => y.classList.toggle('on', y === x)); const m = x.dataset.k === '1' ? st.hAuto.child : (st.hAuto.adult || st.hAuto.height); r.value = Math.round(m * 100); show_(); drive(+r.value); });
   const you = !inAR && E().filmMode === 'self';
   sheet(host, { title: inAR ? 'Change their size' : you ? 'How tall are you' : 'How tall are they', q: !inAR, body: inAR ? 'Make them the height they really are.' : (st.askH ? 'We couldn’t measure this one, so set it here. It makes them life size in the room.' : 'We worked it out from the video. Change it if it looks wrong.'), content: c, yes: 'Done', onYes: () => { st.askH = false; st.askKid = false; if (!inAR) redraw(); } });
 }
@@ -220,6 +238,7 @@ WIRE.q3fjy3 = r => {
   inp.addEventListener('focus', () => inp.select());
   const tip = txtHas(r, 'It sets the envelope');
   inp.addEventListener('input', () => { $('who').value = inp.value; if (tip) tip.textContent = `It sets the envelope and card ${inp.value.trim() || 'they'} open${pro(inp.value) === 'they' ? '' : 's'}.`; });
+  inp.dispatchEvent(new Event('input'));
   const pick = async () => {
     if (!('contacts' in navigator) || !navigator.contacts.select) { toast('This phone doesn’t let websites open your contacts. Type their name instead.'); return; }
     try { const [c] = await navigator.contacts.select(['name'], { multiple: false }); const n = c && c.name && c.name[0]; if (n) { inp.value = n.split(/\s+/)[0]; inp.dispatchEvent(new Event('input')); } } catch {}
@@ -527,7 +546,7 @@ WIRE.g6sajz = r => {
   on(r, 'Say thank you', async () => { const t = `Thank you ${w.M}! I loved my dottio x`; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); } } catch {} });
   on(r, 'Save the video', () => { const b = $('tSave'); if (b && !b.hidden) b.click(); else { const src = e.video && e.video.src; if (!src) return toast('Nothing to save yet.'); const a = Object.assign(document.createElement('a'), { href: src, download: 'dottio.webm' }); a.click(); } });
   on(r, 'Watch again', () => watch());
-  on(r, 'Send one back', () => { location.href = location.pathname + '?v=79' + (FREE ? '&free=1' : ''); });
+  on(r, 'Send one back', () => { location.href = location.pathname + '?v=80' + (FREE ? '&free=1' : ''); });
   on(r, 'Close', () => { if (S.mode === 'preview') { S.mode = 'send'; show(S.back || 'rscs9n'); } else show('fbpm56'); });
 };
 WIRE.qigfmg = r => {
@@ -662,6 +681,12 @@ function moreSheet() {
 new MutationObserver(() => { if (ov.style.display === 'block' && !arTimer) { arTimer = setInterval(arTick, 150); arTick(); } }).observe(ov, { attributes: true, attributeFilter: ['style', 'class'] });
 
 // ---------- start ----------
+// If the engine didn't load, say so instead of showing a blank page
+if (!window.ENG) {
+  stage.hidden = false; stage.style.background = '#FFFCF8';
+  stage.innerHTML = '<div style="padding:24px;font:700 18px/1.4 DM Sans,system-ui,sans-serif;color:#2B1A3A;text-align:center">Something didn’t load.<br>Close this tab and open the link again.</div>';
+  throw new Error('engine missing');
+}
 const G = E().G;
 if (G.join) document.body.classList.remove('nui');
 else if (G.recv) {

@@ -3,10 +3,10 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=79';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=79';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=79';
-import { estimateHeight } from './size.js?v=79';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=80';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=80';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=80';
+import { estimateHeight } from './size.js?v=80';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -786,6 +786,27 @@ function getFaces() {
   })();
   return faceP;
 }
+// Body tracking (33 points per person): tells standing from sitting or crouching, so
+// size.js can work out child or grown-up from body shape instead of asking.
+let poseP = null;
+function getPose() {
+  if (!poseP) poseP = (async () => {
+    const { FilesetResolver, PoseLandmarker } = await import('./vendor/vision_bundle.mjs');
+    const fs = await FilesetResolver.forVisionTasks(new URL('./vendor/wasm', location.href).href);
+    const opts = d => ({ baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: d }, runningMode: 'IMAGE', numPoses: 4 });
+    try { return await PoseLandmarker.createFromOptions(fs, opts('CPU')); } catch (e) { return await PoseLandmarker.createFromOptions(fs, opts('GPU')); }
+  })();
+  return poseP;
+}
+// straight legs (hip-knee-ankle close to a straight line) on the biggest person in the frame
+function standingIn(r, W, H) {
+  const ps = (r && r.landmarks) || []; if (!ps.length) return null;
+  const big = ps.reduce((a, b) => (Math.max(...b.map(p => p.y)) - Math.min(...b.map(p => p.y))) > (Math.max(...a.map(p => p.y)) - Math.min(...a.map(p => p.y))) ? b : a);
+  const ang = (a, b, c) => { const v1 = [(a.x - b.x) * W, (a.y - b.y) * H], v2 = [(c.x - b.x) * W, (c.y - b.y) * H]; const d = Math.hypot(...v1) * Math.hypot(...v2); return d ? Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / d))) * 180 / Math.PI : 0; };
+  const seen = i => (big[i].visibility ?? 1) > 0.5;
+  if (![23, 24, 25, 26, 27, 28].every(seen)) return null;
+  return ang(big[23], big[25], big[27]) > 155 && ang(big[24], big[26], big[28]) > 155;
+}
 // what the height sheets say about where the height came from
 const H_NOTE = { wait: 'Measuring them from the video…', auto: 'Sized automatically from the video. Change it if it looks wrong.', fail: 'We couldn’t measure them in this video, so please set their height.', off: 'So they stand life-size in the room.' };
 function hNote(k, why) {
@@ -800,12 +821,13 @@ async function autoSize(file, s, tok) {
   const fail = why => { if (tok !== twinJob) return; console.warn('autosize:', why); hNote('fail', why); st.askH = true; if ($('s-go').classList.contains('on')) askKid(); };
   try {
     const fl = await getFaces();
+    const pl = await getPose().catch(() => null);
     const v = document.createElement('video');
     Object.assign(v, { src: URL.createObjectURL(file), muted: true, playsInline: true, crossOrigin: 'anonymous' }); v.setAttribute('playsinline', '');
     await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('video')); });
     const sbs = pro === 'sbs', W = sbs ? v.videoWidth / 2 : v.videoWidth, H = v.videoHeight;
     const c = document.createElement('canvas'), k = Math.min(1, 720 / H); c.width = Math.round(W * k); c.height = Math.round(H * k);
-    const x = c.getContext('2d', { willReadFrequently: true }), faces = [];
+    const x = c.getContext('2d', { willReadFrequently: true }), faces = [], faceLen = [], standing = [];
     const a = trim.tin + 0.3, b = Math.max(a + 0.1, trim.tout - 0.3), N = 10;
     for (let i = 0; i < N; i++) {
       if (tok !== twinJob) return;
@@ -813,19 +835,23 @@ async function autoSize(file, s, tok) {
       await new Promise(r => { v.onseeked = r; setTimeout(r, 1500); });
       x.drawImage(v, 0, 0, W, H, 0, 0, c.width, c.height);
       const r = fl.detect(c), f = [];
+      let len = 0;
       for (const lm of (r && r.faceLandmarks) || []) {
         const p = lm[468], q = lm[473];   // the two iris centres
         if (p && q) f.push(Math.hypot((p.x - q.x) * W, (p.y - q.y) * H));
+        if (lm[10] && lm[152]) len = Math.max(len, Math.hypot((lm[10].x - lm[152].x) * W, (lm[10].y - lm[152].y) * H));   // forehead to chin
       }
-      faces.push(f);
+      faces.push(f); faceLen.push(len);
+      try { standing.push(pl ? standingIn(pl.detect(c), W, H) : null); } catch { standing.push(null); }
     }
     URL.revokeObjectURL(v.src);
     if (tok !== twinJob) return;
-    const est = estimateHeight({ personPx: (s.bot - s.top) * H, faces });
+    const est = estimateHeight({ personPx: (s.bot - s.top) * H, faces, faceLen, standing });
     console.log('autosize', est);
     if (!est.ok) return fail(est.why + (est.n != null ? ', faces in ' + est.n + ' of 10 frames' : ''));
     st.hAuto = est; setHeight(est.height); summary(); heightChanged(); hNote('auto', `${Math.round(est.ipd)}px eye gap`);
-    if (est.child) { st.askKid = true; if ($('s-go').classList.contains('on')) askKid(); }
+    // child or grown-up is worked out from body shape; only ask when it can't tell (old screens only)
+    if (est.kid == null && est.child && !window.UI) { st.askKid = true; if ($('s-go').classList.contains('on')) askKid(); }
   } catch (e) { fail(e && e.message || 'error'); }
 }
 // One question, only when the video can't tell a child from a grown-up sitting or crouching
@@ -1213,6 +1239,25 @@ function blobs(m) {
   out.sort((a, b) => b.n - a.n);
   return out;
 }
+// every other check: where everyone's head, hands and feet are, in the part of the picture on screen
+let poseL = null, poseN = 0, poseLast = null, poseSeen = false;
+function poseFlag(crop) {
+  if (!poseL) { getPose().then(p => { poseL = p; }).catch(() => { poseL = false; }); return null; }
+  if (poseL === false) return null;
+  if (poseN++ % 2 === 0) { try { poseLast = poseL.detect(cv); } catch { poseLast = null; } }
+  const ps = (poseLast && poseLast.landmarks) || []; poseSeen = ps.length > 0;
+  if (!ps.length) return null;
+  const vw = cv.videoWidth, vh = cv.videoHeight, X = p => (p.x * vw - crop.sx) / crop.sw, Y = p => (p.y * vh - crop.sy) / crop.sh, vis = p => (p.visibility ?? 1) > 0.5;
+  let judged = false;
+  for (const b of ps) {
+    if (!vis(b[23]) && !vis(b[24])) continue;   // no hips seen: not enough of them to judge
+    judged = true;
+    if ([27, 28, 29, 30, 31, 32].some(i => Y(b[i]) > 0.985) || (![27, 28].some(i => vis(b[i])))) return 'feet';
+    if ([0, 7, 8].some(i => Y(b[i]) < 0.03) || !vis(b[0])) return 'head';
+    if (b.some((p, i) => i < 29 && vis(p) && (X(p) < 0.01 || X(p) > 0.99))) return 'edge';
+  }
+  return judged ? '' : null;
+}
 function warn(t) { const w = $('cwarn'); w.hidden = !t; w.textContent = t || ''; }
 // light: how bright you are compared with what's behind you
 const lumC = document.createElement('canvas'); lumC.width = lumC.height = 48;
@@ -1251,7 +1296,11 @@ function check(seg) {
     for (let y = 0; y < MS; y++) for (let x = 0; x < MS; x++) { const k = y * MS + x; if (m[k] > 0.5 && keep.has(lab[k])) { n++; if (y < top) top = y; if (y > bot) bot = y; if (x < l) l = x; if (x > r) r = x; } }
     const them = filmMode === 'helper';
     let f = '';
-    if (n >= 200) {
+    // body tracking finds heads and feet directly, so a dark floor or a sofa can't fool it;
+    // the cut-out outline is the backup while it loads or if it finds no one
+    const pf = poseFlag(crop);
+    if (pf != null) { if (pf) f = them ? { feet: 'Feet out of shot. Step back or tilt down', head: 'Head out of shot. Step back or tilt up', edge: 'Someone\'s at the edge of the shot' }[pf] : { feet: 'Your feet are out of shot. Step back', head: 'Your head is out of shot. Step back', edge: 'You\'re at the edge of the shot' }[pf]; }
+    else if (n >= 200) {
       if ((bot + 1) / MS > 0.985) f = them ? 'Feet out of shot. Step back or tilt down' : 'Your feet are out of shot. Step back';
       else if (top / MS < 0.01) f = them ? 'Head out of shot. Step back or tilt up' : 'Your head is out of shot. Step back';
       else if (l <= 1 || r >= MS - 2) f = them ? 'Someone\'s at the edge of the shot' : 'You\'re at the edge of the shot';
@@ -1267,7 +1316,7 @@ function check(seg) {
       if (lightBad === 'dark' && performance.now() - lightSince > 900) w = tipT('dark');
     }
     warn(w);
-    cap.classList.toggle('flag', !!flag); cap.classList.toggle('inshot', n >= 200 && !f);
+    cap.classList.toggle('flag', !!flag); cap.classList.toggle('inshot', (n >= 200 || poseSeen) && !f);
     if (w && filmMode === 'self' && !rec) say(w);   // never talk over the recording
   }, crop);
 }
