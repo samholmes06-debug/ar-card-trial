@@ -3,13 +3,13 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=91';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=91';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=91';
-import { estimateHeight } from './size.js?v=91';
-import { cleanVoice, prefetchClean } from './clean.js?v=91';
-import { meterBox, meterAvg, meterLight, shadowPose, shadowStrength, sideLight, relightAmount, castAmount } from './real.js?v=91';
-import { startDepth, bodyShape, roomDepth, depthState } from './depth.js?v=91';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=92';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=92';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=92';
+import { estimateHeight } from './size.js?v=92';
+import { cleanVoice, prefetchClean } from './clean.js?v=92';
+import { meterBox, meterAvg, meterLight, shadowPose, shadowStrength, sideLight, relightAmount, castAmount } from './real.js?v=92';
+import { startDepth, bodyShape, roomDepth, depthState } from './depth.js?v=92';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -1736,10 +1736,10 @@ function buildWorld() {
       void main(){
         float z = (0.5 - vUv.y) * 0.8;              // metres in front (+) / behind (-) the person
         // contact: mostly hidden under the sole, peeking out just around it
-        float c = smoothstep(0.05, 0.45, footX(vUv.x, 0.014)) * footZ(z, -0.06, 0.025, 0.016);
+        float c = smoothstep(0.05, 0.6, footX(vUv.x, 0.03)) * footZ(z, -0.08, 0.0, 0.03);
         // a soft pool where the body blocks light from the room near the floor
         float o = footX(vUv.x, 0.12) * footZ(z, -0.12, 0.06, 0.09);
-        float a = clamp(c * 0.6 + o * 0.65, 0.0, 0.8) * op * (1.0 - occAmt(vOccZ));
+        float a = clamp(c * 0.32 + o * 0.38, 0.0, 0.5) * op * (1.0 - occAmt(vOccZ));
         if (a < 0.004) discard;
         gl_FragColor = vec4(sc, a);                  // a deep tint of the room, never flat grey
       }`,
