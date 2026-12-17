@@ -3,10 +3,10 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=78';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=78';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=78';
-import { estimateHeight } from './size.js?v=78';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=79';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=79';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=79';
+import { estimateHeight } from './size.js?v=79';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -25,6 +25,13 @@ const OCC = {
   newhome:     { name: 'New home',        icon: '', cols: [0xFFB82E, 0xFF5A4E, 0xFFE9E1, 0xFFFCF8], snow: false },
   congrats:    { name: 'Congrats',        icon: 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-2.9-5.3 2.9 1.2-6-4.5-4.1 6-.7z', cols: [0xFFB82E, 0x3E2A4B, 0xFFFCF8, 0xFF5A4E], snow: false },
   thanks:      { name: 'Thank you',       icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 14s1.5 2 4 2 4-2 4-2M9 9.5v.5M15 9.5v.5', cols: [0xFFE9E1, 0xFFB82E, 0xFFFCF8, 0x3E2A4B], snow: false },
+  mothersday:  { name: 'Mother’s day',    icon: '', cols: [0xFF5A4E, 0xFFB82E, 0xFFE9E1], snow: false },
+  fathersday:  { name: 'Father’s day',    icon: '', cols: [0xFF5A4E, 0xFFB82E, 0xFFE9E1], snow: false },
+  anniversary: { name: 'Anniversary',     icon: '', cols: [0xFF5A4E, 0xFFB82E, 0xFFE9E1], snow: false },
+  getwell:     { name: 'Get well soon',   icon: '', cols: [0xFF5A4E, 0xFFB82E, 0xFFE9E1], snow: false },
+  bigbirthday: { name: 'Big birthday',    icon: '', cols: [0xFF5A4E, 0xFFB82E, 0xFFE9E1], snow: false },
+  treat:       { name: 'Just a treat',    icon: '', cols: [0xFF5A4E, 0xFFB82E, 0xFFE9E1], snow: false },
+  toughweek:   { name: 'Tough week',      icon: '', cols: [0xFF5A4E, 0xFFB82E, 0xFFE9E1], snow: false },
   justbecause: { name: 'Just because',    icon: 'M12 3a5 5 0 0 1 5 5c0 4-5 7-5 7s-5-3-5-7a5 5 0 0 1 5-5zM12 15c-1 3 1 4 0 6', cols: [0xFF5A4E, 0xFFB82E, 0xFFE9E1], snow: false },
 };
 const SCN = { garland: { name: 'Balloon garland' }, shimmer: { name: 'Shimmer wall' }, number: { name: 'Big number' }, lights: { name: 'Fairy lights' }, none: { name: 'Nothing' } };
@@ -43,6 +50,8 @@ const G = { id: null, key: null, mine: null, card: null, parts: [], on: false, m
 // ---------- gift (demo) ----------
 const GIFTS = {
   none:   { name: 'No gift',     sub: 'Just me, that\'s enough', icon: 'M12 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8 22v-8l-2-1 2-5h8l2 5-2 1v8' },
+  flowers: { name: 'Flowers', sub: 'Florists', icon: '' },
+  spa:    { name: 'Spa',         sub: 'Spa days',                 icon: '' },
   coffee: { name: 'Coffee',      sub: 'Cafés near them',          icon: 'M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3' },
   shop:   { name: 'Shopping',    sub: 'Lots of high-street shops', icon: 'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2' },
   dinner: { name: 'Dinner out',  sub: 'Restaurants',              icon: 'M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M16 3c-2 2-2 7 0 9v9' },
@@ -54,7 +63,7 @@ const AMTS = { 5: '£5', 10: '£10', 20: '£20' };
 // a gift adds a £2.99 gift fee instead (the dottio is included), all in one payment
 const amtT = () => AMTS[st.amt] || '£' + st.amt;
 const PRICE = 2.99, GIFT_FEE = 2.99, money = n => '£' + n.toFixed(2);
-const GIFT_FOR = { coffee: 'To spend on coffee', shop: 'To spend at the shops', dinner: 'For dinner out', cinema: 'For a film night', books: 'To spend on books' };
+const GIFT_FOR = { flowers: 'To spend on flowers', spa: 'For a spa day', coffee: 'To spend on coffee', shop: 'To spend at the shops', dinner: 'For dinner out', cinema: 'For a film night', books: 'To spend on books' };
 
 
 function chips(el, map, isOn, onTap) {
@@ -407,7 +416,9 @@ function showSent() {
   $('dSent').innerHTML = dSvg(DOTX.aww); const cf = $('cfx'); cf.innerHTML = '';
   const cols = ['#F5476A', '#FFB82E', '#9ED8F5', '#B79AE0', '#5FAF7E', '#FF7A8E'];
   for (let n = 0; n < 46; n++) { const i = document.createElement('i'); if (n % 3 === 0) i.className = 'sq'; i.style.cssText = `left:${Math.random() * 100}%;background:${cols[n % cols.length]};--r:${(Math.random() * 900 - 450) | 0}deg;animation-duration:${(2.4 + Math.random() * 2.2).toFixed(2)}s;animation-delay:${(Math.random() * 0.9).toFixed(2)}s`; cf.appendChild(i); }
-  $('rts').hidden = true; $('sentov').hidden = false; buzz([10, 40, 10]);
+  $('rts').hidden = true; buzz([10, 40, 10]);
+  if (window.UI && UI.sent) return UI.sent();
+  $('sentov').hidden = false;
 }
 $('sentBack').onclick = () => { $('sentov').hidden = true; };
 $('sentAgain').onclick = () => { $('sentov').hidden = true; location.reload(); };
@@ -866,10 +877,12 @@ async function prepare(file, knownDur, isPro) {
     if ($('oos').hidden) setTimeout(() => { if (ready && $('s-you').classList.contains('on')) go('s-go'); }, 1100);
     nextBtn.disabled = false; nextBtn.textContent = 'Next: decorate';
     trySwap();
+    if (window.UI && UI.prepDone) UI.prepDone(true);
   } catch (err) {
     console.error(err);
     $('pst').textContent = 'Hmm, that didn\'t work'; $('prev').classList.remove('busy'); $('prev').classList.add('err'); $('mkerr').hidden = false;
     nextBtn.textContent = 'Record yourself first';
+    if (window.UI && UI.prepDone) UI.prepDone(false, err && err.message);
     console.error(err); $('pnote').textContent = 'Details: ' + (err && err.message || err) + (segErr ? ' / ' + segErr : '') + ` / frames ${frames.length}`;
     msg({ long: 'Keep it under 40 seconds, short and sweet works best.', noperson: 'We couldn\'t spot anyone in that video. Try recording them head to toe.', video: 'That video format couldn\'t be opened. Try another one.' }[err.message]
       || 'Hmm, something went wrong getting it ready. Check your internet and try again.');
@@ -1047,7 +1060,7 @@ let segTs = 0, camStream = null, facing = 'user', rec = null, chunks = [], recT0
 let filmMode = 'self';
 let filmIntro = false;
 function setMode(m) {
-  filmMode = m; facing = m === 'self' ? 'user' : 'environment'; lensIdx = 0; voiceOn = m === 'self';
+  filmMode = m; facing = m === 'self' ? 'user' : 'environment'; lensIdx = 0; voiceOn = m === 'self' && window.SOUND !== false;
   $('cmode').classList.toggle('me', m === 'self');
   $('cmode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
   openCam();
@@ -1074,7 +1087,7 @@ const TIPS = {
   },
 };
 const tipT = k => TIPS[filmMode][k];
-$('cClose').onclick = () => { closeCam(); if (!$('prev').classList.contains('busy')) go(ready ? 's-go' : 's-cam'); };
+$('cClose').onclick = () => { closeCam(); if (window.UI && UI.camClosed) return UI.camClosed(); if (!$('prev').classList.contains('busy')) go(ready ? 's-go' : 's-cam'); };
 $('goBack').onclick = () => { editFromGo = true; go('s-gift'); };
 $('cVoice').onclick = () => { voiceOn = !voiceOn; $('cVoice').textContent = voiceOn ? 'Voice on' : 'Voice off'; if (!voiceOn && 'speechSynthesis' in window) speechSynthesis.cancel(); lastSaid = ''; };
 $('cLens').onclick = () => { if (rec || !backCams.length) return; lensIdx = (lensIdx + 1) % backCams.length; openCam(); };
@@ -1085,7 +1098,7 @@ $('cFlip').onclick = () => { if (rec || counting) return; flipBlur(); facing = f
 const consentOK = () => { try { return !!localStorage.getItem('arcard-ok'); } catch { return true; } };
 const consentYes = () => { try { localStorage.setItem('arcard-ok', '1'); } catch {} $('cOk').hidden = true; buzz(8); startRec(); };
 $('cOkY').onclick = consentYes; $('cOkN').onclick = consentYes;
-$('shut').onclick = () => (buzz(15), 0) || rec ? stopRec() : (!counting && filmMode === 'helper' && !consentOK()) ? ($('cOk').hidden = false) : counting ? (counting = false, cap.classList.remove('cnt'), ctip.textContent = 'Cancelled. Tap record when you\'re ready') : filmMode === 'helper' ? startRec() : countdown(10);
+$('shut').onclick = () => (buzz(15), 0) || rec ? stopRec() : (!counting && filmMode === 'helper' && !consentOK()) ? ($('cOk').hidden = false) : counting ? (counting = false, cap.classList.remove('cnt'), ctip.textContent = 'Cancelled. Tap record when you\'re ready') : filmMode === 'helper' ? startRec() : countdown(window.CNT || 10);
 addEventListener('resize', () => cap.style.display === 'block' && drawGuide());
 
 // Chrome on Android reads width/height in the camera sensor's own (landscape) terms,
@@ -1254,7 +1267,7 @@ function check(seg) {
       if (lightBad === 'dark' && performance.now() - lightSince > 900) w = tipT('dark');
     }
     warn(w);
-    cap.classList.toggle('flag', !!flag);
+    cap.classList.toggle('flag', !!flag); cap.classList.toggle('inshot', n >= 200 && !f);
     if (w && filmMode === 'self' && !rec) say(w);   // never talk over the recording
   }, crop);
 }
@@ -1262,6 +1275,14 @@ function check(seg) {
 // Tapping record gives you 10 seconds to walk into place. When we can already see you
 // standing still, a short 3-2-1 is enough.
 function speak(t) { if (voiceOn && 'speechSynthesis' in window) { speechSynthesis.cancel(); speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(t), { lang: 'en-GB' })); } }
+function chime() {
+  if (!voiceOn) return;
+  try { const ac = new (window.AudioContext || window.webkitAudioContext)(), t = ac.currentTime;
+    [880, 1318.5].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; o.type = 'sine';
+      g.gain.setValueAtTime(0.0001, t + i * 0.12); g.gain.exponentialRampToValueAtTime(0.25, t + i * 0.12 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.12 + 0.5);
+      o.connect(g).connect(ac.destination); o.start(t + i * 0.12); o.stop(t + i * 0.12 + 0.55); });
+    setTimeout(() => ac.close(), 1200); } catch {}
+}
 async function countdown(secs = 3) {
   if (counting || rec || !camStream) return;
   counting = true; cap.classList.add('cnt');
@@ -1274,7 +1295,7 @@ async function countdown(secs = 3) {
     await new Promise(r => setTimeout(r, 1000));
     if (!counting) { cnum.textContent = ''; return; }
   }
-  cnum.textContent = ''; counting = false; cap.classList.remove('cnt'); startRec();
+  cnum.textContent = ''; counting = false; cap.classList.remove('cnt'); chime(); startRec();
 }
 function startRec() {
   const type = ['video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
@@ -1312,6 +1333,7 @@ function startRec() {
 let revBlob = null, revDur = 0, revMirror = false, bgPrep = false;
 function review(blob, dur, mirror) {
   revBlob = blob; revDur = dur; revMirror = mirror; go('s-you');
+  if (window.UI && UI.review) { UI.review(blob, dur, mirror); return; }
   $('revD').textContent = dur ? `0:${String(Math.round(Math.min(dur, 59))).padStart(2, '0')}` : '';
   const r = $('rev'), v = $('revV');
   r.className = mirror ? 'mirror' : ''; r.hidden = false;
@@ -1360,7 +1382,8 @@ function stopRec() { if (rec && rec.state === 'recording') { buzz([12, 60, 12]);
 let xrOK = false;
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-ar').then(s => { xrOK = s; }).catch(() => {});
 // only said when someone actually tries to preview
-function noAR() { $('msg2').textContent = 'This phone can\'t show it in the room yet. Try Chrome on an Android phone.'; }
+function noAR() {
+  if (window.UI && UI.noAR) UI.noAR(); $('msg2').textContent = 'This phone can\'t show it in the room yet. Try Chrome on an Android phone.'; }
 
 startBtn.addEventListener('click', async () => { if (!ready) return; if (G.id) { if (!(await groupPrep(startBtn))) return; } else G.on = false; openEnvelopeScreen(); });
 
@@ -1378,11 +1401,12 @@ function openEnvelopeScreen() {
   ['envl', 'ebody', 'ecard', 'eflap', 'ohd', 'opill', 'oOpen', 'obloom', 'oglow', 'eshadow'].forEach(id => { const el = $(id); el.getAnimations().forEach(x => x.cancel()); });
   $('envl').classList.remove('go'); $('oOpen').disabled = false; $('oOpen').textContent = 'Turn on camera';
   go('s-open');
+  if (window.UI && UI.recvOpen) UI.recvOpen();
 }
 // Watch without the camera: for phones with no AR, or anyone who'd rather not. The person
 // plays on a soft backdrop, then the gift and thanks screen as usual.
 $('oWatch').onclick = () => {
-  const src = G.on && G.mem[0] && G.mem[0].video ? G.mem[0].video.src : video && video.src; if (!src) return;
+  const src = G.on && G.mem[0] && G.mem[0].v ? G.mem[0].v.src : video && video.src; if (!src) return;
   const wv = $('wv'); wv.src = src; wv.currentTime = 0; wv.muted = false; $('watch').hidden = false; $('watch').classList.add('soft');
   wv.play().catch(() => { wv.muted = true; wv.play().catch(() => {}); });
   wv.onended = () => { $('watch').hidden = true; $('watch').classList.remove('soft'); showThanks(); };
@@ -2286,7 +2310,7 @@ function openGift() {
   const note = $('gnote').value.trim(); $('gNote').textContent = note; $('gNote').hidden = !note;
   $('gCode').textContent = giftCode; $('gWhere2').textContent = `Works at lots of ${(GIFTS[st.gift].name || '').toLowerCase()} places`;
   $('gClaim').textContent = 'Show at the till'; $('gClaim').disabled = false;
-  setTimeout(() => $('gcard').classList.add('on'), 1900);
+  setTimeout(() => { $('gcard').classList.add('on'); if (window.UI && UI.gift) UI.gift(); }, 1900);
 }
 // closing before claiming the gift: a clear box and button, once
 let leaveAsked = false;
@@ -2339,7 +2363,7 @@ async function startAR() {
   session.addEventListener('select', place);
   session.addEventListener('end', () => {
     stopARRec(); ov.style.display = 'none'; if (video) video.pause(); G.mem.forEach(m => m.v.pause()); hitSrc = null; hitSide = []; session = null; renderer.setAnimationLoop(null);
-    $('gcard').classList.remove('on'); if (placed) showThanks(); else go('s-go');
+    $('gcard').classList.remove('on'); if (placed) showThanks(); else { go('s-go'); if (window.UI && UI.arEnded) UI.arEnded(); }
     if (!G.recv) setTimeout(trySwap, 300);
   });
   renderer.setAnimationLoop(render);
@@ -2486,6 +2510,7 @@ function showThanks() {
   if (hasGift) { $('tVchT').textContent = `${amtT()} ${GIFTS[st.gift].name.toLowerCase()} gift`; $('tVchC').textContent = giftCode; }
   $('tSave').hidden = !(arClip || (!G.recv && (srcOriginal || srcFile)));
   go('s-thanks');
+  if (window.UI && UI.thanks) UI.thanks();
 }
 const tsHide = () => { $('tsBg').classList.remove('on'); $('tsSh').classList.remove('on'); setTimeout(() => { $('tsBg').hidden = true; $('tsSh').hidden = true; }, 420); };
 $('tThanks').onclick = () => { buzz(8); $('tsBg').hidden = false; $('tsSh').hidden = false; void $('tsSh').offsetWidth; $('tsBg').classList.add('on'); $('tsSh').classList.add('on'); };
@@ -3069,6 +3094,22 @@ async function startRecv() {
     $('ocam').textContent = `Your camera shows ${groupNames() || 'them'} in your room. Nothing is recorded or sent.`;
   } catch (e) { console.error(e); $('ocam').textContent = 'We couldn\'t open it just now.'; oo.textContent = e.message === 'not ready' ? 'Not quite ready. Try again in a minute' : /not found/.test(e.message) ? 'This has expired' : 'Try again'; oo.disabled = false; oo.onclick = () => location.reload(); }
 }
+// The new screens (ui/ui.js) drive the app through this handle. The old screens stay
+// in the page only because parts of the engine still write to them; they are never shown.
+window.ENG = {
+  st, G, QS, FREE, OCC, GIFTS, AMTS, GIFT_FOR, PRICE, GIFT_FEE, money, HEAD,
+  get ready() { return ready; }, get trim() { return trim; }, get video() { return video; }, get stats() { return stats; },
+  get coverURL() { return coverURL; }, get giftCode() { return giftCode; }, get revBlob() { return revBlob; },
+  get filmMode() { return filmMode; }, get voiceOn() { return voiceOn; }, setVoice(b) { window.SOUND = b; voiceOn = b && filmMode === 'self'; },
+  openFilm, closeCam, makeTwin: (b, d) => { bgPrep = true; return makeTwin(b, d); }, sendCard, refreshCover, setHeight, summary,
+  untrim() { if (!video) return; trim = { tin: 0, tout: video.dur }; summary(); },
+  preview() { startBtn.click(); },
+  open() { openEnvelope(); },
+  watch() { $('oWatch').click(); },
+  exitAR() { if (session) session.end(); },
+  pause() { if (!video) return; if (video.paused) video.play().catch(() => {}); else video.pause(); },
+  idea() { const L = IDEAS[st.occ] || IDEAS.justbecause; ENG._i = ((ENG._i ?? -1) + 1) % L.length; return L[ENG._i]; },
+};
 if (G.join) startJoin();
 else if (G.recv) startRecv();
 // test hook for the automated checks (only with ?selftest=1)
