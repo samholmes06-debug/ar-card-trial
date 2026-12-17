@@ -3,13 +3,14 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=92';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=92';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=92';
-import { estimateHeight } from './size.js?v=92';
-import { cleanVoice, prefetchClean } from './clean.js?v=92';
-import { meterBox, meterAvg, meterLight, shadowPose, shadowStrength, sideLight, relightAmount, castAmount } from './real.js?v=92';
-import { startDepth, bodyShape, roomDepth, depthState } from './depth.js?v=92';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=93';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=93';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=93';
+import { estimateHeight } from './size.js?v=93';
+import { cleanVoice, prefetchClean } from './clean.js?v=93';
+import { meterBox, meterAvg, meterLight, shadowPose, shadowStrength, sideLight, relightAmount, castAmount } from './real.js?v=93';
+import { startDepth, bodyShape, roomDepth, depthState } from './depth.js?v=93';
+import { TUNE, buildTune } from './tune.js?v=93';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -1706,9 +1707,9 @@ function buildWorld() {
   // the person is what made them look like they were hovering.
   const fy = 1 - s.bot, fg = new THREE.PlaneGeometry(W, 0.8); fg.translate(person.position.x, 0, 0); fg.rotateX(-Math.PI / 2);
   const fmat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: vt }, mask: { value: maskTex }, fy: { value: fy }, dv: { value: 0.06 / H }, sx: { value: 1 / W }, op: { value: 1 }, sc: { value: new THREE.Vector3(0.05, 0.045, 0.04) }, ...occU },
+    uniforms: { map: { value: vt }, mask: { value: maskTex }, fy: { value: fy }, dv: { value: 0.06 / H }, sx: { value: 1 / W }, op: { value: 1 }, sf: { value: 1 }, sc: { value: new THREE.Vector3(0.05, 0.045, 0.04) }, ...occU },
     vertexShader: VS_OCC,
-    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform float fy; uniform float dv; uniform float sx; uniform float op; uniform vec3 sc; varying vec2 vUv; varying float vOccZ;
+    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform float fy; uniform float dv; uniform float sx; uniform float op; uniform float sf; uniform vec3 sc; varying vec2 vUv; varying float vOccZ;
       ${OCC_DECL}
       float al(vec2 uv){
         #if defined(ALPHA)
@@ -1736,10 +1737,10 @@ function buildWorld() {
       void main(){
         float z = (0.5 - vUv.y) * 0.8;              // metres in front (+) / behind (-) the person
         // contact: mostly hidden under the sole, peeking out just around it
-        float c = smoothstep(0.05, 0.6, footX(vUv.x, 0.03)) * footZ(z, -0.08, 0.0, 0.03);
+        float c = smoothstep(0.05, 0.6, footX(vUv.x, 0.03 * sf)) * footZ(z, -0.08, 0.0, 0.03 * sf);
         // a soft pool where the body blocks light from the room near the floor
-        float o = footX(vUv.x, 0.12) * footZ(z, -0.12, 0.06, 0.09);
-        float a = clamp(c * 0.32 + o * 0.38, 0.0, 0.5) * op * (1.0 - occAmt(vOccZ));
+        float o = footX(vUv.x, 0.12 * sf) * footZ(z, -0.12, 0.06, 0.09 * sf);
+        float a = clamp(c * 0.32 + o * 0.38, 0.0, 0.5 * max(1.0, op)) * op * (1.0 - occAmt(vOccZ));
         if (a < 0.004) discard;
         gl_FragColor = vec4(sc, a);                  // a deep tint of the room, never flat grey
       }`,
@@ -1751,9 +1752,9 @@ function buildWorld() {
   // room's main light. Sharp at the feet and blurring as it stretches away, like a real shadow.
   const cg = new THREE.PlaneGeometry(W, H); cg.translate(person.position.x, H / 2, 0); cg.rotateX(-Math.PI / 2);
   const cmat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: vt }, mask: { value: maskTex }, op: { value: 0 }, ...occU },
+    uniforms: { map: { value: vt }, mask: { value: maskTex }, op: { value: 0 }, sf: { value: 1 }, ...occU },
     vertexShader: VS_OCC,
-    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform float op; varying vec2 vUv; varying float vOccZ;
+    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform float op; uniform float sf; varying vec2 vUv; varying float vOccZ;
       ${OCC_DECL}
       float al(vec2 uv){
         #if defined(ALPHA)
@@ -1767,7 +1768,7 @@ function buildWorld() {
       void main(){
         // a lamp is a big light, not a point: the shadow is fairly sharp at the feet and goes
         // very soft and faint as it stretches away, so it never reads as a cut-out of the body
-        float r = 0.01 + 0.11 * vUv.y, s = 0.0;
+        float r = (0.01 + 0.11 * vUv.y) * sf, s = 0.0;
         for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) s += al(vUv + vec2(float(i) * r * 0.5, float(j) * r * 0.6));
         float f = 1.0 - vUv.y;
         float a = smoothstep(0.1, 0.9, s / 25.0) * op * f * f * (1.0 - occAmt(vOccZ));
@@ -2531,6 +2532,19 @@ $('gClose').onclick = () => { $('gcard').classList.remove('on'); if (envelope &&
 // ---------- session ----------
 const ov = $('ov'), tip = $('tip');
 ov.addEventListener('beforexrselect', e => e.preventDefault());
+buildTune(ov, () => {
+  const s = {}, f = v => Math.round(v * 100) / 100;
+  s.room = meter.ok ? f(meter.kS) : 'n/a';
+  if (meter.ok) s.tint = [meter.col.x, meter.col.y, meter.col.z].map(f).join('/');
+  const dl = roomLight && roomLight.parent && roomLight.directionalLight;
+  s.light = dl && dl.intensity > 0 ? `${f(dl.intensity)} up ${f(dl.position.clone().normalize().y)}` : 'none';
+  s.side = meter.ok ? f(meter.sx) : 'n/a';
+  s.cast = shadowCast ? f(shadowCast.op) : 0;
+  s.depth = room.depth ? 'sensor' : (occU.dOn.value > 1.5 ? 'AI ' + Math.round(ai.ms) + 'ms' : 'off');
+  const d = depthState(); s.ai = d.ok ? d.ep : (d.failed ? 'failed' : 'loading');
+  s.body = body ? `${body.ready}/${body.n}` : '-';
+  return s;
+});
 
 async function startAR() {
   if (!renderer) initThree();
@@ -2775,7 +2789,10 @@ function meterTick(frame, view) {
   } catch (e) { meter.bind = null; meter.rt = null; meter.ok = false; meter.last = now + 1e9; console.warn('room meter off', e); }
 }
 const _lt = new THREE.Vector3();
-function lightTarget() {
+function lightTarget() { return tuned(lightAuto()); }
+// the tuning panel scales brightness and how far the colour moves towards the room's
+function tuned(v) { const m = (v.x + v.y + v.z) / 3 || 1; return v.set(m + (v.x - m) * TUNE.col, m + (v.y - m) * TUNE.col, m + (v.z - m) * TUNE.col).multiplyScalar(TUNE.bright); }
+function lightAuto() {
   if (meter.ok) return _lt.set(meter.k * meter.col.x, meter.k * meter.col.y, meter.k * meter.col.z);
   _lt.set(lightK, lightK, lightK);
   if (roomLight && roomLight.parent) {
@@ -2800,8 +2817,8 @@ function shadowTick() {
   const p = shadowPose(dir.x, dir.y, dir.z);
   c.g.rotation.y = p.rot; c.m.scale.z += (p.len - c.m.scale.z) * 0.05;
   // dim rooms: the camera brightens everything, so shadows read lighter
-  const target = strength * (meter.ok ? Math.min(1, 0.55 + meter.kS) : 1);
-  c.op += (target - c.op) * 0.05; c.m.material.uniforms.op.value = c.op;
+  const target = strength * TUNE.cast * (meter.ok ? Math.min(1, 0.55 + meter.kS) : 1);
+  c.op += (target - c.op) * 0.05; c.m.material.uniforms.op.value = c.op; c.m.material.uniforms.sf.value = TUNE.soft;
 }
 // ---------- light their body from the lamp side ----------
 // The light's direction comes from the phone's light estimate when it has one, otherwise from
@@ -2811,7 +2828,7 @@ const _lw = new THREE.Vector3(), _lq = new THREE.Quaternion(), _lc = new THREE.V
 let bodyT = 0, bodyTex = null;
 function relightTick() {
   const u = person && person.material.uniforms; if (!u || !u.lAmt) return;
-  if (footShadow) footShadow.material.uniforms.sc.value.set(0.05, 0.045, 0.04).multiply(meter.ok ? meter.col : _lc);
+  if (footShadow) { const fu = footShadow.material.uniforms; fu.sc.value.set(0.05, 0.045, 0.04).multiply(meter.ok ? meter.col : _lc); fu.op.value = TUNE.dark; fu.sf.value = TUNE.soft; }
   if (!RELIGHT) { u.lAmt.value = 0; return; }
   let amt = 0.25, local = false;
   _lc.set(1, 1, 1);
@@ -2828,7 +2845,7 @@ function relightTick() {
   } else _lw.set(-0.35, 1, 0.5);
   if (!local) { person.getWorldQuaternion(_lq); _lw.applyQuaternion(_lq.invert()); }
   _lw.normalize(); u.lDir.value.lerp(_lw, 0.05).normalize(); u.lCol.value.lerp(_lc, 0.05);
-  u.lAmt.value += (amt - u.lAmt.value) * 0.05;
+  u.lAmt.value += (amt * TUNE.lamp - u.lAmt.value) * 0.05;
   // the body shape, as frames come in from the depth model
   u.nT.value = video ? video.currentTime : 0;
   if (body && body.data && body.ready) {
