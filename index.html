@@ -990,6 +990,76 @@ h1{letter-spacing:-.025em}
 #ov .gc #gWhereB{width:auto;min-height:0;margin:0;padding:0;background:none;border:0;color:#2B1A3A;font:700 13px 'DM Sans',sans-serif;text-decoration:underline;display:inline}
 #gcard .gcode span{flex:none}
 .twhere{font-size:14px;text-decoration:underline;margin:4px 0 0;padding:0}
+
+/* v81 camera: dottio's own camera screen */
+body.nui #cap{background:#FFFCF8}
+#camui .cv2{position:relative;width:390px;background:transparent;font-family:'DM Sans',system-ui,sans-serif;color:#2B1A3A}
+#camui .cv2 button,#camui .uish,#camui .uish-bg{pointer-events:auto}
+.cv2 button{font:inherit;color:inherit;border:none;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cv2-hd{position:absolute;top:12px;left:18px;right:18px;display:flex;align-items:center;gap:14px;background:#FFFCF8}
+.cv2-back{width:44px;height:44px;border-radius:50%;background:#fff!important;border:1px solid #ECE6EE!important;display:grid;place-items:center;flex:none;transition:opacity .2s}
+.cv2-prog{flex:1}.cv2-bars{display:flex;gap:6px}.cv2-bars i{flex:1;height:5px;border-radius:3px;background:#EEE7EF}.cv2-bars i.on{background:#F2475F}
+.cv2-prog small{display:block;margin-top:7px;font-size:12.5px;font-weight:600;color:#6b5d74}
+.cv2-vf{position:absolute;left:12px;right:12px;top:72px;bottom:206px;border-radius:30px;box-shadow:0 0 0 1px #2b1a3a0d}
+.cv2-vf .cr{position:absolute;width:34px;height:34px;border:3px solid #fff;opacity:.9;transition:opacity .3s}
+.cv2-vf .cr.a{top:16px;left:16px;border-right:0;border-bottom:0;border-radius:12px 0 0 0}
+.cv2-vf .cr.b{top:16px;right:16px;border-left:0;border-bottom:0;border-radius:0 12px 0 0}
+.cv2-vf .cr.c{bottom:16px;left:16px;border-right:0;border-top:0;border-radius:0 0 0 12px}
+.cv2-vf .cr.d{bottom:16px;right:16px;border-left:0;border-top:0;border-radius:0 0 12px 0}
+.cv2[data-s=rec] .cr{opacity:0}
+.cv2-pill,.cv2-chip{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;background:#FFFCF8!important;border-radius:22px;padding:10px 16px 10px 14px;font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:9px;box-shadow:0 6px 18px #2b1a3a26}
+.cv2-pill{bottom:28px;transition:opacity .2s}.cv2-pill[hidden],.cv2-chip[hidden]{display:none}
+.cv2 .cv2-chip{top:20px;font-size:14px;padding:9px 12px 9px 16px}
+#cap #camui svg{opacity:1!important}#cap #camui svg *{stroke:inherit!important;fill:none!important}
+.cv2[data-s=rec] .cv2-pill{bottom:auto;top:20px;padding:8px 14px}
+.cv2-pill .dot{width:10px;height:10px;border-radius:50%;background:#FDB52F;box-shadow:0 0 0 4px #FDB52F33;flex:none}
+.cv2-pill[data-tone=ok] .dot{background:#4FC488;box-shadow:0 0 0 4px #4FC48833}
+.cv2-pill[data-tone=rec] .dot{background:#F2475F;box-shadow:0 0 0 4px #F2475F33;animation:cv2blink 1.2s ease-in-out infinite}
+.cv2-pill[data-tone=flag]{background:#F2475F!important;color:#fff}.cv2-pill[data-tone=flag] .dot{background:#fff;box-shadow:none}
+@keyframes cv2blink{50%{opacity:.35}}
+.cv2-big{position:absolute;left:16px;right:16px;top:16px;background:#FFFCF8;border-radius:22px;padding:16px 18px;box-shadow:0 8px 24px #2b1a3a33}
+.cv2-big[hidden],.cv2-num[hidden]{display:none}
+.cv2-big small{display:block;font-size:12.5px;font-weight:700;color:#6b5d74;letter-spacing:.3px;margin-bottom:6px}
+.cv2-big p{margin:0!important;font:700 27px/1.15 'Bricolage Grotesque',sans-serif;letter-spacing:-.3px}
+.cv2-num{position:absolute;left:0;right:0;top:50%;transform:translateY(-40%);text-align:center;font:800 150px/1 'Bricolage Grotesque',sans-serif;color:#fff;text-shadow:0 6px 30px #2b1a3a66}
+.cv2-num em{color:#F2475F;font-style:normal}
+.cv2-deck{position:absolute;left:0;right:0;bottom:0;height:206px;padding:16px 20px 0;box-sizing:border-box}
+.cv2-deck>[hidden]{display:none}
+.cv2-seg{display:flex;background:#F1ECF3;border-radius:24px;padding:4px;margin:0 auto;width:268px;box-sizing:border-box}
+.cv2-seg.wide{width:100%}
+.cv2-seg button{flex:1;text-align:center;padding:9px 0!important;border-radius:20px;font-size:14.5px;font-weight:600;color:#6b5d74!important;transition:background .2s}
+.cv2-seg button.on{background:#fff;color:#2B1A3A!important;box-shadow:0 2px 6px #2b1a3a1a}
+.cv2-row{display:flex;align-items:center;justify-content:space-between;margin-top:20px;padding:0 14px}
+.cv2-tool{width:64px;text-align:center;font-size:12.5px!important;font-weight:600!important;color:#6b5d74!important;display:block}
+.cv2-tool .ic{width:52px;height:52px;margin:0 auto 6px;border-radius:50%;background:#fff;border:1px solid #ECE6EE;display:grid;place-items:center;position:relative;box-sizing:border-box}
+.cv2-tool.sel .ic{background:#FEF3D6;border-color:#FDB52F}
+.cv2-tool .badge{position:absolute;top:-4px;right:-6px;background:#2B1A3A;color:#fff;font-size:11px;font-weight:700;border-radius:10px;padding:2px 6px}
+.cv2-shut{width:86px;height:86px;border-radius:50%;border:4px solid #F2475F!important;display:grid!important;place-items:center;background:#fff!important;box-sizing:border-box;transition:transform .15s}
+.cv2-shut:active{transform:scale(.94)}
+.cv2-shut i{width:66px;height:66px;border-radius:50%;background:#F2475F;display:block}
+.cv2-shut.stop i{width:30px;height:30px;border-radius:8px}
+.cv2-count{text-align:center}.cv2-count p{margin:6px 0 0!important;color:#6b5d74;font-weight:600;font-size:14.5px}
+.cv2-cancel{margin-top:24px;height:48px;padding:0 26px!important;border-radius:24px;background:#fff!important;border:1px solid #ECE6EE!important;font-size:15.5px!important;font-weight:700!important}
+.cv2-rec{text-align:center}
+.cv2-recbar{display:flex;align-items:center;gap:12px;font-weight:700;font-size:15px;margin:2px 6px 22px}
+.cv2-recbar .max{color:#6b5d74}.cv2-recbar .track{flex:1;height:6px;border-radius:3px;background:#EEE7EF;overflow:hidden}.cv2-recbar .track i{display:block;height:100%;width:0;background:#F2475F}
+.cv2-rec .cv2-shut{margin:0 auto}
+.cv2-ideas,.cv2-opts{display:flex;flex-direction:column;gap:10px}
+.cv2-ideas button,.cv2-opts button{font:inherit;color:#2B1A3A;border:none;background:none;padding:0;text-align:left;cursor:pointer}
+.cv2-idea{border-radius:18px;padding:14px 16px!important;display:flex;gap:12px;align-items:flex-start;border:2px solid transparent!important;position:relative}
+.cv2-idea.sel{border-color:#F2475F!important}
+.cv2-idea .ii{width:36px;height:36px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none}
+.cv2-idea .tx b{display:block;font-size:15px}.cv2-idea .tx span{font-size:14px;color:#4b3d56;line-height:1.35}
+.cv2-idea .tk{position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;background:#F2475F;display:none;place-items:center}
+.cv2-idea .tk{width:22px!important;height:22px!important;padding:0!important;min-width:0!important;box-sizing:border-box}
+.cv2-opts .cv2-seg button{text-align:center!important}
+.cv2-idea.sel .tk{display:grid}.cv2-idea.sel .tx{padding-right:18px}
+.cv2-more{align-self:center;font-weight:700!important;font-size:15px!important;text-decoration:underline;text-underline-offset:3px;height:36px;order:9}
+.cv2-switch{display:flex;align-items:center;gap:14px;padding:14px 0!important}
+.cv2-switch span{flex:1}.cv2-switch b{display:block;font-size:15.5px}.cv2-switch small{display:block;font-size:13.5px;color:#6b5d74;margin-top:2px}
+.cv2-switch i{width:48px;height:28px;border-radius:14px;background:#DCD4E0;position:relative;flex:none;transition:background .2s}
+.cv2-switch i:after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:left .2s}
+.cv2-switch[aria-checked=true] i{background:#4FC488}.cv2-switch[aria-checked=true] i:after{left:23px}
 </style>
 <style id="v79">
 /* v79: every page comes from the mock-ups (ui/ui.js). The old prototype's screens stay in
@@ -1044,7 +1114,7 @@ body.nui #watch.uiw #wv{position:absolute;inset:0;width:100%;height:100%;object-
     <button class="cta line wline" data-go="s-how">See how it works</button>
     <p class="wprice">Every dottio is £2.99. Add a gift for a little more.</p>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver" id="ver">Trial, Version 80 (dottio)</span>
+    <span class="ver" id="ver">Trial, Version 81 (dottio)</span>
   </div>
 </section>
 
@@ -1410,7 +1480,7 @@ body.nui #watch.uiw #wv{position:absolute;inset:0;width:100%;height:100%;object-
 // test builds only: if something breaks while loading, show what, so a blank page can be reported
 addEventListener('error', e => { if (!(e instanceof ErrorEvent) || document.getElementById('jserr')) return; const d = document.createElement('div'); d.id = 'jserr'; d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;padding:12px 14px;border-radius:16px;background:#2B1A3A;color:#fff;font:600 13px/1.4 system-ui,sans-serif'; d.textContent = 'Something went wrong: ' + (e.message || 'a file did not load') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''); document.body.append(d); }, true);
 </script>
-<script type="module" src="./app.js?v=80"></script>
-<script type="module" src="./ui/ui.js?v=80"></script>
+<script type="module" src="./app.js?v=81"></script>
+<script type="module" src="./ui/ui.js?v=81"></script>
 </body>
 </html>

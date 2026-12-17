@@ -3,10 +3,10 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=80';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=80';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=80';
-import { estimateHeight } from './size.js?v=80';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=81';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=81';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=81';
+import { estimateHeight } from './size.js?v=81';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -1177,7 +1177,7 @@ function closeCam() { if (rec) { rec.onstop = null; rec.stop(); rec = null; } co
 // The camera may hand us a landscape picture. We show it filling the screen and
 // record exactly the part you see, so the outline always matches the recording.
 function cropRect() {
-  const vw = cv.videoWidth, vh = cv.videoHeight, sa = innerWidth / innerHeight;
+  const vw = cv.videoWidth, vh = cv.videoHeight, sa = cv.clientWidth && cv.clientHeight ? cv.clientWidth / cv.clientHeight : innerWidth / innerHeight;
   let sw = vw, sh = vh;
   if (vw / vh > sa) sw = vh * sa; else sh = vw / sa;
   return { sx: (vw - sw) / 2, sy: (vh - sh) / 2, sw, sh };

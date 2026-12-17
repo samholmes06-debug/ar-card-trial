@@ -2,10 +2,10 @@
 // (ui/screens.js, made by ui/gen/build.py). This file only puts in the real names, numbers
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
-import { SCREENS } from './screens.js?v=80';
-import { SAY } from '../place.js?v=80';
+import { SCREENS } from './screens.js?v=81';
+import { SAY } from '../place.js?v=81';
 
-const VER = 'v80';
+const VER = 'v81';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -261,96 +261,189 @@ WIRE.lckmo2 = r => {
   on(r, 'Upload a video instead', () => $('uipick').click());
 };
 
-// ---------- camera (the mock-up pages drawn over the live camera) ----------
-const cap = $('cap'), camui = $('camui');
-let camState = '', camT0 = 0, camTimer = 0, idea = null;
+// ---------- camera: dottio's own camera screen (Sam chose this design, 17 Dec) ----------
+// Same header and step bar as the screens around it, the camera in a rounded window on
+// the cream page, and every control on a solid deck underneath, never over your face.
+const cap = $('cap'), camui = $('camui'), cv = $('cv');
+let camState = '', camT0 = 0, camTimer = 0, idea = null, ideaPage = 0, CV = null;
+const ICON = {
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 3h5"/>',
+  spark: '<path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/>',
+  heart: '<path d="M12 19s-7-4.4-7-9.3A3.8 3.8 0 0 1 12 7.6a3.8 3.8 0 0 1 7 2.1C19 14.6 12 19 12 19z"/>',
+  clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  smile: '<circle cx="12" cy="12" r="8"/><path d="M9 14.5c1.6 1.6 4.4 1.6 6 0M9.5 10h0M14.5 10h0"/>',
+  chat: '<path d="M5 6h14v9H10l-4 3v-3H5z"/>',
+  gift: '<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M3 9h18M12 9c-2-5-6-4-5-1M12 9c2-5 6-4 5-1"/>',
+  x: '<path d="M7 7l10 10M17 7L7 17"/>',
+  tick: '<path d="M6 12.5l4 4 8-9"/>',
+};
+const svg = (n, sz = 24, c = '#2B1A3A', w = 2) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
+// ways in, written for who it's for and the occasion. A start, never a script.
+function ideaList() {
+  const w = words(), W = w.who || 'Hey', o = E().st.occ;
+  const first = {
+    birthday: ['A birthday wish', `Happy birthday, ${W}! This year I really hope…`, 'gift'],
+    bigbirthday: ['A big birthday wish', `Happy birthday, ${W}! I can’t believe it’s…`, 'gift'],
+    mothersday: ['Why she’s the best', `${W}, I just wanted to say thank you for…`, 'heart'],
+    fathersday: ['Why he’s the best', `${W}, I just wanted to say thank you for…`, 'heart'],
+    christmas: ['A Christmas memory', `Do you remember the Christmas when…`, 'gift'],
+    newbaby: ['Hello to the baby', `Hello, little one! I can’t wait to…`, 'smile'],
+    wedding: ['A wish for you both', `I knew you two were right together when…`, 'heart'],
+    anniversary: ['A wish for you both', `I knew you two were right together when…`, 'heart'],
+    getwell: ['Something to lift them', `${W}, I’m thinking of you, and I wanted to say…`, 'smile'],
+    toughweek: ['Something to lift them', `${W}, I know it’s been a hard week, so…`, 'smile'],
+    thanks: ['Say what they did', `${W}, thank you so much for…`, 'heart'],
+    newhome: ['Their new place', `Congratulations on the new place! I can’t wait to…`, 'smile'],
+  }[o];
+  const L = [
+    ['A memory you share', `${W}, I keep thinking about the time we…`, 'heart'],
+    ['Why you wish you were there', `If I could be with you today, I’d…`, 'clock'],
+    ['Something to look forward to', `Next time I see you, we’re going to…`, 'arrow'],
+    ['What you love about them', `The thing I love most about you is…`, 'heart'],
+    ['A bit of your news', `Guess what happened this week…`, 'chat'],
+    ['Something you never say', `I don’t say it enough, but…`, 'smile'],
+  ];
+  if (first) L.unshift(first);
+  return L;
+}
+const PASTEL = ['#FBE8EC', '#E3F3FB', '#FEF3D6', '#E4F3E9', '#EFE7F7'];
 function openCamera() {
   stage.hidden = true; camState = '';
   try { localStorage.setItem('arcard-ok', '1'); } catch {}
   if (window.CNT == null) window.CNT = 5;
   E().openFilm();
+  buildCam();
   clearInterval(camTimer); camTimer = setInterval(camTick, 120); camTick();
 }
-UI.camClosed = () => { clearInterval(camTimer); camui.innerHTML = ''; show('lckmo2'); };
+function camReset() { clearInterval(camTimer); camui.innerHTML = ''; CV = null; cv.style.cssText = ''; }
+UI.camClosed = () => { camReset(); show('lckmo2'); };
+function buildCam() {
+  camui.innerHTML = `<div class="art"><div class="cv2">
+    <div class="cv2-hd"><button type="button" class="cv2-back" aria-label="Back">${svg('back', 22, '#2B1A3A', 2.2)}</button>
+      <div class="cv2-prog"><div class="cv2-bars"><i class="on"></i><i></i><i></i></div><small>Step 1 of 3 · Record</small></div></div>
+    <div class="cv2-vf"><i class="cr a"></i><i class="cr b"></i><i class="cr c"></i><i class="cr d"></i>
+      <button type="button" class="cv2-chip" hidden></button>
+      <div class="cv2-big" hidden><small>START WITH</small><p></p></div>
+      <div class="cv2-num" hidden></div>
+      <div class="cv2-pill" role="status"><span class="dot"></span><span class="t"></span></div></div>
+    <div class="cv2-deck">
+      <div class="cv2-ready"><div class="cv2-seg" role="radiogroup" aria-label="Who's being filmed"><button type="button" data-m="self">Me</button><button type="button" data-m="helper">Someone else</button></div>
+        <div class="cv2-row"><button type="button" class="cv2-tool t-timer"><span class="ic">${svg('timer')}<b class="badge"></b></span>Timer</button>
+          <button type="button" class="cv2-shut" aria-label="Start recording"><i></i></button>
+          <button type="button" class="cv2-tool t-idea"><span class="ic">${svg('spark')}</span>Ideas</button></div></div>
+      <div class="cv2-count" hidden><p></p><button type="button" class="cv2-cancel">Cancel</button></div>
+      <div class="cv2-rec" hidden><div class="cv2-recbar"><span class="now">0:00</span><div class="track"><i></i></div><span class="max">0:30</span></div>
+        <button type="button" class="cv2-shut stop" aria-label="Stop recording"><i></i></button></div>
+    </div></div></div>`;
+  const art = camui.firstElementChild, r = art.firstElementChild; fitArt(art);
+  const q = s => r.querySelector(s);
+  CV = { r, vf: q('.cv2-vf'), pill: q('.cv2-pill'), chip: q('.cv2-chip'), big: q('.cv2-big'), num: q('.cv2-num'), ready: q('.cv2-ready'), count: q('.cv2-count'), rec: q('.cv2-rec'), seg: q('.cv2-seg'), timer: q('.t-timer'), ideaB: q('.t-idea'), back: q('.cv2-back') };
+  CV.back.onclick = () => { if (!cap.classList.contains('rec')) $('cClose').click(); };
+  qa(r, '.cv2-shut').forEach(b => b.onclick = () => $('shut').click());
+  q('.cv2-cancel').onclick = () => $('shut').click();
+  qa(CV.seg, 'button').forEach(b => b.onclick = () => { if (E().filmMode === b.dataset.m) return; const m = $('cmode').querySelector(`[data-m="${b.dataset.m}"]`); if (m) m.click(); buzz(6); setTimeout(syncCam, 80); });
+  CV.timer.onclick = timerSheet;
+  CV.ideaB.onclick = ideaSheet;
+  CV.chip.onclick = () => { idea = null; buzz(6); syncCam(); };
+  syncCam();
+}
+// the live camera sits exactly in the window. What you see is what's recorded.
+function placeVid() {
+  if (!CV) return;
+  const b = CV.vf.getBoundingClientRect(), f = fitOf(), k = f ? f.k : 1;
+  cv.style.cssText = `position:absolute;left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px;inset:auto;border-radius:${30 * k}px;object-fit:cover;z-index:0`;
+  cv.style.left = b.left + 'px'; cv.style.top = b.top + 'px';
+}
+addEventListener('resize', () => setTimeout(placeVid, 50));
+function syncCam() {
+  if (!CV) return;
+  const e = E(), helper = e.filmMode === 'helper';
+  qa(CV.seg, 'button').forEach(b => { const on = b.dataset.m === (helper ? 'helper' : 'self'); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  CV.timer.style.visibility = helper ? 'hidden' : '';
+  CV.timer.querySelector('.badge').textContent = (window.CNT || 5) + 's';
+  CV.ideaB.classList.toggle('sel', !!idea);
+  CV.chip.hidden = !idea || camState !== 'ready';
+  if (idea) CV.chip.innerHTML = `Starting with: ${idea[0].toLowerCase()} ${svg('x', 16)}`;
+}
 function camTick() {
-  if (cap.style.display !== 'block') return;
-  const s = cap.classList.contains('rec') ? 'p1xuqi' : cap.classList.contains('cnt') ? 't2e37v' : '63nufl';
-  if (s !== camState) { camState = s; camT0 = performance.now(); drawCam(s); }
+  if (cap.style.display !== 'block' || !CV) return;
+  const s = cap.classList.contains('rec') ? 'rec' : cap.classList.contains('cnt') ? 'cnt' : 'ready';
+  if (s !== camState) { camState = s; camT0 = performance.now(); CV.r.dataset.s = s; CV.ready.hidden = s !== 'ready'; CV.count.hidden = s !== 'cnt'; CV.rec.hidden = s !== 'rec'; CV.back.style.opacity = s === 'rec' ? '.35' : ''; syncCam(); }
+  placeVid();
   updateCam();
 }
-function drawCam(key) {
-  const r = mount(camui, key);
-  r.style.background = 'transparent';
-  const slot = r.querySelector('[data-picture-slot]'); if (slot) slot.style.background = 'transparent';
-  photos(r);
-  fill(r);
-  const helper = E().filmMode === 'helper';
-  qa(r, 'button').forEach(b => { if (b.getAttribute('aria-label') === 'Close') on(r, b, () => $('cClose').click()); });
-  if (key === '63nufl') {
-    on(r, 'Need an idea?', () => { idea = E().idea(); updateCam(true); });
-    const [c5, c10] = [el(r, '5 s'), el(r, '10 s')];
-    if (window.CNT === 10) choose(c5, c10);
-    on(r, c5, () => { if (window.CNT !== 5) { choose(c10, c5); window.CNT = 5; } });
-    on(r, c10, () => { if (window.CNT !== 10) { choose(c5, c10); window.CNT = 10; } });
-    const snd = el(r, 'Sound cues on');
-    const setSnd = () => { const v = window.SOUND !== false; snd.lastChild.nodeValue = v ? 'Sound cues on' : 'Sound cues off'; snd.style.opacity = v ? '' : '.75'; };
-    on(r, snd, () => { E().setVoice(window.SOUND === false); setSnd(); }); setSnd();
-    const [me, them] = [el(r, 'Me'), el(r, 'Filming someone')];
-    if (helper) choose(me, them);
-    const mode = m => { const b = $('cmode').querySelector(`[data-m="${m}"]`); if (b) b.click(); setTimeout(() => { camState = ''; }, 60); };
-    on(r, me, () => { if (E().filmMode !== 'self') mode('self'); });
-    on(r, them, () => { if (E().filmMode !== 'helper') mode('helper'); });
-    if (helper) {
-      const tip = txtHas(r, 'Tap record, then step back'); if (tip) tip.innerHTML = 'Get them head to toe,<br>then tap record.';
-      c5.parentElement.parentElement.style.visibility = 'hidden';
-    }
-    on(r, 'Start recording', () => $('shut').click());
-  }
-  if (key === 'p1xuqi') on(r, 'Stop recording', () => $('shut').click());
-}
-// engine flags, in the mock-up's words
+// engine flags, in plain words
 function flagWords(t, helper) {
   if (!t) return '';
-  if (/feet/i.test(t)) return helper ? 'We can’t see their feet. Step back or tilt down.' : 'We can’t see your feet. Step back a little.';
-  if (/head/i.test(t)) return helper ? 'We can’t see their head. Step back or tilt up.' : 'We can’t see your head. Step back a little.';
-  if (/edge/i.test(t)) return helper ? 'Someone’s at the edge. Keep them in the middle.' : 'You’re at the edge. Move to the middle.';
+  if (/feet/i.test(t)) return helper ? 'Step back so their feet are in' : 'Step back so your feet are in';
+  if (/head/i.test(t)) return helper ? 'Tilt up so their head is in' : 'Step back so your head is in';
+  if (/edge/i.test(t)) return helper ? 'Keep them in the middle' : 'Move to the middle';
   return t;
 }
-function updateCam(force) {
-  const r = camui.querySelector('.art > div'); if (!r) return;
-  const e = E(), voice = e.voiceOn, helper = e.filmMode === 'helper';
-  if (camState === '63nufl') {
-    let b = r.querySelector('.uiidea');
-    if (idea && (force || !b)) { if (!b) { b = document.createElement('div'); b.className = 'uiidea'; r.append(b); } b.textContent = idea; b.onclick = () => { idea = null; b.remove(); }; }
+function setPill(text, tone) {
+  CV.pill.hidden = !text; if (!text) return;
+  CV.pill.querySelector('.t').textContent = text; CV.pill.dataset.tone = tone || 'wait';
+}
+function updateCam() {
+  const e = E(), helper = e.filmMode === 'helper';
+  const ins = cap.classList.contains('inshot'), flag = cap.classList.contains('flag') ? flagWords($('cwarn').textContent, helper) : '';
+  if (camState === 'ready') {
+    CV.big.hidden = true; CV.num.hidden = true;
+    if (flag) setPill(flag, 'wait');
+    else if (ins) setPill(helper ? 'They’re all in. Tap record' : 'You’re all in', 'ok');
+    else setPill(helper ? 'Get them head to toe, then tap record' : 'Prop me up, then step back', 'wait');
   }
-  if (camState === 't2e37v') {
+  if (camState === 'cnt') {
     const n = $('cnum').textContent || '';
-    const big = qa(r, 'span').find(x => /^\d*$/.test(T(x)) && x.style.fontSize === '72px'); if (big) big.textContent = n;
-    const ins = cap.classList.contains('inshot');
-    const ring = qa(r, 'span').find(x => x.style.width === '150px');
-    const head = qa(r, 'span').find(x => x.style.fontSize === '34px');
-    if (ring) { ring.style.background = ins ? '#4FC488' : 'rgba(255,255,255,.18)'; ring.style.boxShadow = ins ? '' : '0 0 0 14px rgba(255,255,255,.08)'; ring.style.boxShadow = ins ? '0 0 0 14px rgba(79,196,136,.3)' : '0 0 0 14px rgba(255,255,255,.08)'; const sv = ring.querySelector('svg'); if (sv) sv.style.visibility = ins ? '' : 'hidden'; }
-    if (head) head.innerHTML = ins ? (helper ? 'Everyone<br>is in shot' : 'All of you<br>is in shot') : 'Walk into place,<br>head to toe';
-    const say = txtHas(r, 'Recording in 3, 2, 1'); if (say) say.closest('span').style.visibility = voice && +n <= 3 ? '' : 'hidden';
-    const ch = txtHas(r, 'A chime plays'); if (ch) ch.style.visibility = voice ? '' : 'hidden';
+    CV.num.hidden = !n; CV.num.innerHTML = n ? `${n}<em>.</em>` : '';
+    CV.big.hidden = !idea; if (idea) CV.big.querySelector('p').textContent = idea[1];
+    CV.count.querySelector('p').textContent = n ? `Recording starts in ${n}` : 'Get ready';
+    if (flag) setPill(flag, 'wait'); else setPill(ins ? (helper ? 'They’re all in' : 'You’re all in') : (helper ? 'Get them head to toe' : 'Walk into place, head to toe'), ins ? 'ok' : 'wait');
   }
-  if (camState === 'p1xuqi') {
-    const s = (performance.now() - camT0) / 1000, t = mmss(Math.min(30, s));
-    const rec = txtHas(r, 'Rec '); if (rec) rec.lastChild.nodeValue = 'Rec ' + t;
-    const a = txt(r, '0:12') || r.querySelector('.uit'); if (a) { a.classList.add('uit'); a.textContent = t; }
-    const bar = qa(r, 'div').find(x => x.style.background === 'rgb(242, 71, 95)' && x.style.height === '6px'); if (bar) bar.style.width = Math.min(100, s / 30 * 100) + '%';
-    const flag = cap.classList.contains('flag') ? flagWords($('cwarn').textContent, helper) : '';
-    const st_ = r.querySelector('[role="status"]');
-    if (st_) { const pill = st_.firstElementChild; st_.style.visibility = flag ? '' : 'hidden'; if (flag) pill.lastChild.nodeValue = flag; if (st_.children[1]) st_.children[1].style.display = 'none'; }
-    const yb = qa(r, 'div').find(x => x.style.height === '10px' && x.style.background); if (yb) yb.style.display = flag ? '' : 'none';
+  if (camState === 'rec') {
+    CV.big.hidden = true; CV.num.hidden = true;
+    const s = Math.min(30, (performance.now() - camT0) / 1000);
+    CV.rec.querySelector('.now').textContent = mmss(s);
+    CV.rec.querySelector('.track i').style.width = (s / 30 * 100) + '%';
+    if (flag) setPill(flag, 'flag'); else setPill('Recording', 'rec');
   }
+}
+function timerSheet() {
+  buzz(6);
+  const c = document.createElement('div'); c.className = 'cv2-opts';
+  const draw = () => {
+    const v = window.SOUND !== false;
+    c.innerHTML = `<div class="cv2-seg wide" role="radiogroup" aria-label="Countdown">${[5, 10].map(n => `<button type="button" data-n="${n}" class="${(window.CNT || 5) === n ? 'on' : ''}">${n} seconds</button>`).join('')}</div>
+      <button type="button" class="cv2-switch" role="switch" aria-checked="${v}"><span><b>Count me in out loud</b><small>So you know when to start, even from across the room.</small></span><i></i></button>`;
+    qa(c, '[data-n]').forEach(b => b.onclick = () => { window.CNT = +b.dataset.n; buzz(6); draw(); syncCam(); });
+    c.querySelector('.cv2-switch').onclick = () => { E().setVoice(window.SOUND === false); buzz(6); draw(); };
+  };
+  draw();
+  sheet(camui, { title: 'Time to get into place', body: 'How long before recording starts once you tap.', content: c, yes: 'Done' });
+}
+function ideaSheet() {
+  buzz(6);
+  const L = ideaList(), w = words();
+  let pick = idea ? L.findIndex(x => x[1] === idea[1]) : -1;
+  const c = document.createElement('div'); c.className = 'cv2-ideas';
+  const draw = () => {
+    const start = (ideaPage * 3) % L.length, page = [0, 1, 2].map(i => (start + i) % L.length);
+    if (!page.includes(pick)) pick = page[0];
+    c.innerHTML = page.map((i, j) => `<button type="button" class="cv2-idea${i === pick ? ' sel' : ''}" data-i="${i}" style="background:${PASTEL[(start + j) % PASTEL.length]}"><span class="ii">${svg(L[i][2], 20)}</span><span class="tx"><b>${L[i][0]}</b><span>“${L[i][1]}”</span></span><span class="tk">${svg('tick', 14, '#fff', 3)}</span></button>`).join('') + `<button type="button" class="cv2-more">Show me different ones</button>`;
+    qa(c, '.cv2-idea').forEach(b => b.onclick = () => { pick = +b.dataset.i; buzz(6); draw(); });
+    c.querySelector('.cv2-more').onclick = () => { ideaPage++; pick = -1; buzz(6); draw(); };
+  };
+  draw();
+  sheet(camui, { title: 'Not sure what to say', q: true, body: `Pick a way in${w.who ? ` for ${w.who}` : ''}. Then just talk, there’s no script.`, content: c, yes: 'Start with this', onYes: () => { idea = L[pick]; syncCam(); } });
 }
 
 // ---------- happy with this one? ----------
 let revV = null;
 function stopRevVideo() { if (revV) { revV.pause(); revV = null; } }
 UI.review = (blob, dur, mirror) => {
-  clearInterval(camTimer); camui.innerHTML = '';
+  camReset();
   S.blob = blob; S.dur = dur || 0; S.mirror = !!mirror; S.prep = 'busy'; S.prepErr = ''; S.still = ''; S.askedSize = false;
   E().makeTwin(blob, dur);
   if (S.url) URL.revokeObjectURL(S.url);
@@ -546,7 +639,7 @@ WIRE.g6sajz = r => {
   on(r, 'Say thank you', async () => { const t = `Thank you ${w.M}! I loved my dottio x`; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); } } catch {} });
   on(r, 'Save the video', () => { const b = $('tSave'); if (b && !b.hidden) b.click(); else { const src = e.video && e.video.src; if (!src) return toast('Nothing to save yet.'); const a = Object.assign(document.createElement('a'), { href: src, download: 'dottio.webm' }); a.click(); } });
   on(r, 'Watch again', () => watch());
-  on(r, 'Send one back', () => { location.href = location.pathname + '?v=80' + (FREE ? '&free=1' : ''); });
+  on(r, 'Send one back', () => { location.href = location.pathname + '?v=81' + (FREE ? '&free=1' : ''); });
   on(r, 'Close', () => { if (S.mode === 'preview') { S.mode = 'send'; show(S.back || 'rscs9n'); } else show('fbpm56'); });
 };
 WIRE.qigfmg = r => {
