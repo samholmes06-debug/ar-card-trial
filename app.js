@@ -3,10 +3,10 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=77';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=77';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=77';
-import { estimateHeight } from './size.js?v=77';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=78';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=78';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=78';
+import { estimateHeight } from './size.js?v=78';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -52,6 +52,7 @@ const GIFTS = {
 const AMTS = { 5: '£5', 10: '£10', 20: '£20' };
 // prices are placeholders until the costings are done (Dec 2026): every dottio £2.99,
 // a gift adds a £2.99 gift fee instead (the dottio is included), all in one payment
+const amtT = () => AMTS[st.amt] || '£' + st.amt;
 const PRICE = 2.99, GIFT_FEE = 2.99, money = n => '£' + n.toFixed(2);
 const GIFT_FOR = { coffee: 'To spend on coffee', shop: 'To spend at the shops', dinner: 'For dinner out', cinema: 'For a film night', books: 'To spend on books' };
 
@@ -70,11 +71,11 @@ chips($('occ'), OCC, k => st.occ === k, k => { st.occ = k; });
   // gift step (canvas "Pick a treat for Mum."): one big gift card, round icons, three amounts
   const gEl = $('gft'), STEPS = Object.keys(AMTS).map(Number);
   const drawAmt = dir => {
-    const b = $('gVal'); b.textContent = AMTS[st.amt]; b.className = ''; if (dir) { void b.offsetWidth; b.className = dir; }
+    const b = $('gVal'); b.textContent = amtT(); b.className = ''; if (dir) { void b.offsetWidth; b.className = dir; }
     $('gAmts').innerHTML = STEPS.map(n => `<button role="radio" data-a="${n}" aria-checked="${n === st.amt}">${AMTS[n]}</button>`).join('');
     const g = GIFTS[st.gift] ? st.gift : 'coffee';
     $('gnext').textContent = editFromGo && ready ? `Done · ${money(st.amt + GIFT_FEE)}` : `Add the ${GIFTS[g].name.toLowerCase()} · ${money(st.amt + GIFT_FEE)}`;
-    $('gFee').textContent = `${AMTS[st.amt]} to spend + ${money(GIFT_FEE)} gift fee`;
+    $('gFee').textContent = `${amtT()} to spend + ${money(GIFT_FEE)} gift fee`;
   };
   const drawG = () => {
     if (!GIFTS[st.gift] || st.gift === 'none') st.gift = 'coffee';
@@ -90,7 +91,7 @@ chips($('occ'), OCC, k => st.occ === k, k => { st.occ = k; });
   $('gAmts').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const n = +b.dataset.a; if (n === st.amt) return; const d = n > st.amt ? 'up' : 'down'; st.amt = n; buzz(6); drawAmt(d); });
   $('gSkip').onclick = () => { buzz(6); st.gift = 'none'; giftNext(); };
   let before = null;
-  window.drawGift = () => { before = { gift: st.gift, amt: st.amt, note: $('gnote').value }; if (!AMTS[st.amt]) st.amt = 10; drawG(); };
+  window.drawGift = () => { before = { gift: st.gift, amt: st.amt, note: $('gnote').value }; if (!amtT()) st.amt = 10; drawG(); };
   $('gBack').onclick = () => {
     if (editFromGo && ready) { if (before) { st.gift = before.gift; st.amt = before.amt; $('gnote').value = before.note; } editFromGo = false; go('s-go'); }
     else if (revBlob) review(revBlob, revDur, revMirror); else go('s-cam');
@@ -153,10 +154,10 @@ $('gnext').onclick = () => { buzz(8); tuckGift(giftNext); };
 // in, you see the money go somewhere, so you know it worked. Then straight on, no extra tap.
 function tuckGift(then) {
   const back = editFromGo && ready, el = $('tuck');
-  $('tkIc').innerHTML = GIC[st.gift] || ''; $('tkAmt').textContent = AMTS[st.amt];
-  fstop($('tkT'), `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()} gift tucked in`);
+  $('tkIc').innerHTML = GIC[st.gift] || ''; $('tkAmt').textContent = amtT();
+  fstop($('tkT'), `${amtT()} ${GIFTS[st.gift].name.toLowerCase()} gift tucked in`);
   const who = $('who').value.trim();
-  fstop($('tkT'), `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()} tucked in${who ? ' for ' + who : ''}`);
+  fstop($('tkT'), `${amtT()} ${GIFTS[st.gift].name.toLowerCase()} tucked in${who ? ' for ' + who : ''}`);
   $('tkGo').textContent = 'Next'; $('tkS').textContent = '';
   $('gnoteL').innerHTML = `Add a note${who ? ' for ' + who : ''} <small>· optional</small>`; noteCount();
   tuckThen = then;
@@ -348,7 +349,7 @@ function summary() {
   fstop($('goH'), who ? `Ready for ${who}` : 'Ready to send');
   const gift = st.gift !== 'none' && GIFTS[st.gift];
   $('cGiftIc').innerHTML = gift ? GIC[st.gift] || '' : '';
-  $('cGift').textContent = gift ? `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()}${who ? ' for ' + who : ''}` : `Add a ${AMTS[10]} coffee? ${money(10 + GIFT_FEE)}`;
+  $('cGift').textContent = gift ? `${amtT()} ${GIFTS[st.gift].name.toLowerCase()}${who ? ' for ' + who : ''}` : `Add a ${AMTS[10]} coffee? ${money(10 + GIFT_FEE)}`;
   $('cGiftS').textContent = gift ? 'Works at lots of places' : 'Tucked into the envelope they open';
   $('cGiftA').textContent = gift ? 'Change' : 'Add';
   $('cHeight').textContent = (st.height >= 1 ? st.height.toFixed(2).replace(/0$/, '') + ' m' : Math.round(st.height * 100) + ' cm');
@@ -361,7 +362,7 @@ function summary() {
 // what they pay, one payment (placeholders until the costings are done)
 function billHTML(el) {
   const who = $('who').value.trim(), gift = st.gift !== 'none' && GIFTS[st.gift];
-  const rows = gift ? [['dottio message, life size', 'Included'], [`${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()}${who ? ' for ' + who : ''}`, money(st.amt)], ['Gift fee', money(GIFT_FEE)]] : [['dottio message, life size', money(PRICE)]];
+  const rows = gift ? [['dottio message, life size', 'Included'], [`${amtT()} ${GIFTS[st.gift].name.toLowerCase()}${who ? ' for ' + who : ''}`, money(st.amt)], ['Gift fee', money(GIFT_FEE)]] : [['dottio message, life size', money(PRICE)]];
   const tot = gift ? st.amt + GIFT_FEE : PRICE;
   el.innerHTML = rows.map(r => `<div><span>${r[0]}</span><span>${r[1]}</span></div>`).join('') + `<div class="tot"><span>Total</span><span>${money(tot)}</span></div>`;
   return tot;
@@ -1369,13 +1370,23 @@ let opening = false;
 function openEnvelopeScreen() {
   const who = $('who').value.trim(), me = $('fname').value.trim();
   fstop($('oT'), me ? (who ? `${who}, ${me} has something for you` : `${me} has something for you`) : (who ? `${who}, there's something for you` : 'There\'s something for you'));
-  $('ocam').textContent = `Your camera shows ${me || 'them'} in your room. Nothing is recorded or sent.`;
+  $('ocam').textContent = `Next, we'll ask to use your camera to put ${me || 'them'} in your room. Nothing is recorded, and we'll never ask for card details.`;
+  const from = G.on ? groupNames() : me; $('oAv').textContent = (from || '').trim()[0] || ''; $('oAv').hidden = !from;
+  $('oFor').textContent = [who ? 'For ' + who : '', (OCC[st.occ] && OCC[st.occ].name) || ''].filter(Boolean).join(' · ');
   $('ecard').style.backgroundImage = coverURL ? `url(${coverURL})` : '';
   opening = false;
   ['envl', 'ebody', 'ecard', 'eflap', 'ohd', 'opill', 'oOpen', 'obloom', 'oglow', 'eshadow'].forEach(id => { const el = $(id); el.getAnimations().forEach(x => x.cancel()); });
-  $('envl').classList.remove('go'); $('oOpen').disabled = false; $('oOpen').textContent = 'Open my message';
+  $('envl').classList.remove('go'); $('oOpen').disabled = false; $('oOpen').textContent = 'Turn on camera';
   go('s-open');
 }
+// Watch without the camera: for phones with no AR, or anyone who'd rather not. The person
+// plays on a soft backdrop, then the gift and thanks screen as usual.
+$('oWatch').onclick = () => {
+  const src = G.on && G.mem[0] && G.mem[0].video ? G.mem[0].video.src : video && video.src; if (!src) return;
+  const wv = $('wv'); wv.src = src; wv.currentTime = 0; wv.muted = false; $('watch').hidden = false; $('watch').classList.add('soft');
+  wv.play().catch(() => { wv.muted = true; wv.play().catch(() => {}); });
+  wv.onended = () => { $('watch').hidden = true; $('watch').classList.remove('soft'); showThanks(); };
+};
 async function openEnvelope() {
   if (opening) return; opening = true;
   // unlock sound while we still have the tap
@@ -2129,7 +2140,7 @@ function cardTex() {
     g.textAlign = 'center'; g.fillStyle = '#2D1838';
     g.font = "800 46px 'Bricolage Grotesque', sans-serif"; const tt = who ? `A gift for ${who}` : 'A gift for you', tw = g.measureText(tt).width;
     g.fillText(tt, W / 2 - 7, 164); g.fillStyle = '#F5476A'; g.fillText('.', W / 2 + tw / 2 + 7, 164);
-    g.fillStyle = '#2D1838'; g.font = "800 92px 'Bricolage Grotesque', sans-serif"; g.fillText(AMTS[st.amt] || '', W / 2, 252);
+    g.fillStyle = '#2D1838'; g.font = "800 92px 'Bricolage Grotesque', sans-serif"; g.fillText(amtT() || '', W / 2, 252);
     g.font = "600 28px 'DM Sans', sans-serif"; g.fillStyle = '#6B5A72'; g.fillText(`${(GIFTS[st.gift] || {}).name || ''} gift`, W / 2, 294);
     t.needsUpdate = true;
   };
@@ -2268,11 +2279,13 @@ function tapEnvelope(t) {
 function openGift() {
   giftOpen = true; envelope.userData.open(); buzz(8); tip.parentElement.style.display = 'none'; $('ov').classList.remove('nudging');
   const who = $('who').value.trim();
-  $('gFor').textContent = who ? `A gift for ${who}` : 'A gift for you';
-  $('gAmt').textContent = AMTS[st.amt]; $('gWhat').innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${GIC[st.gift] || ''}</svg>`; $('gWhat').append(`${GIFTS[st.gift].name} gift`); $('gcDot').innerHTML = REAL ? '' : dSvg(DOTG.gift); fstop($('gFor'), $('gFor').textContent.replace(/\.$/, ''));
-  $('gNote').textContent = $('gnote').value.trim();
-  $('gCode').textContent = giftCode;
-  $('gClaim').textContent = 'Claim my gift'; $('gClaim').disabled = false;
+  const from = G.on ? groupNames() : $('fname').value.trim() || 'Someone';
+  $('gFor').textContent = `From ${from}`; $('gAv').textContent = from.trim()[0] || '';
+  $('gOcc').textContent = (OCC[st.occ] && OCC[st.occ].name) || '';
+  $('gAmt').textContent = amtT(); $('gWhat').textContent = GIFT_FOR[st.gift] || ''; $('gIc').innerHTML = GIC[st.gift] || ''; $('gcDot').innerHTML = '';
+  const note = $('gnote').value.trim(); $('gNote').textContent = note; $('gNote').hidden = !note;
+  $('gCode').textContent = giftCode; $('gWhere2').textContent = `Works at lots of ${(GIFTS[st.gift].name || '').toLowerCase()} places`;
+  $('gClaim').textContent = 'Show at the till'; $('gClaim').disabled = false;
   setTimeout(() => $('gcard').classList.add('on'), 1900);
 }
 // closing before claiming the gift: a clear box and button, once
@@ -2281,7 +2294,14 @@ const lvHide = cb => { $('lvbg').classList.remove('on'); $('lvsheet').classList.
 $('lvOpen').onclick = () => lvHide(() => { if (envelope && !giftOpen) openGift(); });
 $('lvLeave').onclick = () => lvHide(() => session && session.end());
 $('lvbg').onclick = () => lvHide();
-$('gClaim').onclick = () => { $('gClaim').textContent = 'Claimed (demo, no real money)'; $('gClaim').disabled = true; };
+$('gClaim').onclick = () => { buzz(8); const c = $('gcard'); c.classList.toggle('till'); $('gClaim').textContent = c.classList.contains('till') ? 'Done' : 'Show at the till'; };
+$('gCopy').onclick = async () => { buzz(8); try { await navigator.clipboard.writeText($('gCode').textContent); $('gCopy').textContent = 'Copied'; setTimeout(() => $('gCopy').textContent = 'Copy', 1800); } catch {} };
+// "Where it works": the gift card partner's list. Placeholders until there is a partner.
+const openWhere = () => { const g = GIFTS[st.gift] ? GIFTS[st.gift].name.toLowerCase() : 'gift';
+  fstop($('wwT'), `Where your ${g} works`); $('wwL').innerHTML = [1, 2, 3, 4, 5].map(i => `<li><i></i><span><b>[${GIFTS[st.gift] ? GIFTS[st.gift].name : 'Gift'} place ${i}]</b><small>${i % 2 ? 'In store and in app' : 'In store'}</small></span><em>${(0.2 * i).toFixed(1)} mi</em></li>`).join('');
+  $('where').hidden = false; };
+$('gWhereB').onclick = $('tWhere').onclick = () => { buzz(6); openWhere(); };
+$('wwX').onclick = () => { $('where').hidden = true; };
 $('gClose').onclick = () => { $('gcard').classList.remove('on'); if (envelope && giftOpen) envelope.userData.back(); };
 
 // ---------- session ----------
@@ -2463,7 +2483,7 @@ function showThanks() {
   $('tThanks').hidden = !can; $('tNone').hidden = can;
   const hasGift = st.gift !== 'none' && GIFTS[st.gift];
   $('tVch').hidden = !hasGift;
-  if (hasGift) { $('tVchT').textContent = `${AMTS[st.amt]} ${GIFTS[st.gift].name.toLowerCase()} gift`; $('tVchC').textContent = giftCode; }
+  if (hasGift) { $('tVchT').textContent = `${amtT()} ${GIFTS[st.gift].name.toLowerCase()} gift`; $('tVchC').textContent = giftCode; }
   $('tSave').hidden = !(arClip || (!G.recv && (srcOriginal || srcFile)));
   go('s-thanks');
 }

@@ -77,8 +77,8 @@ export const SAY = {
   unseen: 'I can’t see the floor here yet. Move your phone slowly and show me more floor',
   edge: 'Move your phone slowly to see more floor',
   ok: 'Here’s a good spot. Hold still…',
-  look: 'Hold your phone up and look where you’d like them',
-  tilt: 'Tilt down a little so I can see the floor',
+  look: 'Hold your phone up, like taking a photo',
+  tilt: 'Tilt your phone down a little. I need to see a bit of floor',
   tapok: 'Tap to put them here',
   noroom: 'Not enough room here. Turn towards a clearer bit',
 };
