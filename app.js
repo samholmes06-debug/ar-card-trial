@@ -3,10 +3,10 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=75';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=75';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=75';
-import { estimateHeight } from './size.js?v=75';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=76';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=76';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=76';
+import { estimateHeight } from './size.js?v=76';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -701,9 +701,18 @@ function getFaces() {
   })();
   return faceP;
 }
+// what the height sheets say about where the height came from
+const H_NOTE = { wait: 'Measuring them from the video…', auto: 'Sized automatically from the video. Change it if it looks wrong.', fail: 'We couldn’t measure them in this video, so please set their height.', off: 'So they stand life-size in the room.' };
+function hNote(k, why) {
+  st.hState = k;
+  const t = H_NOTE[k] + (room.dbg && why ? ` (${why})` : '');
+  for (const id of ['hsub', 'zsub']) { const el = $(id); if (el) el.textContent = t; }
+}
 async function autoSize(file, s, tok) {
-  st.hAuto = null; st.askKid = false;
-  if (G.on || QS.get('autosize') === '0') return;
+  st.hAuto = null; st.askKid = false; st.askH = false;
+  if (G.on || QS.get('autosize') === '0') { hNote('off'); return; }
+  hNote('wait');
+  const fail = why => { if (tok !== twinJob) return; console.warn('autosize:', why); hNote('fail', why); st.askH = true; if ($('s-go').classList.contains('on')) askKid(); };
   try {
     const fl = await getFaces();
     const v = document.createElement('video');
@@ -729,13 +738,15 @@ async function autoSize(file, s, tok) {
     if (tok !== twinJob) return;
     const est = estimateHeight({ personPx: (s.bot - s.top) * H, faces });
     console.log('autosize', est);
-    if (!est.ok) return;
-    st.hAuto = est; setHeight(est.height); summary(); heightChanged();
+    if (!est.ok) return fail(est.why + (est.n != null ? ', faces in ' + est.n + ' of 10 frames' : ''));
+    st.hAuto = est; setHeight(est.height); summary(); heightChanged(); hNote('auto', `${Math.round(est.ipd)}px eye gap`);
     if (est.child) { st.askKid = true; if ($('s-go').classList.contains('on')) askKid(); }
-  } catch (e) { console.warn('autosize', e); }
+  } catch (e) { fail(e && e.message || 'error'); }
 }
 // One question, only when the video can't tell a child from a grown-up sitting or crouching
 function askKid() {
+  // couldn't measure: open the height sheet once so they set it, rather than quietly keeping an old height
+  if (st.askH) { st.askH = false; $('hkid').hidden = true; $('hsheet').hidden = false; return; }
   if (!st.askKid || !st.hAuto || !st.hAuto.child) return;
   st.askKid = false; $('hkid').hidden = false; $('hsheet').hidden = false;
 }
