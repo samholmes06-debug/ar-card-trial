@@ -2,10 +2,10 @@
 // (ui/screens.js, made by ui/gen/build.py). This file only puts in the real names, numbers
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
-import { SCREENS } from './screens.js?v=85';
-import { SAY } from '../place.js?v=85';
+import { SCREENS } from './screens.js?v=86';
+import { SAY } from '../place.js?v=86';
 
-const VER = 'v85';
+const VER = 'v86';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -101,7 +101,7 @@ function words() {
   const g = has ? st.gift : 'coffee';
   const amtN = has ? +st.amt || 10 : 10;
   const who = $('who').value.trim(), me = $('fname').value.trim();
-  const tr = e.trim, dur = tr && e.video ? tr.tout - tr.tin : (S.dur || 0);
+  const tr = e.trim, dur = tr && e.video && e.ready ? tr.tout - tr.tin : (S.dur || 0);
   return {
     has, g, gw: GW[g], amtN, amt: '£' + amtN, who, me, W: who || 'them', M: me || 'Someone',
     occ: (e.OCC[st.occ] && e.OCC[st.occ].name) || '', head: HEADS[st.occ] || e.HEAD[st.occ] || 'Hello',
@@ -156,6 +156,7 @@ window.UI = {};
 
 function show(key) {
   stopRevVideo();
+  if (key === 'BT05' || key === 'BT05b') key = words().has ? 'BT05' : 'BT05b';   // no gift has its own drawn state
   S.key = key; stage.hidden = false;
   const root = mount(stage, key);
   fill(root);
@@ -317,9 +318,10 @@ function openCamera() {
 function camReset() { clearInterval(camTimer); camui.innerHTML = ''; CV = null; }
 UI.camClosed = () => { camReset(); show('lckmo2'); };
 let ideaPage = 0;
+const camKey = s => ({ rec: 'BT03', ideas: 'BT02', cnt: 'BT01b' })[s] || 'BT01';
 function buildCam() {
   // the canvas screen for the state we're in, drawn over the live camera
-  const k = camState === 'rec' ? 'BT03' : camState === 'ideas' ? 'BT02' : 'BT01';
+  const k = camKey(camState);
   const r = mount(camui, k); fill(r); photos(r);
   r.style.background = 'transparent'; const bg = r.firstElementChild; if (bg) bg.style.background = 'transparent';
   CV = { r, k };
@@ -336,7 +338,11 @@ function buildCam() {
     const mode = m => { if (E().filmMode === m) return; const b = $('cmode').querySelector(`[data-m="${m}"]`); if (b) b.click(); buzz(6); setTimeout(syncCam, 80); };
     if (me) me.onclick = () => mode('self'); if (them) them.onclick = () => mode('helper');
     on(r, 'Record', () => $('shut').click());
-    CV.num = document.createElement('div'); CV.num.className = 'cv3-num'; r.append(CV.num);
+  }
+  if (k === 'BT01b') {
+    // countdown: close, one big number, one line, Cancel
+    CV.num = qa(r, 'span').find(x => x.style.fontSize === '160px');
+    on(r, 'Cancel', () => $('shut').click());
   }
   if (k === 'BT02') {
     const L = ideaList(), cards = qa(r, 'button').filter(b => b.style.fontSize === '21px');
@@ -353,8 +359,13 @@ function buildCam() {
     const pill = qa(r, 'span').find(x => /^\d+:\d\d$/.test(T(x)));
     CV.time = pill; CV.bar = qa(r, 'div').find(x => x.style.width === '40%');
     if (CV.bar) CV.bar.style.width = '0%';
-    // only if someone steps out of shot: one line, same glass style, under the timer
-    CV.flag = document.createElement('div'); CV.flag.className = 'cv3-flag'; CV.flag.hidden = true; r.append(CV.flag);
+    // only if someone steps out of shot: BT03b's yellow pill, under the timer
+    const col = pill && pill.parentElement;
+    if (col) Object.assign(col.style, { flexDirection: 'column', gap: '10px' });
+    const f = document.createElement('span');
+    f.setAttribute('style', 'height: 44px; padding: 0 18px 0 14px; border-radius: 22px; background: #FDB52F; color: #2B1A3A; display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; box-shadow: 0 8px 20px rgba(0,0,0,.2)');
+    f.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg><b style="font-weight:800"></b>';
+    CV.flag = f; CV.flagT = f.lastChild; f.style.display = 'none'; f.classList.add('cv3-in'); (col || r).append(f);
   }
   syncCam();
 }
@@ -377,34 +388,32 @@ function camTick() {
   if (cap.style.display !== 'block') return;
   const s = cap.classList.contains('rec') ? 'rec' : cap.classList.contains('cnt') ? 'cnt' : camState === 'ideas' ? 'ideas' : 'ready';
   const was = camState; camState = s;
-  if (!CV || (s === 'rec') !== (CV.k === 'BT03') || (s === 'ideas') !== (CV.k === 'BT02')) { camT0 = performance.now(); buildCam(); }
+  if (!CV || CV.k !== camKey(s)) { if ((s === 'rec') !== (was === 'rec')) camT0 = performance.now(); buildCam(); }
   else if (s !== was) camT0 = performance.now();
   updateCam();
 }
 // engine flags, in plain words
 function flagWords(t, helper) {
   if (!t) return '';
-  if (/feet/i.test(t)) return helper ? 'Step back so their feet are in' : 'Step back so your feet are in';
-  if (/head/i.test(t)) return helper ? 'Tilt up so their head is in' : 'Step back so your head is in';
+  if (/feet/i.test(t)) return helper ? 'Step back, their feet are out' : 'Step back, your feet are out';
+  if (/head/i.test(t)) return helper ? 'Tilt up, their head is out' : 'Step back, your head is out';
   if (/edge/i.test(t)) return helper ? 'Keep them in the middle' : 'Move to the middle';
   return t;
 }
 function updateCam() {
   if (!CV) return;
   const helper = E().filmMode === 'helper';
-  if (CV.k === 'BT01') {
-    // countdown: the same screen, the controls make way for one big number
-    const n = camState === 'cnt' ? ($('cnum').textContent || '') : '';
-    CV.r.classList.toggle('cv3-counting', camState === 'cnt');
+  if (CV.k === 'BT01b' && CV.num) {
+    const n = $('cnum').textContent || '';
     if (n && CV.num.dataset.n !== n) { CV.num.dataset.n = n; CV.num.textContent = n; CV.num.classList.remove('pop'); void CV.num.offsetWidth; CV.num.classList.add('pop'); }
-    CV.num.hidden = !n;
+    CV.num.style.visibility = n ? '' : 'hidden';
   }
   if (CV.k === 'BT03') {
     const s = Math.min(30, (performance.now() - camT0) / 1000);
     if (CV.time) CV.time.lastChild.nodeValue = mmss(s);
     if (CV.bar) CV.bar.style.width = (s / 30 * 100) + '%';
     const flag = cap.classList.contains('flag') ? flagWords($('cwarn').textContent, helper) : '';
-    CV.flag.hidden = !flag; if (flag) CV.flag.textContent = flag;
+    CV.flag.style.display = flag ? 'inline-flex' : 'none'; if (flag && CV.flagT.textContent !== flag) CV.flagT.textContent = flag;
   }
 }
 
@@ -427,7 +436,7 @@ function grabStill(url, mirror) {
     const c = document.createElement('canvas'), k = Math.min(1, 480 / v.videoHeight); c.width = v.videoWidth * k; c.height = v.videoHeight * k;
     const x = c.getContext('2d'); if (mirror) { x.translate(c.width, 0); x.scale(-1, 1); } x.drawImage(v, 0, 0, c.width, c.height);
     S.still = c.toDataURL('image/jpeg', 0.8); if (!S.dur && isFinite(v.duration)) S.dur = v.duration;
-    if (['BT05', 'oz27y0'].includes(S.key)) redraw();
+    if (['BT05', 'BT05b', 'oz27y0'].includes(S.key)) redraw();
   };
 }
 WIRE.BT04 = r => {
@@ -531,6 +540,16 @@ WIRE.BT05 = r => {
   if (pay) { pay.lastChild.nodeValue = `Pay ${money(w.has ? w.amtN + e.GIFT_FEE : e.PRICE)}`; on(r, pay, () => toPay()); }
   const note = txtHas(r, 'Your dottio is included'); if (note && !w.has) note.textContent = 'Sent straight away.';
 };
+WIRE.BT05b = r => {
+  const w = words(), e = E();
+  on(r, 'Back', () => show('mhi5sw'));
+  on(r, 'See it in my room', () => preview());
+  const row = txtHas(r, 'Add a treat for');
+  const box = row && row.parentElement;
+  if (box) { box.style.cursor = 'pointer'; box.onclick = () => { buzz(6); e.st.gift = 'coffee'; e.st.amt = 10; show('mhi5sw'); }; }
+  const pay = el(r, 'Pay ');
+  if (pay) { pay.lastChild.nodeValue = `Pay ${money(e.PRICE)}`; on(r, pay, () => toPay()); }
+};
 function toPay() { if (!$('fname').value.trim()) { nameSheet(() => show('fq1l4v')); return; } show('fq1l4v'); }
 WIRE.fq1l4v = r => {
   const w = words();
@@ -598,7 +617,7 @@ WIRE.g6sajz = r => {
   on(r, 'Say thank you', async () => { const t = `Thank you ${w.M}! I loved my dottio x`; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); } } catch {} });
   on(r, 'Save the video', () => { const b = $('tSave'); if (b && !b.hidden) b.click(); else { const src = e.video && e.video.src; if (!src) return toast('Nothing to save yet.'); const a = Object.assign(document.createElement('a'), { href: src, download: 'dottio.webm' }); a.click(); } });
   on(r, 'Watch again', () => watch());
-  on(r, 'Send one back', () => { location.href = location.pathname + '?v=85' + (FREE ? '&free=1' : ''); });
+  on(r, 'Send one back', () => { location.href = location.pathname + '?v=86' + (FREE ? '&free=1' : ''); });
   on(r, 'Close', () => { if (S.mode === 'preview') { S.mode = 'send'; show(S.back || 'BT05'); } else show('fbpm56'); });
 };
 WIRE.qigfmg = r => {
@@ -674,11 +693,13 @@ function arShow(key) {
   }
   if (key === 'qigfmg') WIRE.qigfmg(r);
   if (key === 'h2bd78' || key === 'qigfmg') r.style.pointerEvents = 'auto';   // full panels
-  if (key === 'BT07') {
+  if (key === 'BT07' || key === 'BT07b') {
     // no taps, no buttons: the words follow what the room needs, then they just appear
     const me = S.mode === 'preview' ? 'You' : words().M;
     const h = qa(r, 'span').find(x => x.style.fontSize === '24px'), sub = qa(r, 'span').find(x => x.style.fontSize === '15px');
     const pr = problem(); arSub = $('tip').textContent.trim();
+    const plain = !pr || [SAY.tilt, SAY.wall, SAY.unseen].includes(pr[0]);
+    if (key === 'BT07b' && plain) return r;   // the drawn words: Point your phone at the floor
     if (h) h.textContent = pr ? pr[1] : 'Hold your phone up, like taking a photo';
     if (sub) sub.textContent = pr ? pr[2].replace(/\bSam\b/g, me === 'You' ? 'you' : me).replace(/ A clear patch.*$/, '') : `${me} ${me === 'You' ? 'appear' : 'appears'} in a moment. No tapping needed.`;
   }
@@ -732,10 +753,10 @@ function arTick() {
   else if (gift) k = 'h2bd78';
   else if (ov.classList.contains('nudging') && !ov.classList.contains('playing')) k = 'rlx1uc';
   else if (ov.classList.contains('playing')) k = S.mode === 'preview' ? 'BT06' : 'BT08';
-  else if (ov.classList.contains('finding')) k = 'BT07';
+  else if (ov.classList.contains('finding')) k = problem() ? 'BT07b' : 'BT07';
   else k = ov.classList.contains('nudging') ? 'rlx1uc' : S.mode === 'preview' ? 'BT06' : 'BT08';
   if (k !== arKey) arShow(k);
-  else if (k === 'BT07' && ($('tip').textContent.trim() !== arSub)) arShow(k);
+  else if ((k === 'BT07' || k === 'BT07b') && ($('tip').textContent.trim() !== arSub)) arShow(k);
 }
 UI.gift = () => { arTick(); };
 function moreSheet() {
