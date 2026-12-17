@@ -105,7 +105,7 @@ export function lightModel({ sh, dir, dirI = 0, dirCol = [1, 1, 1], view = [0, 0
   // most floors, so this is used relative to that even-room ratio, damped so a misreading can't
   // turn them black.
   const even = EVEN;
-  const rel = clamp(Math.pow((LF / Lf) / even, 0.6), 0.45, 1.35);
+  const rel = clamp(Math.pow((LF / Lf) / even, 0.75), 0.2, 2.2);
   const tint = front.map(c => LF > 1e-6 ? clamp(c / LF, 0.75, 1.3) : 1);
   // shadows. Body shadow: the share of the floor's light that comes from the main light and is
   // blocked where the shadow lies. Ambient occlusion at the feet: a standing body hides roughly a

@@ -3,14 +3,14 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
-import { DOT, DOTX, DOTG, GIC } from './dot.js?v=93';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=93';
-import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=93';
-import { estimateHeight } from './size.js?v=93';
-import { cleanVoice, prefetchClean } from './clean.js?v=93';
-import { meterBox, meterAvg, meterLight, sideLight, lightModel, roomSH } from './real.js?v=93';
-import { startDepth, bodyShape, roomDepth, depthState } from './depth.js?v=93';
-import { TUNE, buildTune } from './tune.js?v=93';
+import { DOT, DOTX, DOTG, GIC } from './dot.js?v=94';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=94';
+import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=94';
+import { estimateHeight } from './size.js?v=94';
+import { cleanVoice, prefetchClean } from './clean.js?v=94';
+import { meterBox, meterAvg, meterLight, sideLight, lightModel, roomSH } from './real.js?v=94';
+import { startDepth, bodyShape, roomDepth, depthState } from './depth.js?v=94';
+import { TUNE, buildTune } from './tune.js?v=94';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
 const fstop = (el, t) => { el.textContent = t; const s = document.createElement('span'); s.className = 'fs'; s.textContent = '.'; el.append(s); };
 
@@ -2855,7 +2855,7 @@ function realTick(ease = 0.05) {
   // brightness: as bright as the room looks around them on screen (the camera's exposure), times
   // how much light their front gets compared with the floor
   const L = e.meter ? e.meter.L : 0.42;
-  const k = Math.min(1.4, Math.max(0.3, Math.pow(L / 0.42, 0.9) * m.rel)) * TUNE.bright;
+  const k = Math.min(2.0, Math.max(0.1, Math.pow(L / 0.42, 0.9) * m.rel)) * TUNE.bright;
   const mc = e.meter ? e.meter.col : [1, 1, 1];
   _lc.set(mc[0] * m.tint[0], mc[1] * m.tint[1], mc[2] * m.tint[2]); const ml = (_lc.x + _lc.y + _lc.z) / 3 || 1;
   _lc.set(1 + (_lc.x / ml - 1) * TUNE.col, 1 + (_lc.y / ml - 1) * TUNE.col, 1 + (_lc.z / ml - 1) * TUNE.col);
