@@ -59,3 +59,82 @@ export function castAmount(x, y, z, dirI, amb) {
   const low = Math.max(0, Math.min(1, (0.8 - up) / 0.45));
   return shadowStrength(dirI, amb) * low * 0.8;
 }
+
+// ---------- one light model for every room ----------
+// No presets: every case (ceiling light, sun outside, backlit window, dark room, lamp beside them)
+// goes through the same physics, fed by what the phone measures:
+//   sh:   9 spherical-harmonic RGB coefficients of the room's light from every direction
+//         (three.js order: 1, y, z, x, xy, yz, 3z²-1, xz, x²-y²), the soft "glow" part
+//   dir:  direction TO the main light (world, y up), dirI its strength, dirCol its colour
+//   view: direction from the person to the viewer (world, flat)
+// It returns what the renderer needs: how dark and how soft each shadow is, which way the body
+// shadow falls and how long it is, and how the person's front is lit compared with the floor.
+const SHB = [0.282095, 0.488603, 0.488603, 0.488603, 1.092548, 1.092548, 0.315392, 1.092548, 0.546274];
+const SHA = [Math.PI, 2.094395, 2.094395, 2.094395, 0.785398, 0.785398, 0.785398, 0.785398, 0.785398];
+// light arriving on a surface facing n (irradiance), from the SH glow alone
+export function shIrr(sh, n) {
+  const [x, y, z] = n, b = [1, y, z, x, x * y, y * z, 3 * z * z - 1, x * z, x * x - y * y];
+  const e = [0, 0, 0];
+  for (let i = 0; i < 9; i++) { const k = SHB[i] * SHA[i] * b[i]; for (let c = 0; c < 3; c++) e[c] += sh[i][c] * k; }
+  return e.map(v => Math.max(0, v));
+}
+const lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// a normal, evenly lit room: light from above, a third as much bouncing up off the floor
+export function roomSH(top = 1, bottom = 0.33) {
+  const sh = Array.from({ length: 9 }, () => [0, 0, 0]);
+  const c0 = 0.282095 * (bottom * 4 * Math.PI + (top - bottom) * 2 * Math.PI), c1 = (top - bottom) * 0.488603 * Math.PI;
+  sh[0] = [c0, c0, c0]; sh[1] = [c1, c1, c1]; return sh;
+}
+let EVEN = 1;
+const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export function lightModel({ sh, dir, dirI = 0, dirCol = [1, 1, 1], view = [0, 0, 1], size = null }) {
+  const l = Math.hypot(...dir) || 1, d = dir.map(v => v / l);
+  const key = dirCol.map(c => c * dirI);                           // main light, as irradiance on a surface facing it
+  // floor, with nobody standing on it
+  const ambUp = shIrr(sh, [0, 1, 0]), keyUp = key.map(c => c * Math.max(0, d[1]));
+  const floor = ambUp.map((v, i) => v + keyUp[i]), Lf = Math.max(1e-6, lum(floor));
+  // the person's front, facing the viewer
+  const vl = Math.hypot(...view) || 1, v = view.map(x => x / vl);
+  const ambF = shIrr(sh, v), keyF = key.map(c => c * Math.max(0, d[0] * v[0] + d[1] * v[1] + d[2] * v[2]));
+  const front = ambF.map((x, i) => x + keyF[i]), LF = lum(front);
+  // brightness of their front relative to the floor (a camera exposes for the room, so this
+  // ratio is what decides whether they look too bright or too dark against it). A vertical surface
+  // in an even room gets half the light of the floor, and people's clothes are also darker than
+  // most floors, so this is used relative to that even-room ratio, damped so a misreading can't
+  // turn them black.
+  const even = EVEN;
+  const rel = clamp(Math.pow((LF / Lf) / even, 0.6), 0.45, 1.35);
+  const tint = front.map(c => LF > 1e-6 ? clamp(c / LF, 0.75, 1.3) : 1);
+  // shadows. Body shadow: the share of the floor's light that comes from the main light and is
+  // blocked where the shadow lies. Ambient occlusion at the feet: a standing body hides roughly a
+  // third of the glow arriving low across the floor near them.
+  const keyShare = lum(keyUp) / Lf;
+  const ambShare = lum(ambUp) / Lf;
+  const elev = Math.asin(clamp(d[1], -1, 1));
+  // how spread out the light is: a point-like sun gives crisp shadows, a ceiling panel or a
+  // cloudy sky gives very soft ones. From the SH: how lopsided the glow is (band 1 vs band 0).
+  const L0 = lum(sh[0]) || 1e-6, L1 = Math.hypot(lum(sh[1]), lum(sh[2]), lum(sh[3]));
+  const lop = clamp(L1 / (L0 * 1.2), 0, 1);
+  // the light's size (radius, radians), when the phone's picture of the room shows it; otherwise
+  // assume an ordinary shaded or bounced room light, never a bare point
+  const spread = size != null ? clamp(size, 0.02, 0.6) : dirI > 0 ? clamp(0.55 * (1 - keyShare) * (1 - keyShare) * (1 - 0.3 * lop), 0.2, 0.5) : 0.5;
+  const castOp = elev > 0.05 ? clamp(keyShare * 0.95, 0, 0.9) : 0;
+  const castLen = elev > 0.05 ? clamp(1 / Math.tan(elev), 0, 4) : 0;   // metres of shadow per metre of height
+  const castRot = Math.hypot(d[0], d[2]) < 1e-3 ? 0 : Math.atan2(d[0], d[2]);
+  const poolOp = clamp(0.38 * ambShare + 0.6 * keyShare * clamp(1 - castLen, 0, 1), 0, 0.75);
+  // Floor shadows, split the way light really works (checked against true renders of a person in
+  // 14 kinds of light): the room's glow is partly blocked all round the feet (a soft pool, strength
+  // = the share of the floor's light that is glow), and the main light throws the body's shadow:
+  // from a high light that is a patch right under them (the body seen from above), from a low one
+  // a long outline. Both are as dark as the share of the floor's light that the main light gives.
+  const ao = clamp(ambShare, 0, 1);
+  const blob = elev > 0.05 ? castOp * (1 - smoothstep(0.7, 1.5, castLen)) : 0;
+  const sil = castOp * smoothstep(0.2, 0.7, castLen);
+  // light on one side of the body: how much of the front's light comes from the main light, and
+  // from where (also backlight, which lights the edges)
+  const sideAmt = clamp(lum(key) / Math.max(1e-6, LF + lum(key) * 0.25), 0, 1.4);
+  return { rel, tint, castOp, castLen, castRot, spread, poolOp, ao, blob, sil, sideAmt, keyShare, ambShare, elev };
+}
+EVEN = 1; { const r = roomSH(), f = lum(shIrr(r, [0, 1, 0])), v = lum(shIrr(r, [0, 0, 1])); EVEN = v / f; }

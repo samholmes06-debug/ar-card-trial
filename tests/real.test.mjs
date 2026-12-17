@@ -50,3 +50,28 @@ import { castAmount } from '../real.js';
   assert.ok(castAmount(1, 0.3, 0.2, 0.2, 2) < castAmount(1, 0.3, 0.2, 5, 0.2), 'flat ambient light: weaker');
   console.log('cast amount ok');
 }
+
+import { lightModel, shIrr, roomSH } from '../real.js';
+{
+  const flat = v => Array.from({ length: 9 }, (_, i) => i === 0 ? [v, v, v] : [0, 0, 0]);
+  // a normal evenly lit room: no body shadow, gentle pool, person as filmed
+  const e = lightModel({ sh: roomSH(), dir: [0, 1, 0], dirI: 0 });
+  assert.equal(e.castOp, 0); assert.ok(e.poolOp > 0.25 && e.poolOp < 0.45, 'even light: soft pool ' + e.poolOp);
+  assert.ok(Math.abs(e.rel - 1) < 0.05, 'even light: person as filmed ' + e.rel);
+  // ceiling light straight above: shadow has no length (it's the pool), front darker than floor
+  const c = lightModel({ sh: flat(0.3), dir: [0, 1, 0], dirI: 3 });
+  assert.ok(c.castLen < 0.01); assert.ok(c.poolOp > e.poolOp, 'ceiling light: darker pool');
+  assert.ok(c.rel < 0.9, 'ceiling light: front of a standing person is darker ' + c.rel);
+  // low sun behind the viewer: long crisp shadow away from viewer, bright front
+  const s = lightModel({ sh: flat(0.3), dir: [0, 0.35, 1], dirI: 6, size: 0.01 });
+  assert.ok(s.castLen > 2 && s.castOp > 0.6 && s.spread < 0.1, 'low sun: long dark crisp shadow');
+  assert.ok(s.rel > 1.1, 'sun on their front: brighter ' + s.rel);
+  assert.ok(lightModel({ sh: flat(0.3), dir: [0, 0.35, 1], dirI: 6 }).spread >= 0.2, 'unknown light size: soft, never a bare point');
+  assert.ok(c.blob > 0.5 && c.sil < 0.05 && s.sil > 0.5 && s.blob < 0.05, 'high light: patch under them; low light: outline');
+  // backlit (window behind them): dark front, shadow towards the viewer
+  const b = lightModel({ sh: flat(0.3), dir: [0, 0.4, -1], dirI: 6 });
+  assert.ok(b.rel < 0.75, 'backlit: darker front ' + b.rel);
+  assert.ok(Math.abs(Math.abs(b.castRot) - Math.PI) < 0.01, 'backlit: shadow towards viewer');
+  assert.ok(shIrr(flat(1), [0, 1, 0])[0] > 0, 'irradiance positive');
+  console.log('light model ok');
+}

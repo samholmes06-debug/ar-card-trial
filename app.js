@@ -8,7 +8,7 @@ import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './pla
 import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=93';
 import { estimateHeight } from './size.js?v=93';
 import { cleanVoice, prefetchClean } from './clean.js?v=93';
-import { meterBox, meterAvg, meterLight, shadowPose, shadowStrength, sideLight, relightAmount, castAmount } from './real.js?v=93';
+import { meterBox, meterAvg, meterLight, sideLight, lightModel, roomSH } from './real.js?v=93';
 import { startDepth, bodyShape, roomDepth, depthState } from './depth.js?v=93';
 import { TUNE, buildTune } from './tune.js?v=93';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
@@ -1705,11 +1705,11 @@ function buildWorld() {
   // line right under each sole (contact) inside a wider, faint darkening (light blocked by their
   // body near the floor). It follows the feet: lift one and its shadow fades. A grey disc under
   // the person is what made them look like they were hovering.
-  const fy = 1 - s.bot, fg = new THREE.PlaneGeometry(W, 0.8); fg.translate(person.position.x, 0, 0); fg.rotateX(-Math.PI / 2);
+  const fy = 1 - s.bot, PS = 3.2, fg = new THREE.PlaneGeometry(PS, PS); fg.translate(person.position.x, 0, 0); fg.rotateX(-Math.PI / 2);
   const fmat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: vt }, mask: { value: maskTex }, fy: { value: fy }, dv: { value: 0.06 / H }, sx: { value: 1 / W }, op: { value: 1 }, sf: { value: 1 }, sc: { value: new THREE.Vector3(0.05, 0.045, 0.04) }, ...occU },
+    uniforms: { map: { value: vt }, mask: { value: maskTex }, fy: { value: fy }, dv: { value: 0.06 / H }, sx: { value: 1 / W }, ps: { value: PS / W }, op: { value: 1 }, sf: { value: 1 }, hs: { value: st.height / 1.7 }, sc: { value: new THREE.Vector3(0.05, 0.045, 0.04) }, ...occU },
     vertexShader: VS_OCC,
-    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform float fy; uniform float dv; uniform float sx; uniform float op; uniform float sf; uniform vec3 sc; varying vec2 vUv; varying float vOccZ;
+    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform float fy; uniform float dv; uniform float sx; uniform float ps; uniform float op; uniform float sf; uniform float hs; uniform vec3 sc; varying vec2 vUv; varying float vOccZ;
       ${OCC_DECL}
       float al(vec2 uv){
         #if defined(ALPHA)
@@ -1735,12 +1735,18 @@ function buildWorld() {
       // how much of the feet's footprint (z0..z1 metres, + is towards you) is here, blurred by sg
       float footZ(float z, float z0, float z1, float sg){ float q = 1.0 / (sg * 1.4142); return 0.5 * (erfA((z - z0) * q) - erfA((z - z1) * q)); }
       void main(){
-        float z = (0.5 - vUv.y) * 0.8;              // metres in front (+) / behind (-) the person
+        float z = (0.5 - vUv.y) * ${PS.toFixed(2)};   // metres in front (+) / behind (-) the person
+        float xm = (vUv.x - 0.5) * ${PS.toFixed(2)};  // metres right (+) / left (-) of them
+        float x = 0.5 + (vUv.x - 0.5) * ps;           // the same spot across the video frame
         // contact: mostly hidden under the sole, peeking out just around it
-        float c = smoothstep(0.05, 0.6, footX(vUv.x, 0.03 * sf)) * footZ(z, -0.08, 0.0, 0.03 * sf);
-        // a soft pool where the body blocks light from the room near the floor
-        float o = footX(vUv.x, 0.12 * sf) * footZ(z, -0.12, 0.06, 0.09 * sf);
-        float a = clamp(c * 0.32 + o * 0.38, 0.0, 0.5 * max(1.0, op)) * op * (1.0 - occAmt(vOccZ));
+        float c = x < 0.0 || x > 1.0 ? 0.0 : smoothstep(0.05, 0.6, footX(x, 0.03 * sf)) * footZ(z, -0.08, 0.0, 0.03 * sf);
+        // the room's glow, partly blocked by the body all round the feet. Measured from true renders:
+        // about a quarter of the glow is gone at the feet, a tenth half a metre out, almost none at 1.5 m
+        vec2 q = abs(vec2(xm, z + 0.03)) - vec2(0.15, 0.07) * hs;
+        float d = max(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0), 0.0) / hs;
+        float o = 0.26 / (1.0 + (d / 0.36) * (d / 0.36));
+        float a = clamp(o + c * 0.25, 0.0, 0.6) * op * (1.0 - occAmt(vOccZ));
+        a = 1.0 - pow(1.0 - clamp(a, 0.0, 0.98), 0.4545);   // blending happens on screen colours: this removes that share of the light
         if (a < 0.004) discard;
         gl_FragColor = vec4(sc, a);                  // a deep tint of the room, never flat grey
       }`,
@@ -1750,11 +1756,12 @@ function buildWorld() {
   footShadow = fsh;
   // the person's own shadow: their real outline, laid on the floor and thrown away from the
   // room's main light. Sharp at the feet and blurring as it stretches away, like a real shadow.
-  const cg = new THREE.PlaneGeometry(W, H); cg.translate(person.position.x, H / 2, 0); cg.rotateX(-Math.PI / 2);
+  // laid so their soles (not the bottom of the video frame) sit at the person's feet
+  const cg = new THREE.PlaneGeometry(W, H); cg.translate(person.position.x, H / 2 - fy * H, 0); cg.rotateX(-Math.PI / 2);
   const cmat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: vt }, mask: { value: maskTex }, op: { value: 0 }, sf: { value: 1 }, ...occU },
+    uniforms: { map: { value: vt }, mask: { value: maskTex }, op: { value: 0 }, sf: { value: 1 }, fy: { value: fy }, ...occU },
     vertexShader: VS_OCC,
-    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform float op; uniform float sf; varying vec2 vUv; varying float vOccZ;
+    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform float op; uniform float sf; uniform float fy; varying vec2 vUv; varying float vOccZ;
       ${OCC_DECL}
       float al(vec2 uv){
         #if defined(ALPHA)
@@ -1768,18 +1775,41 @@ function buildWorld() {
       void main(){
         // a lamp is a big light, not a point: the shadow is fairly sharp at the feet and goes
         // very soft and faint as it stretches away, so it never reads as a cut-out of the body
-        float r = (0.01 + 0.11 * vUv.y) * sf, s = 0.0;
+        float t = (vUv.y - fy) / max(0.05, 1.0 - fy);     // 0 at the soles, 1 at the top of the head
+        if (t < -0.02) discard;
+        float r = (0.01 + 0.11 * max(t, 0.0)) * sf, s = 0.0;
         for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) s += al(vUv + vec2(float(i) * r * 0.5, float(j) * r * 0.6));
-        float f = 1.0 - vUv.y;
+        float f = 1.0 - clamp(t, 0.0, 1.0);
         float a = smoothstep(0.1, 0.9, s / 25.0) * op * f * f * (1.0 - occAmt(vOccZ));
+        a = 1.0 - pow(1.0 - clamp(a, 0.0, 0.98), 0.4545);   // blending happens on screen colours: this removes that share of the light
         if (a < 0.006) discard;
         gl_FragColor = vec4(0.05, 0.045, 0.04, a);
       }`,
     transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: pro === 'alpha' ? { ALPHA: '' } : pro ? { PRO: '' } : {},
   });
   const cast = new THREE.Mesh(cg, cmat); cast.renderOrder = 1;
-  const castG = new THREE.Group(); castG.position.y = 0.002; castG.add(cast); world.add(castG); arSh.push(castG);
-  shadowCast = { g: castG, m: cast, op: 0 };
+  // the body's shadow from a high light: the body seen from above (shoulders wide, chest deep),
+  // slid away from the light a little. Sharp under a bare bulb or the sun, a soft dark patch under
+  // a big ceiling light. Drawn in the shadow's own frame: -z points away from the light.
+  const bg = new THREE.PlaneGeometry(2.4, 2.4); bg.rotateX(-Math.PI / 2);
+  const bmat = new THREE.ShaderMaterial({
+    uniforms: { op: { value: 0 }, off: { value: 0 }, rz: { value: 0.15 }, hw: { value: 0.2 }, edge: { value: 0.05 }, sc: { value: new THREE.Vector3(0.05, 0.045, 0.04) }, ...occU },
+    vertexShader: VS_OCC,
+    fragmentShader: `uniform float op; uniform float off; uniform float rz; uniform float hw; uniform float edge; uniform vec3 sc; varying vec2 vUv; varying float vOccZ;
+      ${OCC_DECL}
+      void main(){
+        vec2 p = vec2((vUv.x - 0.5) * 2.4, (0.5 - vUv.y) * 2.4 + off);
+        float e = length(vec2(p.x / hw, p.y / rz)) - 1.0, m = min(hw, rz);
+        float a = (1.0 - smoothstep(-edge / m, edge / m, e)) * op * (1.0 - occAmt(vOccZ));
+        a = 1.0 - pow(1.0 - clamp(a, 0.0, 0.98), 0.4545);   // blending happens on screen colours: this removes that share of the light
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(sc, a);
+      }`,
+    transparent: true, depthWrite: false,
+  });
+  const blob = new THREE.Mesh(bg, bmat); blob.renderOrder = 1; blob.position.x = person.position.x;
+  const castG = new THREE.Group(); castG.position.y = 0.002; castG.add(cast); castG.add(blob); world.add(castG); arSh.push(castG);
+  shadowCast = { g: castG, m: cast, b: blob, op: 0 };
   }
 
   // the scene, sized to the person (a garland that frames an adult would swallow a child)
@@ -2788,64 +2818,73 @@ function meterTick(frame, view) {
     if (rl && rr) { const sl = sideLight(lum(rl), lum(rr)); meter.sx += (sl.x - meter.sx) * 0.3; meter.sa += (sl.amt - meter.sa) * 0.3; }
   } catch (e) { meter.bind = null; meter.rt = null; meter.ok = false; meter.last = now + 1e9; console.warn('room meter off', e); }
 }
-const _lt = new THREE.Vector3();
-function lightTarget() { return tuned(lightAuto()); }
-// the tuning panel scales brightness and how far the colour moves towards the room's
-function tuned(v) { const m = (v.x + v.y + v.z) / 3 || 1; return v.set(m + (v.x - m) * TUNE.col, m + (v.y - m) * TUNE.col, m + (v.z - m) * TUNE.col).multiplyScalar(TUNE.bright); }
-function lightAuto() {
-  if (meter.ok) return _lt.set(meter.k * meter.col.x, meter.k * meter.col.y, meter.k * meter.col.z);
-  _lt.set(lightK, lightK, lightK);
+// ---------- light and shadow, from one model ----------
+// Every frame: gather what the phone measures about the room's light (est), run it through the
+// one light model in real.js, and ease the person's brightness and colour, the lamp-side light on
+// their body, the shadow at their feet and their body shadow towards the answer. No room types,
+// no presets: a ceiling light, the sun, a backlit window or a dark room are just different numbers.
+const _lt = new THREE.Vector3(), _ld = new THREE.Vector3(), _lw = new THREE.Vector3(), _lq = new THREE.Quaternion(), _lc = new THREE.Vector3(1, 1, 1), _vw = new THREE.Vector3();
+let bodyT = 0, bodyTex = null, lastModel = null, estOverride = null;
+const real = { k: 1, col: new THREE.Vector3(1, 1, 1), cast: 0, blob: 0, castLen: 0.6, castRot: 0, soft: 1, spread: 0.5, pool: 0.75, side: 0, sideDir: new THREE.Vector3(0, 0.4, 1), sideCol: new THREE.Vector3(1, 1, 1) };
+function roomEstimate() {
+  if (estOverride) return estOverride;
+  const e = { sh: null, dir: [-0.35, 1, 0.5], dirI: 0, dirCol: [1, 1, 1], meter: meter.ok ? { L: meter.kS, col: [meter.col.x, meter.col.y, meter.col.z] } : null };
   if (roomLight && roomLight.parent) {
-    const c = roomLight.lightProbe.sh.coefficients[0], l = 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z;
-    if (l > 1e-4) _lt.set(lightK * (0.55 + 0.45 * c.x / l), lightK * (0.55 + 0.45 * c.y / l), lightK * (0.55 + 0.45 * c.z / l));
+    e.sh = roomLight.lightProbe.sh.coefficients.map(c => [c.x, c.y, c.z]);
+    const dl = roomLight.directionalLight;
+    if (dl && dl.intensity > 0) { e.dir = dl.position.toArray(); e.dirI = dl.intensity; e.dirCol = [dl.color.r, dl.color.g, dl.color.b]; }
   }
-  return _lt;
-}
-// Shadow direction and strength from the room's main light (Chrome light estimation). With no
-// estimate, assume a soft light from above and slightly in front, as in most rooms.
-const _ld = new THREE.Vector3();
-function shadowTick() {
-  const c = shadowCast; if (!c) return;
-  // with no light reading, assume a ceiling light: no outline shadow, just the pool at the feet
-  let dir = _ld.set(-0.35, 1, 0.5), strength = 0;
-  if (roomLight && roomLight.parent && roomLight.directionalLight) {
-    const dl = roomLight.directionalLight; dir = _ld.copy(dl.position);
-    if (dir.lengthSq() < 1e-6) dir.set(-0.35, 1, 0.5);
-    const sh = roomLight.lightProbe.sh.coefficients[0], amb = Math.max(1e-3, 0.2126 * sh.x + 0.7152 * sh.y + 0.0722 * sh.z);
-    strength = castAmount(dir.x, dir.y, dir.z, dl.intensity, amb);
+  if (!e.sh) {
+    // no light reading from the phone: an ordinary room, as bright as the camera picture says,
+    // with the main light on whichever side of them is brighter
+    e.sh = roomSH(1, 0.33);
+    if (meter.ok && meter.sa > 0.15) { e.dir = [meter.sx, 0.5, 0.6]; e.dirI = 3 * meter.sa; e.local = true; }
   }
-  const p = shadowPose(dir.x, dir.y, dir.z);
-  c.g.rotation.y = p.rot; c.m.scale.z += (p.len - c.m.scale.z) * 0.05;
-  // dim rooms: the camera brightens everything, so shadows read lighter
-  const target = strength * TUNE.cast * (meter.ok ? Math.min(1, 0.55 + meter.kS) : 1);
-  c.op += (target - c.op) * 0.05; c.m.material.uniforms.op.value = c.op; c.m.material.uniforms.sf.value = TUNE.soft;
+  return e;
 }
-// ---------- light their body from the lamp side ----------
-// The light's direction comes from the phone's light estimate when it has one, otherwise from
-// which half of the room around them is brighter. It's turned into the person's own frame (they
-// always face the viewer), and the shader brightens the side of their body facing it.
-const _lw = new THREE.Vector3(), _lq = new THREE.Quaternion(), _lc = new THREE.Vector3(1, 1, 1);
-let bodyT = 0, bodyTex = null;
-function relightTick() {
+function lightTarget() { return _lt.copy(real.col).multiplyScalar(real.k); }
+function realTick(ease = 0.05) {
+  const e = roomEstimate();
+  const pp = personPivot || world, cam = renderer && renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;
+  if (pp && cam) { pp.getWorldPosition(_vw); _ld.setFromMatrixPosition(cam.matrixWorld).sub(_vw); _ld.y = 0; if (_ld.lengthSq() < 1e-6) _ld.set(0, 0, 1); _ld.normalize(); }
+  else _ld.set(0, 0, 1);
+  // a light measured on the screen's left/right is turned into the room's directions
+  let dir = e.dir;
+  if (e.local) { const r = new THREE.Vector3(_ld.z, 0, -_ld.x); dir = r.multiplyScalar(e.dir[0]).addScaledVector(_ld, e.dir[2]).setY(e.dir[1]).toArray(); }
+  const m = lastModel = lightModel({ sh: e.sh, dir, dirI: e.dirI, dirCol: e.dirCol, size: e.size ?? null, view: _ld.toArray() });
+  // brightness: as bright as the room looks around them on screen (the camera's exposure), times
+  // how much light their front gets compared with the floor
+  const L = e.meter ? e.meter.L : 0.42;
+  const k = Math.min(1.4, Math.max(0.3, Math.pow(L / 0.42, 0.9) * m.rel)) * TUNE.bright;
+  const mc = e.meter ? e.meter.col : [1, 1, 1];
+  _lc.set(mc[0] * m.tint[0], mc[1] * m.tint[1], mc[2] * m.tint[2]); const ml = (_lc.x + _lc.y + _lc.z) / 3 || 1;
+  _lc.set(1 + (_lc.x / ml - 1) * TUNE.col, 1 + (_lc.y / ml - 1) * TUNE.col, 1 + (_lc.z / ml - 1) * TUNE.col);
+  real.k += (k - real.k) * ease; real.col.lerp(_lc, ease);
+  real.cast += (m.sil * TUNE.cast - real.cast) * ease; real.blob += (m.blob * TUNE.cast - real.blob) * ease; real.castLen += (m.castLen - real.castLen) * ease;
+  real.spread += (m.spread * TUNE.soft - real.spread) * ease;
+  let dr = m.castRot - real.castRot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); real.castRot += dr * ease;
+  real.soft += (Math.min(2.5, Math.max(0.15, m.spread / 0.2)) * TUNE.soft - real.soft) * ease;
+  real.pool += (m.ao * TUNE.dark - real.pool) * ease;
+  real.side += ((RELIGHT ? m.sideAmt * 0.6 * TUNE.lamp : 0) - real.side) * ease;
+  _lw.fromArray(dir).normalize(); if (person) { person.getWorldQuaternion(_lq); _lw.applyQuaternion(_lq.invert()); }
+  real.sideDir.lerp(_lw, ease).normalize();
+  const dc = e.dirCol, dl = (dc[0] + dc[1] + dc[2]) / 3 || 1; real.sideCol.lerp(_lw.set(dc[0] / dl, dc[1] / dl, dc[2] / dl).clampScalar(0.6, 1.5), ease);
+  applyReal();
+}
+function applyReal() {
+  if (person && person.material.uniforms.tint) person.material.uniforms.tint.value.copy(lightTarget());
+  const c = shadowCast;
+  if (c) {
+    c.g.rotation.y = real.castRot; c.m.scale.z = Math.max(0.001, real.castLen); c.op = real.cast; c.m.material.uniforms.op.value = real.cast; c.m.material.uniforms.sf.value = real.soft;
+    // high-light patch: centred under the chest's shadow, stretched as the light drops, edges as
+    // soft as the light is big (its angular size times the chest's height above the floor)
+    const bu = c.b.material.uniforms, hs = (arBase || 1.7) / 1.7;
+    bu.op.value = real.blob; bu.off.value = real.castLen * 0.95 * hs; bu.rz.value = (0.12 + real.castLen * 0.5) * hs; bu.hw.value = 0.2 * hs;
+    bu.edge.value = (0.02 + real.spread * 0.95) * hs; bu.sc.value.set(0.05, 0.045, 0.04).multiply(real.col);
+  }
+  if (footShadow) { const fu = footShadow.material.uniforms; fu.sc.value.set(0.05, 0.045, 0.04).multiply(real.col); fu.op.value = real.pool; fu.sf.value = Math.max(0.6, real.soft); }
   const u = person && person.material.uniforms; if (!u || !u.lAmt) return;
-  if (footShadow) { const fu = footShadow.material.uniforms; fu.sc.value.set(0.05, 0.045, 0.04).multiply(meter.ok ? meter.col : _lc); fu.op.value = TUNE.dark; fu.sf.value = TUNE.soft; }
-  if (!RELIGHT) { u.lAmt.value = 0; return; }
-  let amt = 0.25, local = false;
-  _lc.set(1, 1, 1);
-  if (roomLight && roomLight.parent && roomLight.directionalLight && roomLight.directionalLight.intensity > 0) {
-    const dl = roomLight.directionalLight; _lw.copy(dl.position);
-    const sh = roomLight.lightProbe.sh.coefficients[0], amb = Math.max(1e-3, 0.2126 * sh.x + 0.7152 * sh.y + 0.0722 * sh.z);
-    amt = relightAmount(dl.intensity, amb);
-    const c = dl.color, l = Math.max(1e-3, 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b);
-    _lc.set(c.r / l, c.g / l, c.b / l).clampScalar(0.6, 1.5);
-    if (_lw.lengthSq() < 1e-6) _lw.set(-0.35, 1, 0.5);
-  } else if (meter.ok) {
-    _lw.set(meter.sx, 0.45, 0.75); local = true; amt = 0.2 + 0.8 * meter.sa;
-    _lc.copy(meter.col);
-  } else _lw.set(-0.35, 1, 0.5);
-  if (!local) { person.getWorldQuaternion(_lq); _lw.applyQuaternion(_lq.invert()); }
-  _lw.normalize(); u.lDir.value.lerp(_lw, 0.05).normalize(); u.lCol.value.lerp(_lc, 0.05);
-  u.lAmt.value += (amt * TUNE.lamp - u.lAmt.value) * 0.05;
+  u.lAmt.value = real.side; u.lDir.value.copy(real.sideDir); u.lCol.value.copy(real.sideCol);
   // the body shape, as frames come in from the depth model
   u.nT.value = video ? video.currentTime : 0;
   if (body && body.data && body.ready) {
@@ -3143,10 +3182,8 @@ function render(t, frame) {
     // match the person to the room: the room light's colour (white balance) and the
     // brightness setting, eased so it never flickers
     if (frame && view) meterTick(frame, view);
-    person.material.uniforms.tint.value.lerp(lightTarget(), 0.06);
     if (person.material.uniforms.grain) { person.material.uniforms.grain.value += (grainAmt() - person.material.uniforms.grain.value) * 0.05; person.material.uniforms.gt.value = t % 97; }
-    shadowTick();
-    relightTick();
+    realTick();
     if (frame && view) aiRoomTick(frame, view);
     spatialTick(renderer.xr.isPresenting ? renderer.xr.getCamera() : camera);
   }
@@ -3513,6 +3550,7 @@ if (QS.get('selftest')) window.__t = { setSide: s => { hitSide = s; }, sim: (f, 
   // render the person standing on the floor, lit from a given side, for the automated checks
   shot: async (o = {}) => {
     if (!renderer) initThree();
+    if (o.height) st.height = o.height;
     buildWorld(); world.visible = true; world.position.set(0, 0, 0); placed = true;
     renderer.setSize(o.w || 360, o.h || 640, false); camera.aspect = (o.w || 360) / (o.h || 640);
     const cv = o.cam || [0, 1.35, 3.0, 0, 0.85, 0]; camera.position.set(cv[0], cv[1], cv[2]); camera.lookAt(cv[3], cv[4], cv[5]); camera.updateProjectionMatrix();
@@ -3523,7 +3561,8 @@ if (QS.get('selftest')) window.__t = { setSide: s => { hitSide = s; }, sim: (f, 
     }
     video.pause(); video.currentTime = o.t || 1; await new Promise(r => video.addEventListener('seeked', r, { once: true }));
     const t0 = performance.now(); while (o.waitBody && (!body || body.ready < o.waitBody) && performance.now() - t0 < 240000) await new Promise(r => setTimeout(r, 300));
-    for (let i = 0; i < 400; i++) relightTick();
+    scene.updateMatrixWorld(true); camera.updateMatrixWorld();
+    estOverride = o.est || null; for (let i = 0; i < (o.est ? 1 : 0); i++) realTick(1); if (!o.est) applyReal(); estOverride = null;
     const u = person.material.uniforms;
     if (o.dir) u.lDir.value.set(...o.dir).normalize();
     if (o.col) u.lCol.value.set(...o.col);
@@ -3535,7 +3574,7 @@ if (QS.get('selftest')) window.__t = { setSide: s => { hitSide = s; }, sim: (f, 
       const t = new THREE.DataTexture(z, w, h, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true;
       camera.updateMatrixWorld(); occU.dTex.value = t; occU.dSz.value.set(w, h); occU.dVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); occU.dOn.value = 2;
     } else occU.dOn.value = 0;
-    for (const m of arSh) m.visible = o.shadows !== false; if (shadowCast) shadowCast.m.material.uniforms.op.value = o.cast ?? 0.3;
+    for (const m of arSh) m.visible = o.shadows !== false; if (shadowCast && o.cast !== undefined) shadowCast.m.material.uniforms.op.value = o.cast;
     renderer.render(scene, camera);
-    return { url: renderer.domElement.toDataURL('image/jpeg', 0.9), body: body ? { n: body.n, ready: body.ready } : null, depth: depthState(), lAmt: u.lAmt.value };
+    return { url: renderer.domElement.toDataURL(o.png ? 'image/png' : 'image/jpeg', 0.9), body: body ? { n: body.n, ready: body.ready } : null, depth: depthState(), lAmt: u.lAmt.value, model: lastModel, real: JSON.parse(JSON.stringify(real)) };
   }, THREE, get camera() { return camera; }, get renderer() { return renderer; }, get person() { return person; }, get envelope() { return envelope; }, get world() { return world; } };
