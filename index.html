@@ -1073,6 +1073,16 @@ body.nui #cap{background:#FFFCF8}
 .cv2-switch i{width:48px;height:28px;border-radius:14px;background:#DCD4E0;position:relative;flex:none;transition:background .2s}
 .cv2-switch i:after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:left .2s}
 .cv2-switch[aria-checked=true] i{background:#4FC488}.cv2-switch[aria-checked=true] i:after{left:23px}
+
+/* v85: canvas camera screens */
+.cv3-num{position:absolute;left:0;right:0;top:50%;transform:translateY(-55%);text-align:center;font:800 150px/1 'Bricolage Grotesque',sans-serif;color:#fff;text-shadow:0 6px 30px rgba(20,10,30,.5);pointer-events:none}
+.cv3-num[hidden]{display:none}.cv3-num.pop{animation:cv3pop .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes cv3pop{from{transform:translateY(-55%) scale(.6);opacity:0}}
+.cv3-counting [role=radiogroup],.cv3-counting button:not([aria-label=Record]):not([aria-label=Close]){visibility:hidden}
+.cv3-flag{position:absolute;top:104px;left:50%;transform:translateX(-50%);white-space:nowrap;height:36px;padding:0 14px;border-radius:18px;background:#F2475F;color:#fff;display:flex;align-items:center;font:800 15px 'DM Sans',sans-serif}
+.cv3-flag[hidden]{display:none}
+.cv3-in{animation:cv3in .3s ease-out both}@keyframes cv3in{from{opacity:0;transform:translateY(8px)}}
+#stage{overflow-y:auto;overflow-x:hidden;align-items:flex-start;justify-content:flex-start}
 </style>
 <style id="v79">
 /* v79: every page comes from the mock-ups (ui/ui.js). The old prototype's screens stay in
@@ -1089,7 +1099,7 @@ body.nui #watch.uiw #wv{position:absolute;inset:0;width:100%;height:100%;object-
 #camui .art button,#camui .art a,#camui .art [role=radiogroup],#arui .art button,#arui .art a,#arui .uish,#arui .uish-bg,#camui .uiidea{pointer-events:auto}
 #watch .uihost{position:absolute;background:transparent}
 .art{width:390px;height:844px;flex:none;transform-origin:center center;-webkit-tap-highlight-color:transparent}
-.art,.art *{box-sizing:content-box;min-width:auto}.art p{margin:revert}.art h1,.art h2{letter-spacing:normal;line-height:normal}.art a{color:#D22F4A}.art button{font:inherit;color:inherit}
+.art,.art *{box-sizing:content-box;min-width:auto}.art button{box-sizing:border-box}.art p{margin:revert}.art h1,.art h2{letter-spacing:normal;line-height:normal}.art a{color:#D22F4A}.art button{font:inherit;color:inherit}
 .art button,.art a{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .art input{font:inherit}
 .uiver{position:absolute;left:0;right:0;bottom:8px;text-align:center;font:600 11px 'DM Sans',system-ui,sans-serif;color:#8A7F92}
@@ -1127,7 +1137,7 @@ body.nui #watch.uiw #wv{position:absolute;inset:0;width:100%;height:100%;object-
     <button class="cta line wline" data-go="s-how">See how it works</button>
     <p class="wprice">Every dottio is £2.99. Add a gift for a little more.</p>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver" id="ver">Trial, Version 84 (dottio)</span>
+    <span class="ver" id="ver">Trial, Version 85 (dottio)</span>
   </div>
 </section>
 
@@ -1493,7 +1503,7 @@ body.nui #watch.uiw #wv{position:absolute;inset:0;width:100%;height:100%;object-
 // test builds only: if something breaks while loading, show what, so a blank page can be reported
 addEventListener('error', e => { if (!(e instanceof ErrorEvent) || document.getElementById('jserr')) return; const d = document.createElement('div'); d.id = 'jserr'; d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;padding:12px 14px;border-radius:16px;background:#2B1A3A;color:#fff;font:600 13px/1.4 system-ui,sans-serif'; d.textContent = 'Something went wrong: ' + (e.message || 'a file did not load') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''); document.body.append(d); }, true);
 </script>
-<script type="module" src="./app.js?v=84"></script>
-<script type="module" src="./ui/ui.js?v=84"></script>
+<script type="module" src="./app.js?v=85"></script>
+<script type="module" src="./ui/ui.js?v=85"></script>
 </body>
 </html>

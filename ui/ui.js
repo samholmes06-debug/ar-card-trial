@@ -2,10 +2,10 @@
 // (ui/screens.js, made by ui/gen/build.py). This file only puts in the real names, numbers
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
-import { SCREENS } from './screens.js?v=84';
-import { SAY } from '../place.js?v=84';
+import { SCREENS } from './screens.js?v=85';
+import { SAY } from '../place.js?v=85';
 
-const VER = 'v84';
+const VER = 'v85';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -24,12 +24,16 @@ function fitOf() {
   const vv = window.visualViewport, w = (vv && vv.width) || innerWidth || document.documentElement.clientWidth, h = (vv && vv.height) || innerHeight || document.documentElement.clientHeight;
   if (!w || !h) return null;
   const k = w / 390, H = h / k;
-  return H >= 844 ? { k, H } : { k: h / 844, H: 844 };
+  return { k, H };
 }
 function fitArt(a) {
   const f = fitOf(); if (!f) { requestAnimationFrame(() => fitArt(a)); return; }
-  a.style.transform = `scale(${f.k})`; a.style.height = f.H + 'px';
-  const r = a.firstElementChild; if (r) r.style.height = f.H + 'px';
+  // pages never shrink to fit: on a short phone the page scrolls (spacing spec). The camera
+  // and AR layers always fill the screen, their controls pinned top and bottom.
+  const over = a.parentElement && a.parentElement.id !== 'stage', H = over ? f.H : Math.max(844, f.H);
+  if (over) a.style.transform = `scale(${f.k})`; else { a.style.transform = 'none'; a.style.zoom = f.k; }
+  a.style.height = H + 'px';
+  const r = a.firstElementChild; if (r) r.style.height = H + 'px';
 }
 function fitAll() { document.querySelectorAll('.art').forEach(fitArt); }
 addEventListener('resize', fitAll);
@@ -282,93 +286,99 @@ const ICON = {
   tick: '<path d="M6 12.5l4 4 8-9"/>',
 };
 const svg = (n, sz = 24, c = '#2B1A3A', w = 2) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
-// prompts: short questions for the chosen occasion (like VidDay's "What do you love most
-// about them?"), one at a time, with a shuffle. A nudge, never a script.
-function prompts() {
-  const W = $('who').value.trim() || 'them', o = E().st.occ, p = pro(W), her = p === 'she' ? 'her' : p === 'he' ? 'him' : 'them';
-  const B = {
-    birthday: [`What do you wish for ${W} this year?`, `What’s your favourite birthday memory together?`, `What would you be doing together today?`, `What do you love most about ${her}?`],
-    bigbirthday: [`What do you wish for ${W} this year?`, `What’s a story about ${W} everyone should hear?`, `What has ${W} taught you?`, `What do you love most about ${her}?`],
-    mothersday: [`What are you thankful to ${W} for?`, `What’s a memory of ${W} you always come back to?`, `What did ${W} teach you?`, `What would you do together today?`],
-    fathersday: [`What are you thankful to ${W} for?`, `What’s a memory of ${W} you always come back to?`, `What did ${W} teach you?`, `What would you do together today?`],
-    christmas: [`What’s your favourite Christmas memory together?`, `What would you be doing together today?`, `What are you looking forward to next year?`, `What made this year special?`],
-    newbaby: [`What do you want to say to the baby?`, `What are you most excited about?`, `What will you do together first?`, `What’s your best advice for ${W}?`],
-    wedding: [`What do you wish for them both?`, `When did you know they were right together?`, `What’s your best advice for married life?`, `What’s your favourite memory of them together?`],
-    anniversary: [`What do you wish for them both?`, `What’s your favourite memory of them together?`, `What makes them work so well?`, `What would you toast them with?`],
-    getwell: [`What would cheer ${W} up right now?`, `What will you do together when ${p} feel${p === 'they' ? '' : 's'} better?`, `What’s a memory that always makes ${her} laugh?`, `What do you want ${her} to know?`],
-    toughweek: [`What do you want ${W} to know?`, `What would cheer ${W} up right now?`, `What’s a memory that always makes ${her} laugh?`, `What will you do together soon?`],
-    thanks: [`What did ${W} do that you’re thankful for?`, `How did it help you?`, `What would you love to do for ${her}?`, `What do you love most about ${her}?`],
-    newhome: [`What do you wish for the new place?`, `When are you coming round?`, `What will you miss about the old place?`, `What should they do first in the new home?`],
-  }[o] || [`What made you think of ${W} today?`, `What do you love most about ${her}?`, `What’s your favourite memory together?`, `What would you do together right now?`];
-  return B;
+// Ideas: bold one-liners for the occasion (Sam: no numbers, no titles, quick to read).
+// You read one on the sheet, then step back and film. Nothing shows while recording.
+function ideaList() {
+  const W = $('who').value.trim() || 'them', o = E().st.occ, her = { she: 'her', he: 'him', they: 'them' }[pro(W)];
+  const L = {
+    birthday: ['Happy birthday! Here’s my wish for you.', `The best birthday we’ve had together.`, `What I love most about ${her}.`, 'Make a wish. Here’s mine for you.', 'Where we’d be celebrating right now.', 'Another year of you. Lucky us.'],
+    bigbirthday: ['Happy birthday! Here’s my wish for you.', `A story about ${W} everyone should hear.`, `What ${W} has taught me.`, 'Here’s to the next ten years.', `What I love most about ${her}.`, 'Raise a glass. To you!'],
+    mothersday: [`Thank ${W} for one small thing.`, 'A memory I always come back to.', `What ${W} taught me.`, 'What we’d be doing today.', `What I love most about ${her}.`, 'The thing I never say enough.'],
+    fathersday: [`Thank ${W} for one small thing.`, 'A memory I always come back to.', `What ${W} taught me.`, 'What we’d be doing today.', `What I love most about ${her}.`, 'The thing I never say enough.'],
+    christmas: ['Our best Christmas memory.', 'What we’d be doing right now.', 'Raise a glass. Merry Christmas!', 'What I’m looking forward to next year.', 'The best bit of this year.', 'Save me a mince pie.'],
+    newbaby: ['Hello, little one!', 'What I can’t wait to do together.', 'My best advice for the first year.', 'Welcome to the family.', 'What I’ll teach them first.', 'Congratulations. Now get some sleep!'],
+    wedding: ['The moment you knew they were the one.', 'Your wish for them, in one line.', 'Raise a glass. To you both!', 'My best advice for married life.', 'My favourite memory of you two.', 'Save me a dance.'],
+    anniversary: ['Your wish for them, in one line.', 'My favourite memory of you two.', 'Raise a glass. To you both!', 'What makes you two work.', 'Here’s to the next one.', 'Save me a dance.'],
+    getwell: ['Something to make you smile.', 'What we’ll do when you’re better.', 'The memory that always makes us laugh.', 'Sending you the biggest hug.', 'Rest up. Here’s why.', 'Thinking of you. Here’s proof.'],
+    toughweek: ['Something to make you smile.', 'Sending you the biggest hug.', 'The memory that always makes us laugh.', 'What we’ll do together soon.', 'You’ve got this. Here’s why.', 'Thinking of you. Here’s proof.'],
+    thanks: ['Say exactly what they did.', 'How much it helped.', 'What I’d love to do for you.', 'You’re the best. Here’s why.', 'Thank you, in one line.', 'Next one’s on me.'],
+    newhome: ['Welcome home!', 'When am I coming round?', 'My wish for the new place.', 'What I’ll miss about the old one.', 'First thing to do in the new home.', 'Raise a glass. To you!'],
+  }[o];
+  return L || [`What made me think of ${W} today.`, `What I love most about ${her}.`, 'Our favourite memory together.', 'What we’d be doing right now.', 'The thing I never say enough.', 'Just saying hello. Hello!'];
 }
 function openCamera() {
   stage.hidden = true; camState = '';
   try { localStorage.setItem('arcard-ok', '1'); } catch {}
-  if (window.CNT == null) window.CNT = 5;
+  if (window.CNT == null) window.CNT = 3;
   E().openFilm();
-  buildCam();
+  CV = null; camState = 'ready';
   clearInterval(camTimer); camTimer = setInterval(camTick, 120); camTick();
 }
-function camReset() { clearInterval(camTimer); camui.innerHTML = ''; CV = null; cv.style.cssText = ''; }
+function camReset() { clearInterval(camTimer); camui.innerHTML = ''; CV = null; }
 UI.camClosed = () => { camReset(); show('lckmo2'); };
-let promptI = 0;
+let ideaPage = 0;
 function buildCam() {
-  camui.innerHTML = `<div class="art"><div class="cv2">
-    <div class="cv2-hd"><button type="button" class="cv2-back" aria-label="Back">${svg('back', 22, '#2B1A3A', 2.2)}</button>
-      <div class="cv2-prog"><div class="cv2-bars"><i class="on"></i><i></i><i></i></div><small>Step 1 of 3 · Record</small></div></div>
-    <div class="cv2-vf"><div class="cv2-num" hidden></div>
-      <div class="cv2-pill" role="status"><span class="dot"></span><span class="t"></span></div></div>
-    <div class="cv2-deck">
-      <div class="cv2-ready"><div class="cv2-prompt"><span class="q" aria-live="polite"></span><button type="button" class="cv2-shuf" aria-label="Another idea">${svg('shuffle', 20)}</button></div>
-        <div class="cv2-row"><button type="button" class="cv2-tool t-timer" aria-label="Countdown"><span class="ic">${svg('timer')}</span><span class="lb"></span></button>
-          <button type="button" class="cv2-shut" aria-label="Start recording"><i></i></button>
-          <button type="button" class="cv2-tool t-who" aria-label="Who's being filmed"><span class="ic">${svg('person')}</span><span class="lb"></span></button></div></div>
-      <div class="cv2-count" hidden><div class="q"></div><p></p><button type="button" class="cv2-cancel">Cancel</button></div>
-      <div class="cv2-rec" hidden><div class="cv2-recbar"><span class="now">0:00</span><div class="track"><i></i></div><span class="max">0:30</span></div>
-        <button type="button" class="cv2-shut stop" aria-label="Stop recording"><i></i></button></div>
-    </div></div></div>`;
-  const art = camui.firstElementChild, r = art.firstElementChild; fitArt(art);
-  const q = s => r.querySelector(s);
-  CV = { r, vf: q('.cv2-vf'), pill: q('.cv2-pill'), num: q('.cv2-num'), ready: q('.cv2-ready'), count: q('.cv2-count'), rec: q('.cv2-rec'), timer: q('.t-timer'), who: q('.t-who'), back: q('.cv2-back'), q: q('.cv2-prompt .q') };
-  CV.back.onclick = () => { if (!cap.classList.contains('rec')) $('cClose').click(); };
-  qa(r, '.cv2-shut').forEach(b => b.onclick = () => $('shut').click());
-  q('.cv2-cancel').onclick = () => $('shut').click();
-  CV.timer.onclick = () => { window.CNT = (window.CNT || 5) === 5 ? 10 : 5; buzz(6); syncCam(); };
-  CV.who.onclick = () => { const m = $('cmode').querySelector(`[data-m="${E().filmMode === 'helper' ? 'self' : 'helper'}"]`); if (m) m.click(); buzz(6); setTimeout(syncCam, 80); };
-  q('.cv2-shuf').onclick = () => { promptI++; buzz(6); const b = q('.cv2-shuf'); b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin'); CV.q.classList.remove('in'); void CV.q.offsetWidth; CV.q.classList.add('in'); syncCam(); };
+  // the canvas screen for the state we're in, drawn over the live camera
+  const k = camState === 'rec' ? 'BT03' : camState === 'ideas' ? 'BT02' : 'BT01';
+  const r = mount(camui, k); fill(r); photos(r);
+  r.style.background = 'transparent'; const bg = r.firstElementChild; if (bg) bg.style.background = 'transparent';
+  CV = { r, k };
+  r.style.pointerEvents = 'none'; qa(r, 'button,[role=radiogroup] span').forEach(b => b.style.pointerEvents = 'auto');
+  on(r, 'Close', () => $('cClose').click());
+  if (k === 'BT01') {
+    const tools = qa(r, 'button').filter(b => b.querySelector('span'));
+    const ideasB = tools.find(b => T(b) === 'Ideas'), timerB = tools.find(b => /\d+ s$/.test(T(b)));
+    CV.timer = timerB && timerB.lastElementChild;
+    if (ideasB) ideasB.onclick = () => { buzz(6); camState = 'ideas'; buildCam(); };
+    if (timerB) timerB.onclick = () => { const o = [3, 5, 10]; window.CNT = o[(o.indexOf(window.CNT) + 1) % o.length]; buzz(6); syncCam(); };
+    const [me, them] = qa(r, '[role=radiogroup] span');
+    CV.me = me; CV.them = them;
+    const mode = m => { if (E().filmMode === m) return; const b = $('cmode').querySelector(`[data-m="${m}"]`); if (b) b.click(); buzz(6); setTimeout(syncCam, 80); };
+    if (me) me.onclick = () => mode('self'); if (them) them.onclick = () => mode('helper');
+    on(r, 'Record', () => $('shut').click());
+    CV.num = document.createElement('div'); CV.num.className = 'cv3-num'; r.append(CV.num);
+  }
+  if (k === 'BT02') {
+    const L = ideaList(), cards = qa(r, 'button').filter(b => b.style.fontSize === '21px');
+    const draw = () => cards.forEach((c, i) => { c.textContent = L[(ideaPage * 3 + i) % L.length]; c.classList.remove('cv3-in'); void c.offsetWidth; c.classList.add('cv3-in'); });
+    const back = () => { buzz(6); camState = 'ready'; buildCam(); };
+    cards.forEach(c => c.onclick = back);
+    on(r, 'Shuffle ideas', () => { ideaPage++; buzz(6); draw(); });
+    const dim = r.children[1]; if (dim) { dim.style.pointerEvents = 'auto'; dim.onclick = back; }
+    const sheetEl = cards[0] && cards[0].parentElement; if (sheetEl) { sheetEl.style.pointerEvents = 'auto'; swipeDown(sheetEl, back); }
+    draw();
+  }
+  if (k === 'BT03') {
+    on(r, 'Stop', () => $('shut').click());
+    const pill = qa(r, 'span').find(x => /^\d+:\d\d$/.test(T(x)));
+    CV.time = pill; CV.bar = qa(r, 'div').find(x => x.style.width === '40%');
+    if (CV.bar) CV.bar.style.width = '0%';
+    // only if someone steps out of shot: one line, same glass style, under the timer
+    CV.flag = document.createElement('div'); CV.flag.className = 'cv3-flag'; CV.flag.hidden = true; r.append(CV.flag);
+  }
   syncCam();
 }
-// the live camera sits exactly in the window. What you see is what's recorded.
-function placeVid() {
-  if (!CV) return;
-  const f = fitOf(), k = f ? f.k : 1;
-  // the window takes the camera's own shape, so nothing it sees is cut off (head and feet
-  // matter most). It is as big as the space between the header and the controls allows.
-  if (cv.videoWidth && f) {
-    const a = cv.videoWidth / cv.videoHeight, aH = f.H - 72 - 206, aW = 366;
-    let w = Math.min(aW, aH * a), h = w / a;
-    Object.assign(CV.vf.style, { left: (390 - w) / 2 + 'px', top: 72 + (aH - h) / 2 + 'px', width: w + 'px', height: h + 'px', right: 'auto', bottom: 'auto' });
-  }
-  const b = CV.vf.getBoundingClientRect();
-  cv.style.cssText = `position:absolute;left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px;inset:auto;border-radius:${30 * k}px;object-fit:cover;z-index:0`;
-  cv.style.left = b.left + 'px'; cv.style.top = b.top + 'px';
+function swipeDown(el, fn) {
+  let y0 = null;
+  el.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
+  el.addEventListener('touchend', e => { if (y0 != null && e.changedTouches[0].clientY - y0 > 60) fn(); y0 = null; });
 }
-addEventListener('resize', () => setTimeout(placeVid, 50));
 function syncCam() {
-  if (!CV) return;
-  const helper = E().filmMode === 'helper', P = prompts();
-  CV.timer.style.visibility = helper ? 'hidden' : '';
-  CV.timer.querySelector('.lb').textContent = (window.CNT || 5) + ' s';
-  CV.who.querySelector('.lb').textContent = helper ? 'Someone else' : 'Me';
-  CV.who.classList.toggle('sel', helper);
-  CV.q.textContent = P[promptI % P.length];
+  if (!CV || CV.k !== 'BT01') return;
+  const helper = E().filmMode === 'helper';
+  if (CV.me && CV.them) {
+    const [on_, off] = helper ? [CV.them, CV.me] : [CV.me, CV.them];
+    if (on_.style.background !== 'rgb(255, 255, 255)') choose(off, on_);
+  }
+  const tb = CV.timer && CV.timer.parentElement; if (tb) tb.style.visibility = helper ? 'hidden' : '';
+  if (CV.timer) CV.timer.textContent = (window.CNT || 3) + ' s';
 }
 function camTick() {
-  if (cap.style.display !== 'block' || !CV) return;
-  const s = cap.classList.contains('rec') ? 'rec' : cap.classList.contains('cnt') ? 'cnt' : 'ready';
-  if (s !== camState) { camState = s; camT0 = performance.now(); CV.r.dataset.s = s; CV.ready.hidden = s !== 'ready'; CV.count.hidden = s !== 'cnt'; CV.rec.hidden = s !== 'rec'; CV.back.style.opacity = s === 'rec' ? '.35' : ''; syncCam(); }
-  placeVid();
+  if (cap.style.display !== 'block') return;
+  const s = cap.classList.contains('rec') ? 'rec' : cap.classList.contains('cnt') ? 'cnt' : camState === 'ideas' ? 'ideas' : 'ready';
+  const was = camState; camState = s;
+  if (!CV || (s === 'rec') !== (CV.k === 'BT03') || (s === 'ideas') !== (CV.k === 'BT02')) { camT0 = performance.now(); buildCam(); }
+  else if (s !== was) camT0 = performance.now();
   updateCam();
 }
 // engine flags, in plain words
@@ -379,36 +389,25 @@ function flagWords(t, helper) {
   if (/edge/i.test(t)) return helper ? 'Keep them in the middle' : 'Move to the middle';
   return t;
 }
-function setPill(text, tone) {
-  CV.pill.hidden = !text; if (!text) return;
-  CV.pill.querySelector('.t').textContent = text; CV.pill.dataset.tone = tone || 'wait';
-}
 function updateCam() {
-  const e = E(), helper = e.filmMode === 'helper';
-  const ins = cap.classList.contains('inshot'), flag = cap.classList.contains('flag') ? flagWords($('cwarn').textContent, helper) : '';
-  if (camState === 'ready') {
-    CV.num.hidden = true;
-    if (flag) setPill(flag, 'wait');
-    else if (ins) setPill(helper ? 'They’re all in. Tap record' : 'You’re all in', 'ok');
-    else setPill(helper ? 'Get them head to toe, then tap record' : 'Prop me up, then step back', 'wait');
-    if (ins && !flag) CV.r.dataset.ok = ''; else delete CV.r.dataset.ok;
-  }
-  if (camState === 'cnt') {
-    const n = $('cnum').textContent || '';
-    if (n && CV.num.dataset.n !== n) { CV.num.dataset.n = n; CV.num.innerHTML = `${n}<em>.</em>`; CV.num.classList.remove('pop'); void CV.num.offsetWidth; CV.num.classList.add('pop'); }
+  if (!CV) return;
+  const helper = E().filmMode === 'helper';
+  if (CV.k === 'BT01') {
+    // countdown: the same screen, the controls make way for one big number
+    const n = camState === 'cnt' ? ($('cnum').textContent || '') : '';
+    CV.r.classList.toggle('cv3-counting', camState === 'cnt');
+    if (n && CV.num.dataset.n !== n) { CV.num.dataset.n = n; CV.num.textContent = n; CV.num.classList.remove('pop'); void CV.num.offsetWidth; CV.num.classList.add('pop'); }
     CV.num.hidden = !n;
-    CV.count.querySelector('.q').textContent = CV.q.textContent;
-    CV.count.querySelector('p').textContent = n ? `Recording starts in ${n}` : 'Get ready';
-    if (flag) setPill(flag, 'wait'); else setPill(ins ? (helper ? 'They’re all in' : 'You’re all in') : (helper ? 'Get them head to toe' : 'Walk into place, head to toe'), ins ? 'ok' : 'wait');
   }
-  if (camState === 'rec') {
-    CV.num.hidden = true;
+  if (CV.k === 'BT03') {
     const s = Math.min(30, (performance.now() - camT0) / 1000);
-    CV.rec.querySelector('.now').textContent = mmss(s);
-    CV.rec.querySelector('.track i').style.width = (s / 30 * 100) + '%';
-    if (flag) setPill(flag, 'flag'); else setPill('Recording', 'rec');
+    if (CV.time) CV.time.lastChild.nodeValue = mmss(s);
+    if (CV.bar) CV.bar.style.width = (s / 30 * 100) + '%';
+    const flag = cap.classList.contains('flag') ? flagWords($('cwarn').textContent, helper) : '';
+    CV.flag.hidden = !flag; if (flag) CV.flag.textContent = flag;
   }
 }
+
 // ---------- happy with this one? ----------
 let revV = null;
 function stopRevVideo() { if (revV) { revV.pause(); revV = null; } }
@@ -419,7 +418,7 @@ UI.review = (blob, dur, mirror) => {
   if (S.url) URL.revokeObjectURL(S.url);
   S.url = URL.createObjectURL(blob);
   grabStill(S.url, mirror);
-  show('wdp2rt');
+  show('BT04');
 };
 function grabStill(url, mirror) {
   const v = document.createElement('video'); Object.assign(v, { src: url, muted: true, playsInline: true });
@@ -428,52 +427,40 @@ function grabStill(url, mirror) {
     const c = document.createElement('canvas'), k = Math.min(1, 480 / v.videoHeight); c.width = v.videoWidth * k; c.height = v.videoHeight * k;
     const x = c.getContext('2d'); if (mirror) { x.translate(c.width, 0); x.scale(-1, 1); } x.drawImage(v, 0, 0, c.width, c.height);
     S.still = c.toDataURL('image/jpeg', 0.8); if (!S.dur && isFinite(v.duration)) S.dur = v.duration;
-    if (['rscs9n', '6cekde', 'oz27y0'].includes(S.key)) redraw();
+    if (['BT05', 'oz27y0'].includes(S.key)) redraw();
   };
 }
-WIRE.wdp2rt = r => {
-  const img = r.querySelector('img[data-photo]') || null;
-  const box = qa(r, 'div').find(x => x.style.height === '500px');
+WIRE.BT04 = r => {
+  // full screen: the video plays once, "Watch again" when it ends, tap anywhere to pause
+  const box = r.children[0], again = el(r, 'Watch again');
   if (box && S.url) {
     box.innerHTML = '';
-    const v = document.createElement('video'); v.src = S.url; v.playsInline = true; v.loop = true; v.setAttribute('playsinline', '');
+    const v = document.createElement('video'); v.src = S.url; v.playsInline = true; v.setAttribute('playsinline', '');
     v.style.cssText = 'width:100%;height:100%;object-fit:cover;object-position:50% 40%' + (S.mirror ? ';transform:scaleX(-1)' : '');
     box.append(v); revV = v;
-    const play = el(r, 'Play');
-    const sync = () => { if (play) play.style.visibility = v.paused ? '' : 'hidden'; };
-    v.onplay = v.onpause = sync;
-    if (play) play.style.zIndex = '5';
-    // the still drawn over the box must not swallow taps: tap anywhere on the picture to play or pause
-    qa(r, 'img').forEach(i => { if (box.contains(i) || i.closest('div') === box.parentElement) i.style.pointerEvents = 'none'; });
-    qa(box.parentElement || box, 'img').forEach(i => i.style.pointerEvents = 'none');
-    box.style.cursor = 'pointer';
-    box.parentElement.onclick = e => { if (e.target.closest('button,a') && e.target.closest('button,a') !== play) return; if (v.paused) { v.muted = false; if (v.ended) v.currentTime = 0; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); } else v.pause(); };
-    v.onended = () => { v.currentTime = 0; sync(); };
-    v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
-    sync();
-  }
-  const d = txt(r, '0:24'); if (d) d.textContent = S.dur ? mmss(S.dur) : '';
-  // trimmed chip and the sizing row only once the clip is ready
-  const chip = txtHas(r, 'trimmed · Undo'), chipBox = chip && chip.closest('div');
-  const tr = E().trim, trimmed = S.prep === 'done' && E().video && tr && (tr.tin > 0.3 || tr.tout < E().video.dur - 0.3);
-  if (chipBox) { chipBox.style.display = trimmed ? '' : 'none'; chipBox.onclick = () => { buzz(); E().untrim(); chipBox.style.display = 'none'; toast('Put back as recorded'); }; }
-  const size = el(r, 'Sized automatically');
-  if (size) {
-    const b = size.querySelector('b,strong') || txt(size, 'Sized automatically'), sub = txtHas(size, 'Everyone in shot');
-    const st = E().st;
-    if (S.prep === 'busy') { if (b) b.textContent = 'Sizing you up…'; if (sub) sub.textContent = 'Working out how tall everyone is.'; }
-    else if (S.prep === 'done' && !st.hAuto) { if (b) b.textContent = 'Set the height'; if (sub) sub.textContent = 'We couldn’t measure this one. Tap to set it.'; }
-    on(r, size, () => sizeSheet(stage));
-  }
-  on(r, 'Back to camera', () => openCamera());
+    const bar = qa(r, 'div').find(x => x.style.height === '4px' && x.style.flex), dur = bar && bar.nextElementSibling;
+    if (bar) { bar.style.background = 'rgba(255,255,255,.3)'; bar.innerHTML = '<i style="display:block;height:100%;width:0;border-radius:2px;background:#fff"></i>'; }
+    const sync = () => { if (again) again.style.visibility = v.ended || (v.paused && v.currentTime > 0.2) ? '' : 'hidden'; if (again && again.lastElementChild) again.lastElementChild.textContent = v.ended ? 'Watch again' : 'Play'; };
+    v.onplay = v.onpause = v.onended = sync;
+    v.ontimeupdate = () => { if (bar && v.duration) bar.firstChild.style.width = (v.currentTime / v.duration * 100) + '%'; };
+    const play = () => { if (v.ended) v.currentTime = 0; v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); };
+    if (again) again.onclick = e => { e.stopPropagation(); buzz(6); play(); };
+    r.addEventListener('click', e => { if (e.target.closest('button')) return; if (v.paused) play(); else v.pause(); });
+    if (dur) dur.textContent = S.dur ? mmss(S.dur) : '';
+    v.onloadedmetadata = () => { if (dur && isFinite(v.duration)) dur.textContent = mmss(v.duration); };
+    play(); sync();
+  } else if (again) again.style.visibility = 'hidden';
+  // the size line follows the measuring, which can finish a moment after the clip is ready
+  const sub = txtHas(r, 'Sized automatically');
+  const sizeWords = () => { const st = E().st; if (!sub || !sub.isConnected) return true; sub.textContent = st.hAuto ? `Sized automatically, so ${words().W} sees you life size.` : st.askH ? `We couldn’t measure this one, so ${words().W} sees you at average height.` : 'Sizing you up…'; return !!(st.hAuto || st.askH); };
+  if (!sizeWords()) { const t = setInterval(() => { if (sizeWords()) clearInterval(t); }, 400); }
+  on(r, 'Back', () => openCamera());
   on(r, 'Retake', () => openCamera());
-  on(r, 'Use this one', () => { stopRevVideo(); show(E().st.gift === 'none' ? '6cekde' : 'mhi5sw'); });
-  on(r, 'Try it in my room', () => preview());
+  on(r, 'Use this one', () => { stopRevVideo(); show(E().st.gift === 'none' ? 'BT05' : 'mhi5sw'); });
 };
 UI.prepDone = (ok, err) => {
   S.prep = ok ? 'done' : 'fail'; S.prepErr = err || '';
-  if (!ok) { if (!['q5vrb8'].includes(S.key) && S.key !== 'wdp2rt') toast('Your video needs another go'); if (S.key === 'wdp2rt' || S.key === 'q5vrb8') { if (S.key === 'q5vrb8') show('wdp2rt'); errSheet(S.prepErr); } return; }
-  if (S.key === 'wdp2rt') { const t = revV && revV.currentTime; redraw(); if (revV && t) revV.currentTime = t; }
+  if (!ok) { if (!['q5vrb8'].includes(S.key) && S.key !== 'BT04') toast('Your video needs another go'); if (S.key === 'BT04' || S.key === 'q5vrb8') { if (S.key === 'q5vrb8') show('BT04'); errSheet(S.prepErr); } return; }
   if (S.key === 'q5vrb8') magicDone();
   if (S.waitPreview) { S.waitPreview = false; preview(); }
 };
@@ -508,8 +495,8 @@ WIRE.mhi5sw = r => {
   ['coffee', 'flowers', 'spa', 'dinner'].forEach((g, i) => on(r, gifts[i], () => { st.gift = g; setG(i); upd(); }));
   [5, 10, 20].forEach((a, i) => on(r, amts[i], () => { st.amt = a; setA(i); upd(); }));
   on(r, 'More', () => toast('More treats come with the gift card partner.'));
-  on(r, 'Back', () => show('wdp2rt'));
-  on(r, 'No gift this time', () => { st.gift = 'none'; show('6cekde'); });
+  on(r, 'Back', () => show('BT04'));
+  on(r, 'No gift this time', () => { st.gift = 'none'; show('BT05'); });
   on(r, add, () => show('0xrcvy'));
   upd();
 };
@@ -526,26 +513,23 @@ WIRE['0xrcvy'] = r => {
   }
   on(r, 'Back', () => show('mhi5sw'));
   on(r, 'Change the gift', () => show('mhi5sw'));
-  on(r, 'Next: anyone joining in?', () => show('rscs9n'));
+  on(r, 'Next: anyone joining in?', () => show('BT05'));
 };
 
 // ---------- ready ----------
-function readyCommon(r) {
-  on(r, 'Try in my room', () => preview());
-  const join = txtHas(r, 'Just you'); if (join) { const row = join.closest('div[style*="display: flex"]') || join.parentElement; row.style.cursor = 'pointer'; row.onclick = () => toast('Adding friends and family comes later.'); }
-  const rem = txtHas(r, 'Not set'); if (rem) { const row = rem.closest('div[style*="display: flex"]') || rem.parentElement; row.onclick = () => toast('Reminders come later.'); }
-}
-WIRE.rscs9n = r => {
-  readyCommon(r);
-  on(r, 'Back', () => show('0xrcvy'));
-  on(r, 'Change', () => show('mhi5sw'));
-  on(r, 'Continue', () => toPay());
-};
-WIRE['6cekde'] = r => {
-  readyCommon(r);
-  on(r, 'Back', () => show('mhi5sw'));
-  on(r, 'Add', () => { E().st.gift = 'coffee'; E().st.amt = 10; show('mhi5sw'); });
-  on(r, 'Pay £2.99 and send', () => toPay());
+WIRE.BT05 = r => {
+  const w = words(), e = E();
+  on(r, 'Back', () => show(w.has ? '0xrcvy' : 'mhi5sw'));
+  on(r, 'See it in my room', () => preview());
+  const row = txtHas(r, `${w.amt} ${w.gw[0]} for`) || txtHas(r, 'coffee for');
+  const box = row && row.parentElement;
+  if (box) {
+    if (!w.has) { const im = box.querySelector('img'); if (im) im.src = 'ui/img/g-coffee.svg'; row.textContent = `Add a treat for ${w.W}`; const ch = txt(box, 'Change'); if (ch) ch.textContent = 'Add'; }
+    box.style.cursor = 'pointer'; box.onclick = () => { if (!w.has) { e.st.gift = 'coffee'; e.st.amt = 10; } show('mhi5sw'); };
+  }
+  const pay = el(r, 'Pay ');
+  if (pay) { pay.lastChild.nodeValue = `Pay ${money(w.has ? w.amtN + e.GIFT_FEE : e.PRICE)}`; on(r, pay, () => toPay()); }
+  const note = txtHas(r, 'Your dottio is included'); if (note && !w.has) note.textContent = 'Sent straight away.';
 };
 function toPay() { if (!$('fname').value.trim()) { nameSheet(() => show('fq1l4v')); return; } show('fq1l4v'); }
 WIRE.fq1l4v = r => {
@@ -559,7 +543,7 @@ WIRE.fq1l4v = r => {
   const sub = txtHas(r, 'Google Pay on Android'); if (sub) sub.textContent = 'Test only. Nothing is charged.';
   on(r, pay, () => { buzz([10, 40, 10]); show('q5vrb8'); });
   // tapping above the sheet goes back
-  const back = r.firstElementChild; if (back) back.onclick = e => { if (e.target === back) show(w.has ? 'rscs9n' : '6cekde'); };
+  const back = r.firstElementChild; if (back) back.onclick = e => { if (e.target === back) show('BT05'); };
   const av = qa(r, 'span,div').find(x => x.childElementCount === 0 && x.textContent.length === 1 && x.textContent === (w.M[0] || '').toUpperCase());
   void av;
 };
@@ -576,7 +560,7 @@ WIRE.oz27y0 = r => {
   on(r, send, async () => { S.sent = false; await E().sendCard(); });
   if (S.sent && send) send.lastChild.nodeValue = 'Send it again';
   on(r, 'Remind me', () => toast('Reminders come later.'));
-  on(r, 'Close', () => show(words().has ? 'rscs9n' : '6cekde'));
+  on(r, 'Close', () => show('BT05'));
 };
 UI.sent = () => { S.sent = true; if (S.key === 'oz27y0') redraw(); toast(`Sent. We’ll tell you when ${words().W} opens it.`, 3500); };
 
@@ -598,12 +582,12 @@ WIRE.fbpm56 = r => {
   on(r, 'Watch without the camera', () => watch());
   if (S.mode === 'preview') {
     const x = document.createElement('button'); x.type = 'button'; x.className = 'uiback'; x.setAttribute('aria-label', 'Back'); x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
-    x.onclick = () => { S.mode = 'send'; show(S.back || 'rscs9n'); }; r.append(x);
+    x.onclick = () => { S.mode = 'send'; show(S.back || 'BT05'); }; r.append(x);
   }
 };
-UI.recvOpen = () => { S.recvLoading = false; show('fbpm56'); };
+UI.recvOpen = () => { S.recvLoading = false; if (S.mode === 'preview') { stage.hidden = true; E().open(); return; } show('fbpm56'); };
 UI.noAR = () => { toast('This phone can’t put them in your room, so here they are on screen.', 4000); setTimeout(watch, 800); };
-UI.arEnded = () => { arStop(); if (S.watchNext) { S.watchNext = false; watch(); return; } show('fbpm56'); };
+UI.arEnded = () => { arStop(); if (S.watchNext) { S.watchNext = false; watch(); return; } if (S.mode === 'preview') { S.mode = 'send'; if (S.again) { S.again = false; openCamera(); } else show(S.back || 'BT05'); return; } show('fbpm56'); };
 UI.thanks = () => { arStop(); const wv = $('watch'); wv.hidden = true; show('g6sajz'); };
 WIRE.g6sajz = r => {
   const w = words(), e = E();
@@ -614,8 +598,8 @@ WIRE.g6sajz = r => {
   on(r, 'Say thank you', async () => { const t = `Thank you ${w.M}! I loved my dottio x`; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); } } catch {} });
   on(r, 'Save the video', () => { const b = $('tSave'); if (b && !b.hidden) b.click(); else { const src = e.video && e.video.src; if (!src) return toast('Nothing to save yet.'); const a = Object.assign(document.createElement('a'), { href: src, download: 'dottio.webm' }); a.click(); } });
   on(r, 'Watch again', () => watch());
-  on(r, 'Send one back', () => { location.href = location.pathname + '?v=84' + (FREE ? '&free=1' : ''); });
-  on(r, 'Close', () => { if (S.mode === 'preview') { S.mode = 'send'; show(S.back || 'rscs9n'); } else show('fbpm56'); });
+  on(r, 'Send one back', () => { location.href = location.pathname + '?v=85' + (FREE ? '&free=1' : ''); });
+  on(r, 'Close', () => { if (S.mode === 'preview') { S.mode = 'send'; show(S.back || 'BT05'); } else show('fbpm56'); });
 };
 WIRE.qigfmg = r => {
   const back = () => S.whereBack === 'ar' ? arShow('h2bd78') : show(S.whereBack || 'g6sajz');
@@ -635,7 +619,7 @@ function watch() {
   const v = $('wv');
   on(r, 'Play again', () => { v.currentTime = 0; v.play().catch(() => {}); });
   on(r, 'Pause', () => { if (v.paused) v.play().catch(() => {}); else v.pause(); });
-  on(r, 'Close', () => { v.pause(); wv.hidden = true; host.remove(); if (S.mode === 'preview') { S.mode = 'send'; show(S.back || 'rscs9n'); } else show('fbpm56'); });
+  on(r, 'Close', () => { v.pause(); wv.hidden = true; host.remove(); if (S.mode === 'preview') { S.mode = 'send'; show(S.back || 'BT05'); } else show('fbpm56'); });
   on(r, 'More', () => toast('Moving and resizing work in the room.'));
   clearInterval(S.wt); S.wt = setInterval(() => { if (wv.hidden) { clearInterval(S.wt); host.remove(); return; } progress(r, v); }, 200);
 }
@@ -690,7 +674,23 @@ function arShow(key) {
   }
   if (key === 'qigfmg') WIRE.qigfmg(r);
   if (key === 'h2bd78' || key === 'qigfmg') r.style.pointerEvents = 'auto';   // full panels
-  if (key === 'wr099c' || key === 'ubxmuq') arWords(r);
+  if (key === 'BT07') {
+    // no taps, no buttons: the words follow what the room needs, then they just appear
+    const me = S.mode === 'preview' ? 'You' : words().M;
+    const h = qa(r, 'span').find(x => x.style.fontSize === '24px'), sub = qa(r, 'span').find(x => x.style.fontSize === '15px');
+    const pr = problem(); arSub = $('tip').textContent.trim();
+    if (h) h.textContent = pr ? pr[1] : 'Hold your phone up, like taking a photo';
+    if (sub) sub.textContent = pr ? pr[2].replace(/\bSam\b/g, me === 'You' ? 'you' : me).replace(/ A clear patch.*$/, '') : `${me} ${me === 'You' ? 'appear' : 'appears'} in a moment. No tapping needed.`;
+  }
+  if (key === 'BT06' || key === 'BT08') {
+    const snd = qa(r, 'button').find(b => /^Sound/.test(b.getAttribute('aria-label') || ''));
+    if (snd) snd.onclick = () => { buzz(6); if (!$('bUnmute').hidden) $('bUnmute').click(); else $('bSound').click(); };
+    const grad = r.children[0]; if (grad && !grad.querySelector('button')) grad.style.pointerEvents = 'none';
+  }
+  if (key === 'BT06') {
+    on(r, 'Looks good, back to send', () => E().exitAR());
+    on(r, 'Record it again', () => { S.again = true; E().exitAR(); });
+  }
   return r;
 }
 // what the room needs, in the mock-up's words
@@ -731,12 +731,11 @@ function arTick() {
   if (arKey === 'qigfmg' && gift) k = 'qigfmg';
   else if (gift) k = 'h2bd78';
   else if (ov.classList.contains('nudging') && !ov.classList.contains('playing')) k = 'rlx1uc';
-  else if (ov.classList.contains('playing')) k = 'bjcb2b';
-  else if (ov.classList.contains('finding')) k = problem() && performance.now() > hideProblemUntil ? 'ubxmuq' : 'wr099c';
-  else k = ov.classList.contains('nudging') ? 'rlx1uc' : 'bjcb2b';
+  else if (ov.classList.contains('playing')) k = S.mode === 'preview' ? 'BT06' : 'BT08';
+  else if (ov.classList.contains('finding')) k = 'BT07';
+  else k = ov.classList.contains('nudging') ? 'rlx1uc' : S.mode === 'preview' ? 'BT06' : 'BT08';
   if (k !== arKey) arShow(k);
-  else if ((k === 'wr099c' || k === 'ubxmuq') && ($('tip').textContent.trim() !== arSub)) arShow(k);
-  if (k === 'bjcb2b') progress(arui.querySelector('.art > div'), E().video);
+  else if (k === 'BT07' && ($('tip').textContent.trim() !== arSub)) arShow(k);
 }
 UI.gift = () => { arTick(); };
 function moreSheet() {
