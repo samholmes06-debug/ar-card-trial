@@ -416,21 +416,26 @@ function buildCam() {
     const L = ideaList();
     const els = qa(r, 'div').filter(x => x.style.width === '310px' && x.style.height === '400px');   // back, next, front
     const REST = els.map(x => x.getAttribute('style').match(/transform: ([^;]*)/)); const rest = [REST[0] ? REST[0][1] : 'none', REST[1] ? REST[1][1] : 'none', 'none'];
-    els.forEach(x => { x.style.animation = 'none'; x.style.touchAction = 'pan-y'; x.style.transition = 'transform .45s cubic-bezier(.34,1.3,.64,1), opacity .2s'; });
+    els.forEach(x => { x.style.animation = 'none'; x.style.touchAction = 'pan-y'; x.style.transition = 'transform .35s cubic-bezier(.34,1.45,.64,1)'; });
     let roles = [2, 1, 0], n = ideaPage;   // roles[i] = which depth element i is at: 0 front, 1 next, 2 back
     const txtOf = k2 => L[(n + k2) % L.length];
     const draw = () => els.forEach((x, i) => { const d = roles[i]; x.style.zIndex = 3 - d; x.style.transform = rest[2 - d]; x.style.opacity = '1'; x.firstElementChild.textContent = txtOf(d); });
     const dots = r.querySelector('span[class^="wInDot"]') && r.querySelector('span[class^="wInDot"]').parentElement;
     const paintDots = () => { if (!dots) return; [...dots.children].forEach(d => d.style.animation = 'none'); while (dots.children.length > L.length) dots.lastElementChild.remove(); while (dots.children.length < L.length) dots.append(dots.children[1].cloneNode()); [...dots.children].forEach((d, i) => { const on_ = i === n % L.length; d.style.transition = 'width .3s cubic-bezier(.34,1.3,.64,1)'; d.style.width = on_ ? '20px' : '7px'; d.style.background = on_ ? '#FFFFFF' : 'rgba(255,255,255,.4)'; }); };
-    const next = () => { buzz(6); const fi = roles.indexOf(0); const f = els[fi]; f.style.transform = 'translateX(-440px) rotate(-18deg)'; f.style.opacity = '0'; setTimeout(() => { n++; roles = roles.map(d => (d + 2) % 3); f.style.transition = 'none'; draw(); void f.offsetWidth; f.style.transition = 'transform .45s cubic-bezier(.34,1.3,.64,1), opacity .2s'; paintDots(); ideaPage = n; }, 260); };
+    const EASE = 'transform .35s cubic-bezier(.34,1.45,.64,1)';
+    const next = dir => { buzz(6); const fi = roles.indexOf(0); const f = els[fi]; f.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1), opacity .25s'; f.style.transform = `translateX(${dir * 460}px) rotate(${dir * 24}deg)`; f.style.opacity = '0';
+      const nx = els[roles.indexOf(1)]; nx.style.transition = EASE; nx.style.transform = 'none';
+      setTimeout(() => { n++; roles = roles.map(d => (d + 2) % 3); f.style.transition = 'none'; draw(); void f.offsetWidth; els.forEach(x => { x.style.transition = EASE; }); paintDots(); ideaPage = n; }, 260); };
     draw(); paintDots();
-    // drag the top card
-    let x0 = null, dx = 0;
+    // the top card follows the finger exactly; letting go either throws it away or springs it back
+    let x0 = null, dx = 0, t0 = 0;
     const host = els[2] && els[2].parentElement; const frontEl = () => els[roles.indexOf(0)];
-    els.forEach(x => { x.style.pointerEvents = 'auto'; });
-    r.addEventListener('pointerdown', ev => { if (ev.target.closest('button')) return; x0 = ev.clientX; dx = 0; const f = frontEl(); f.style.transition = 'none'; try { f.setPointerCapture(ev.pointerId); } catch {} });
-    r.addEventListener('pointermove', ev => { if (x0 == null) return; dx = (ev.clientX - x0) / (r.getBoundingClientRect().width / 390); frontEl().style.transform = `translateX(${dx}px) rotate(${dx / 14}deg)`; });
-    const up = () => { if (x0 == null) return; x0 = null; const f = frontEl(); f.style.transition = 'transform .45s cubic-bezier(.34,1.3,.64,1), opacity .2s'; if (Math.abs(dx) > 70) next(); else { f.style.transform = 'none'; if (Math.abs(dx) < 4) next(); } };
+    els.forEach(x => { x.style.pointerEvents = 'auto'; x.style.touchAction = 'pan-y'; });
+    const sc = () => r.getBoundingClientRect().width / 390;
+    r.addEventListener('pointerdown', ev => { if (ev.target.closest('button') || x0 != null) return; x0 = ev.clientX; dx = 0; t0 = performance.now(); const f = frontEl(); f.style.transition = 'none'; try { f.setPointerCapture(ev.pointerId); } catch {} });
+    r.addEventListener('pointermove', ev => { if (x0 == null) return; dx = (ev.clientX - x0) / sc(); frontEl().style.transform = `translateX(${dx}px) rotate(${dx * 0.06}deg)`; });
+    const up = () => { if (x0 == null) return; const v = dx / Math.max(1, performance.now() - t0); x0 = null; const f = frontEl();
+      if (Math.abs(dx) > 77 || Math.abs(v) > 0.4) next(dx < 0 || (dx === 0 && v < 0) ? -1 : 1); else { f.style.transition = EASE; f.style.transform = 'none'; } };
     r.addEventListener('pointerup', up); r.addEventListener('pointercancel', up);
     on(r, 'Close', () => { buzz(6); camState = 'ready'; buildCam(); });
     void host;
