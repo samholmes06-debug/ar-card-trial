@@ -1310,6 +1310,13 @@ function poseFlag(crop) {
     if ([27, 28, 29, 30, 31, 32].some(i => Y(b[i]) > 0.985) || (![27, 28].some(i => vis(b[i])))) return 'feet';
     if ([0, 7, 8].some(i => Y(b[i]) < 0.03) || !vis(b[0])) return 'head';
     if (b.some((p, i) => i < 29 && vis(p) && (X(p) < 0.01 || X(p) > 0.99))) return 'edge';
+    // sitting: both knees bent and the thighs nearly flat. Only they come through, not the seat,
+    // so a gentle tip (never blocking: a wheelchair user isn't asked to stand)
+    if ([23, 24, 25, 26, 27, 28].every(i => vis(b[i]))) {
+      const ang = (a, k, c) => { const v1 = [(a.x - k.x) * vw, (a.y - k.y) * vh], v2 = [(c.x - k.x) * vw, (c.y - k.y) * vh], d = Math.hypot(...v1) * Math.hypot(...v2); return d ? Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / d))) * 180 / Math.PI : 180; };
+      const flat = (h, k, a) => Math.abs(h.y - k.y) < 0.6 * Math.abs(a.y - k.y);
+      if (ang(b[23], b[25], b[27]) < 125 && ang(b[24], b[26], b[28]) < 125 && flat(b[23], b[25], b[27]) && flat(b[24], b[26], b[28])) return 'sit';
+    }
   }
   return judged ? '' : null;
 }
@@ -1354,7 +1361,7 @@ function check(seg) {
     // body tracking finds heads and feet directly, so a dark floor or a sofa can't fool it;
     // the cut-out outline is the backup while it loads or if it finds no one
     const pf = poseFlag(crop);
-    if (pf != null) { if (pf) f = them ? { feet: 'Feet out of shot. Step back or tilt down', head: 'Head out of shot. Step back or tilt up', edge: 'Someone\'s at the edge of the shot' }[pf] : { feet: 'Your feet are out of shot. Step back', head: 'Your head is out of shot. Step back', edge: 'You\'re at the edge of the shot' }[pf]; }
+    if (pf != null) { if (pf) f = them ? { feet: 'Feet out of shot. Step back or tilt down', head: 'Head out of shot. Step back or tilt up', edge: 'Someone\'s at the edge of the shot', sit: 'Sitting? Only they come through, not their seat' }[pf] : { feet: 'Your feet are out of shot. Step back', head: 'Your head is out of shot. Step back', edge: 'You\'re at the edge of the shot', sit: 'Sitting? Only you come through, not your seat' }[pf]; }
     else if (n >= 200) {
       if ((bot + 1) / MS > 0.985) f = them ? 'Feet out of shot. Step back or tilt down' : 'Your feet are out of shot. Step back';
       else if (top / MS < 0.01) f = them ? 'Head out of shot. Step back or tilt up' : 'Your head is out of shot. Step back';
@@ -1371,7 +1378,7 @@ function check(seg) {
       if (lightBad === 'dark' && performance.now() - lightSince > 900) w = tipT('dark');
     }
     warn(w);
-    cap.classList.toggle('flag', !!flag); cap.classList.toggle('inshot', (n >= 200 || poseSeen) && !f);
+    cap.classList.toggle('flag', !!flag); cap.classList.toggle('inshot', (n >= 200 || poseSeen) && (!f || pf === 'sit'));
     if (w && filmMode === 'self' && !rec) say(w);   // never talk over the recording
   }, crop);
 }
