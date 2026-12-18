@@ -361,7 +361,7 @@ function summary() {
   $('gHead').textContent = who ? `${h}, ${who}` : h + '!';
   const d = Math.max(0, trim.tout - trim.tin), dur = `${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, '0')}`;
   $('gFrom').textContent = `from ${me || 'you'}`;
-  $('cFrame').textContent = FRAMES[frameKey()].name;
+  $('cFrame').textContent = (FRAMES[frameKey()] || FRAMES.justbecause).name;
   $('cTrim').textContent = dur; $('gLen').textContent = `Life size, ${dur}`;
   refreshCover();
   fstop($('goH'), who ? `Ready for ${who}` : 'Ready to send');

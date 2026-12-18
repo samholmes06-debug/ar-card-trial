@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v121';
+const VER = 'v122';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -812,9 +812,9 @@ WIRE.frame = r => {
   track.style.animation = 'none';
   const cards = [...track.children]; cards.slice(4).forEach(c => c.remove()); cards.length = 4;
   // The frames go round and round: swipe past the last one and the first comes back. Each card sits at its own distance
-  // from the front one, and while you swipe (and as it settles with a small overshoot) the cards lean a few degrees with the motion.
+  // from the front one, and they settle with a small overshoot.
   const STEP = 304, N = 4;
-  cards.forEach(c => { c.style.left = '0px'; c.style.transformOrigin = '50% 88%'; c.style.willChange = 'transform'; });
+  cards.forEach(c => { c.style.left = '0px'; c.style.willChange = 'transform'; });
   track.style.transform = 'none'; track.style.transition = 'none';
   const dotsBox = track.nextElementSibling, dots = [...dotsBox.children];
   dots.forEach(d => { d.style.animation = 'none'; d.style.transition = 'width .35s cubic-bezier(.32,.72,0,1), background .35s'; });
@@ -822,8 +822,7 @@ WIRE.frame = r => {
   let pos = idx, vel = 0, target = idx, raf = 0, last = 0;   // pos in cards (can run past 0..3), vel in cards per second
   const wrap = o => ((o + N / 2) % N + N) % N - N / 2;
   const render = () => {
-    const tilt = Math.max(-5, Math.min(5, vel * 2.6));   // lean with the movement, gone when it stops
-    cards.forEach((c, i) => { const o = wrap(i - pos); c.style.transform = `translateX(${(o * STEP).toFixed(1)}px) rotate(${tilt.toFixed(2)}deg)`; c.style.visibility = Math.abs(o) > 1.6 ? 'hidden' : ''; });
+    cards.forEach((c, i) => { const o = wrap(i - pos); c.style.transform = `translateX(${(o * STEP).toFixed(1)}px)`; c.style.visibility = Math.abs(o) > 1.6 ? 'hidden' : ''; });
     const cur = ((Math.round(pos) % N) + N) % N;
     if (cur !== idx) { idx = cur; buzz(4); }
     dots.forEach((d, i) => { d.style.width = i === idx ? '20px' : '7px'; d.style.background = i === idx ? '#2B1A3A' : '#D9D2DE'; });
