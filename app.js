@@ -2705,8 +2705,13 @@ async function startAR() {
   try { for (const [yaw, pitch] of [[0, 15], [0, 30], [0, 45], [-20, 30], [20, 30]]) { const p = pitch * Math.PI / 180, y = yaw * Math.PI / 180; hitSide.push(await session.requestHitTestSource({ space: viewer, offsetRay: new XRRay({}, { x: Math.sin(y) * Math.cos(p), y: -Math.sin(p), z: -Math.cos(y) * Math.cos(p), w: 0 }) })); } } catch (e) { console.warn('down rays', e); hitSide = []; }
   session.addEventListener('select', place);
   session.addEventListener('end', () => {
+    // a call, the screen locking or switching apps ends the room view: if they were part way through
+    // the message, go back to the start screen and carry on from the same moment next time,
+    // instead of jumping to the end
+    const cut = placed && !G.on && phase === 'msg' && video && video.currentTime < trim.tout - 0.6;
+    if (cut) resumeAt = video.currentTime;
     stopARRec(); ov.style.display = 'none'; if (video) video.pause(); G.mem.forEach(m => m.v.pause()); hitSrc = null; hitSide = []; session = null; renderer.setAnimationLoop(null);
-    $('gcard').classList.remove('on'); if (placed) showThanks(); else { go('s-go'); if (window.UI && UI.arEnded) UI.arEnded(); }
+    $('gcard').classList.remove('on'); if (placed && !cut) showThanks(); else { go('s-go'); if (window.UI && UI.arEnded) UI.arEnded(); }
     if (!G.recv) setTimeout(trySwap, 300);
   });
   renderer.setAnimationLoop(render);
@@ -2779,11 +2784,11 @@ $('bAgain').onclick = playMessage;
 // Synthesia) use, they carry on standing there quietly: a silent loop of the stillest
 // couple of seconds after they stop talking. The loop points are picked where the person's
 // outline matches best, so the jump back can't be seen.
-let phase = 'msg', idle = null, userMuted = false;
+let phase = 'msg', idle = null, userMuted = false, resumeAt = null;
 const inSkip = t => skips.some(k => t > k.a && t < k.b);
 function playMessage() {
   if (G.on) return groupPlay();
-  phase = 'msg'; video.muted = userMuted; video.currentTime = trim.tin; ov.classList.add('playing'); $('more').hidden = true; $('bMore').setAttribute('aria-expanded', false);
+  phase = 'msg'; video.muted = userMuted; video.currentTime = resumeAt != null ? Math.max(trim.tin, resumeAt - 1) : trim.tin; resumeAt = null; ov.classList.add('playing'); $('more').hidden = true; $('bMore').setAttribute('aria-expanded', false);
   if (envelope && !giftOpen) envelope.visible = false;
   video.play().catch(() => { video.muted = userMuted = true; video.play().catch(() => {}); syncSound(); });
 }
