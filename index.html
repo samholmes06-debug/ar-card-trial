@@ -1082,7 +1082,8 @@ body.nui #cap{background:#FFFCF8}
 .cv3-flag{position:absolute;top:104px;left:50%;transform:translateX(-50%);white-space:nowrap;height:36px;padding:0 14px;border-radius:18px;background:#F2475F;color:#fff;display:flex;align-items:center;font:800 15px 'DM Sans',sans-serif}
 .cv3-flag[hidden]{display:none}
 .cv3-in{animation:cv3in .3s ease-out both}@keyframes cv3in{from{opacity:0;transform:translateY(8px)}}
-#stage{overflow-y:auto;overflow-x:hidden;align-items:flex-start;justify-content:flex-start}
+html:has(body.nui),body.nui{overflow:hidden;overscroll-behavior:none;height:100%;touch-action:manipulation}body.nui{position:fixed;inset:0;width:100%}
+#stage{overscroll-behavior:none;overflow-y:auto;overflow-x:hidden;align-items:flex-start;justify-content:flex-start}
 </style>
 <style id="v79">
 /* v79: every page comes from the mock-ups (ui/ui.js). The old prototype's screens stay in
@@ -1139,7 +1140,7 @@ body.nui #watch.uiw #wv{position:absolute;inset:0;width:100%;height:100%;object-
     <button class="cta line wline" data-go="s-how">See how it works</button>
     <p class="wprice">Every dottio is £2.99. Add a gift for a little more.</p>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver" id="ver">Trial, Version 108 (dottio)</span>
+    <span class="ver" id="ver">Trial, Version 109 (dottio)</span>
   </div>
 </section>
 
@@ -1506,6 +1507,6 @@ body.nui #watch.uiw #wv{position:absolute;inset:0;width:100%;height:100%;object-
 addEventListener('error', e => { if (!(e instanceof ErrorEvent) || document.getElementById('jserr')) return; const d = document.createElement('div'); d.id = 'jserr'; d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;padding:12px 14px;border-radius:16px;background:#2B1A3A;color:#fff;font:600 13px/1.4 system-ui,sans-serif'; d.textContent = 'Something went wrong: ' + (e.message || 'a file did not load') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''); document.body.append(d); }, true);
 </script>
 <script type="module" src="./app.js?v=104"></script>
-<script type="module" src="./ui/ui.js?v=108"></script>
+<script type="module" src="./ui/ui.js?v=109"></script>
 </body>
 </html>
