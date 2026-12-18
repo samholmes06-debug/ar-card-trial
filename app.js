@@ -1633,28 +1633,16 @@ function initThree() {
   reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
 }
 
-function buildWorld() {
-  if (world) scene.remove(world);
-  anim = [];
-  world = new THREE.Group(); world.visible = false; scene.add(world);
-  propsRoot = new THREE.Group(); world.add(propsRoot);
-  const occ = OCC[st.occ];
-
-  if (G.on) { buildGroup(); } else {
-  // --- the person: video on a card that always turns to face you ---
-  const vt = new THREE.VideoTexture(video); vt.colorSpace = THREE.SRGBColorSpace;
-  maskTex = new THREE.DataTexture(new Uint8Array(MS * MS), MS, MS, THREE.RedFormat, THREE.UnsignedByteType);
-  maskTex.magFilter = maskTex.minFilter = THREE.LinearFilter; maskTex.needsUpdate = true;
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: vt }, mask: { value: maskTex }, tx: { value: new THREE.Vector2(1 / MS, 1 / MS) }, tint: { value: new THREE.Vector3(1, 1, 1) }, grain: { value: 0.012 }, gt: { value: 0 }, vtx: { value: new THREE.Vector2(1 / Math.max(1, vW()), 1 / Math.max(1, video.videoHeight)) }, ...occU,
+// The person's look, shared by one person and by everyone in a group: the cut-out's edges,
+// the room's light on them (relight), grain like the room's camera, hidden behind furniture.
+function personUniforms(vt, maskTex, vw, vh) {
+  return { map: { value: vt }, mask: { value: maskTex }, tx: { value: new THREE.Vector2(1 / MS, 1 / MS) }, tint: { value: new THREE.Vector3(1, 1, 1) }, grain: { value: 0.012 }, gt: { value: 0 }, vtx: { value: new THREE.Vector2(1 / Math.max(1, vw), 1 / Math.max(1, vh)) }, ...occU,
       nTex: { value: blankN }, nInfo: { value: new THREE.Vector4(1, 1, 5, 0) }, nT: { value: 0 }, lDir: { value: new THREE.Vector3(0, 0.4, 1) }, lCol: { value: new THREE.Vector3(1, 1, 1) }, lAmt: { value: 0 },
       plantTex: { value: null }, camC: { value: new THREE.Vector3(0, 1, 2) }, pOff: { value: new THREE.Vector3() }, kneeUv: { value: 0.1 }, plantOn: { value: 0 },
-      shR: { value: Array.from({ length: 9 }, (_, i) => new THREE.Vector3(i ? 0 : 1, i ? 0 : 1, i ? 0 : 1)) }, shS: { value: Array.from({ length: 9 }, (_, i) => new THREE.Vector3(i ? 0 : 1, i ? 0 : 1, i ? 0 : 1)) }, kDir: { value: new THREE.Vector3(0, 1, 0) }, kCol: { value: new THREE.Vector3() }, pRot: { value: new THREE.Matrix3() }, rlOn: { value: 0 } },
-    vertexShader: VS_PERSON,
-    // Edge-aware smoothing: the cut-out mask is low resolution, so each edge pixel looks at
-    // its neighbours and trusts the ones whose colour matches its own. Edges snap to
-    // real edges in the video instead of showing the mask's blocky steps.
-    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform vec2 tx; uniform vec3 tint; uniform float grain; uniform float gt; uniform vec2 vtx; varying vec2 vUv; varying float vOccZ;
+      shR: { value: Array.from({ length: 9 }, (_, i) => new THREE.Vector3(i ? 0 : 1, i ? 0 : 1, i ? 0 : 1)) }, shS: { value: Array.from({ length: 9 }, (_, i) => new THREE.Vector3(i ? 0 : 1, i ? 0 : 1, i ? 0 : 1)) }, kDir: { value: new THREE.Vector3(0, 1, 0) }, kCol: { value: new THREE.Vector3() }, pRot: { value: new THREE.Matrix3() }, rlOn: { value: 0 } };
+}
+function personFS() {
+  return `uniform sampler2D map; uniform sampler2D mask; uniform vec2 tx; uniform vec3 tint; uniform float grain; uniform float gt; uniform vec2 vtx; varying vec2 vUv; varying float vOccZ;
       uniform sampler2D nTex; uniform vec4 nInfo; uniform float nT; uniform vec3 lDir; uniform vec3 lCol; uniform float lAmt;
       uniform vec3 shR[9]; uniform vec3 shS[9]; uniform vec3 kDir; uniform vec3 kCol; uniform mat3 pRot; uniform float rlOn;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + gt) * 43758.5453); }
@@ -1751,36 +1739,15 @@ function buildWorld() {
         c0 = max(c0 + (hash(gl_FragCoord.xy) - 0.5) * grain * (0.35 + c0), 0.0);
         gl_FragColor = vec4(c0, a);
         #include <colorspace_fragment>
-      }`,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: pro === 'alpha' ? { ALPHA: '' } : pro ? { PRO: '' } : {},
-  });
-  const s = stats, f = s.bot - s.top;
-  const H = st.height / f, W = H * vW() / video.videoHeight;
-  person = new THREE.Mesh(new THREE.PlaneGeometry(W, H, 64, 96), mat); person.frustumCulled = false;
-  person.position.set((0.5 - s.cx) * W, H / 2 - (1 - s.bot) * H, 0);
-  person.renderOrder = 2;
-  personPivot = new THREE.Group(); personPivot.add(person); world.add(personPivot);
-  // without planting, the cut-out's soft edge stops just short of the soles: sink a touch so they
-  // stand ON the floor. Planting finds the faint edge itself and puts every sole on the floor.
-  personPivot.position.y = QS.get('plant') === '0' ? -0.012 : 0;
-  personPivot.userData = { W, H }; arBase = st.height;
-  plantSetup(vt, maskTex, pro, W, H, 1 - s.bot, person.position, mat.uniforms);
-  if (body) { body.dispose(); body = null; }
-  if (RELIGHT) { startDepth(); body = bodyShape(video, pro === 'alpha' ? 'alpha' : pro ? 'pro' : 'free'); }
-
-  // Shadow where they touch the floor, made from their real feet, not a stock blob: a dark, tight
-  // line right under each sole (contact) inside a wider, faint darkening (light blocked by their
-  // body near the floor). It follows the feet: lift one and its shadow fades. A grey disc under
-  // the person is what made them look like they were hovering.
-  const fy = 1 - s.bot, PS = 5.0, fg = new THREE.PlaneGeometry(PS, PS); fg.translate(person.position.x, 0, 0); fg.rotateX(-Math.PI / 2);
-  // Everything on the floor round their feet, in one pass, from where their feet really are once
-  // planted (plantTick): a thin dark line where each sole meets the floor, the room's glow partly
-  // blocked all round them, and, under a high light, the patch their body shades. Several people:
-  // each gets their own.
+      }`;
+}
+// The soft shadow round everyone's feet, in one pass over the floor: a dark line where each sole
+// meets it, and the room's glow partly blocked round each person (feet from plantTick).
+function makeFloorPass(fg, hs) {
   const fmat = new THREE.ShaderMaterial({
     uniforms: { fp: { value: Array.from({ length: 32 }, () => new THREE.Vector2()) }, nfp: { value: 0 }, zA: { value: new THREE.Vector2(0, -1) },
       sg: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, nsg: { value: 0 },
-      op: { value: 1 }, soft: { value: SOFT ? 1 : 0 }, sc: { value: new THREE.Vector3(1, 1, 1) }, hs: { value: st.height / 1.7 },
+      op: { value: 1 }, soft: { value: SOFT ? 1 : 0 }, sc: { value: new THREE.Vector3(1, 1, 1) }, hs: { value: hs },
       bOp: { value: 0 }, bDir: { value: new THREE.Vector2(0, -1) }, bOff: { value: 0 }, bRz: { value: 0.15 }, bEdge: { value: 0.05 }, ...occU },
     vertexShader: VS_OCC,
     fragmentShader: `uniform vec2 fp[32]; uniform float nfp; uniform vec2 zA; uniform vec4 sg[6]; uniform float nsg;
@@ -1824,8 +1791,54 @@ function buildWorld() {
       }`,
     transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
   });
-  const fsh = new THREE.Mesh(fg, fmat); fsh.position.y = 0.003; fsh.renderOrder = 1; fsh.frustumCulled = false; world.add(fsh); arSh = [fsh];
-  footShadow = fsh;
+  const fsh = new THREE.Mesh(fg, fmat); fsh.position.y = 0.003; fsh.renderOrder = 1; fsh.frustumCulled = false;
+  return fsh;
+}
+function buildWorld() {
+  if (world) scene.remove(world);
+  anim = [];
+  world = new THREE.Group(); world.visible = false; scene.add(world);
+  propsRoot = new THREE.Group(); world.add(propsRoot);
+  const occ = OCC[st.occ];
+
+  if (G.on) { person = null; personPivot = null; arBase = Math.max(...G.mem.map(m => m.height)); buildGroup(); } else {
+  // --- the person: video on a card that always turns to face you ---
+  const vt = new THREE.VideoTexture(video); vt.colorSpace = THREE.SRGBColorSpace;
+  maskTex = new THREE.DataTexture(new Uint8Array(MS * MS), MS, MS, THREE.RedFormat, THREE.UnsignedByteType);
+  maskTex.magFilter = maskTex.minFilter = THREE.LinearFilter; maskTex.needsUpdate = true;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: personUniforms(vt, maskTex, vW(), video.videoHeight),
+    vertexShader: VS_PERSON,
+    // Edge-aware smoothing: the cut-out mask is low resolution, so each edge pixel looks at
+    // its neighbours and trusts the ones whose colour matches its own. Edges snap to
+    // real edges in the video instead of showing the mask's blocky steps.
+    fragmentShader: personFS(),
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: pro === 'alpha' ? { ALPHA: '' } : pro ? { PRO: '' } : {},
+  });
+  const s = stats, f = s.bot - s.top;
+  const H = st.height / f, W = H * vW() / video.videoHeight;
+  person = new THREE.Mesh(new THREE.PlaneGeometry(W, H, 64, 96), mat); person.frustumCulled = false;
+  person.position.set((0.5 - s.cx) * W, H / 2 - (1 - s.bot) * H, 0);
+  person.renderOrder = 2;
+  personPivot = new THREE.Group(); personPivot.add(person); world.add(personPivot);
+  // without planting, the cut-out's soft edge stops just short of the soles: sink a touch so they
+  // stand ON the floor. Planting finds the faint edge itself and puts every sole on the floor.
+  personPivot.position.y = QS.get('plant') === '0' ? -0.012 : 0;
+  personPivot.userData = { W, H }; arBase = st.height;
+  plantSetup(vt, maskTex, pro, W, H, 1 - s.bot, person.position, mat.uniforms);
+  if (body) { body.dispose(); body = null; }
+  if (RELIGHT) { startDepth(); body = bodyShape(video, pro === 'alpha' ? 'alpha' : pro ? 'pro' : 'free'); }
+
+  // Shadow where they touch the floor, made from their real feet, not a stock blob: a dark, tight
+  // line right under each sole (contact) inside a wider, faint darkening (light blocked by their
+  // body near the floor). It follows the feet: lift one and its shadow fades. A grey disc under
+  // the person is what made them look like they were hovering.
+  const fy = 1 - s.bot, PS = 5.0, fg = new THREE.PlaneGeometry(PS, PS); fg.translate(person.position.x, 0, 0); fg.rotateX(-Math.PI / 2);
+  // Everything on the floor round their feet, in one pass, from where their feet really are once
+  // planted (plantTick): a thin dark line where each sole meets the floor, the room's glow partly
+  // blocked all round them, and, under a high light, the patch their body shades. Several people:
+  // each gets their own.
+  footShadow = makeFloorPass(fg, st.height / 1.7); world.add(footShadow); arSh = [footShadow];
   // the person's own shadow: their real outline, laid on the floor and thrown away from the
   // room's main light. Sharp at the feet and blurring as it stretches away, like a real shadow.
   // Made like a real shadow: every point of the person (the same flat card they're drawn on) is
@@ -2765,6 +2778,7 @@ function place(auto) {
 // size not right? adjust live in the room
 function arSize(m) {
   setHeight(m);
+  if (!personPivot) return;   // a group: each person keeps the height they were measured at
   const k = st.height / arBase;
   personPivot.scale.setScalar(k); arSh.forEach(s => s.scale.setScalar(k));
   $('zslide').value = Math.round(st.height * 100);
@@ -3063,18 +3077,19 @@ function applyReal() {
 
 
 // ---------- planting: every sole on the floor ----------
-const plant = { rt: null, sc: null, cam: null, px: null, tex: null, data: null, last: 0, W: 1, H: 1, fy: 0, off: null, u: null, cur: null, feet: [], segs: [] };
-function plantSetup(vt, maskTex, pro, W, H, fy, off, u) {
+const plantState = () => ({ rt: null, sc: null, cam: null, px: null, tex: null, data: null, last: 0, W: 1, H: 1, fy: 0, off: null, u: null, cur: null, feet: [], segs: [] });
+const plant = plantState();   // one person; each group member gets their own
+function plantSetup(vt, maskTex, pro, W, H, fy, off, u, S = plant) {
   const P = PLANT;
-  if (!plant.rt) {
-    plant.rt = new THREE.WebGLRenderTarget(P.cols, P.rows, { samples: 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
-    plant.px = new Uint8Array(P.cols * P.rows * 4);
+  if (!S.rt) {
+    S.rt = new THREE.WebGLRenderTarget(P.cols, P.rows, { samples: 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+    S.px = new Uint8Array(P.cols * P.rows * 4);
     // half floats: smooth (linear) lookups work on every WebGL2 phone; full floats need an extension
     // many Android phones don't have, and without it the lookup reads nothing
-    plant.data = new Float32Array(P.cols * 4); plant.half = new Uint16Array(P.cols * 4);
-    plant.tex = new THREE.DataTexture(plant.half, P.cols, 1, THREE.RGBAFormat, THREE.HalfFloatType);
-    plant.tex.magFilter = plant.tex.minFilter = THREE.LinearFilter; plant.tex.needsUpdate = true;
-    plant.cam = new THREE.Camera();
+    S.data = new Float32Array(P.cols * 4); S.half = new Uint16Array(P.cols * 4);
+    S.tex = new THREE.DataTexture(S.half, P.cols, 1, THREE.RGBAFormat, THREE.HalfFloatType);
+    S.tex.magFilter = S.tex.minFilter = THREE.LinearFilter; S.tex.needsUpdate = true;
+    S.cam = new THREE.Camera();
   }
   // the person's outline, small: one pixel per column x row
   const m = new THREE.ShaderMaterial({
@@ -3094,44 +3109,44 @@ function plantSetup(vt, maskTex, pro, W, H, fy, off, u) {
     defines: pro === 'alpha' ? { ALPHA: '' } : pro ? { PRO: '' } : {},
   });
   const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false;
-  plant.sc = new THREE.Scene(); plant.sc.add(q);
-  plant.W = W; plant.H = H; plant.fy = fy; plant.off = off; plant.u = u; plant.cur = null; plant.last = 0;
+  S.sc = new THREE.Scene(); S.sc.add(q);
+  S.W = W; S.H = H; S.fy = fy; S.off = off; S.u = u; S.cur = null; S.last = 0;
   const C = senderCamera(H, fy, off.x);
-  u.plantTex.value = plant.tex; u.camC.value.set(C[0], C[1], C[2]); u.pOff.value.copy(off); u.kneeUv.value = PLANT.knee / H;
+  u.plantTex.value = S.tex; u.camC.value.set(C[0], C[1], C[2]); u.pOff.value.copy(off); u.kneeUv.value = PLANT.knee / H;
   u.plantOn.value = QS.get('plant') === '0' ? 0 : 1;
 }
 const _pv = new THREE.Vector3();
-function plantTick(now, force) {
-  if (!plant.u || !person || !renderer || plant.u.plantOn.value < 0.5) return;
-  if (!force && now - plant.last < 100) return; plant.last = now;
+function plantTick(now, force, S = plant, pivot = personPivot, mesh = person) {
+  if (!S.u || !mesh || !renderer || S.u.plantOn.value < 0.5) return;
+  if (!force && now - S.last < 100) return; S.last = now;
   const P = PLANT, prev = renderer.getRenderTarget(), xe = renderer.xr.enabled;
-  renderer.xr.enabled = false; renderer.setRenderTarget(plant.rt); renderer.render(plant.sc, plant.cam);
-  renderer.readRenderTargetPixels(plant.rt, 0, 0, P.cols, P.rows, plant.px);
+  renderer.xr.enabled = false; renderer.setRenderTarget(S.rt); renderer.render(S.sc, S.cam);
+  renderer.readRenderTargetPixels(S.rt, 0, 0, P.cols, P.rows, S.px);
   renderer.setRenderTarget(prev); renderer.xr.enabled = xe;
-  const a = new Uint8Array(P.cols * P.rows); for (let i = 0; i < a.length; i++) a[i] = plant.px[i * 4];
-  const ys = findSoles(a), pl = plantPlan(ys, plant.fy, plant.H, PLANT, { W: plant.W, tops: findTops(a) });
+  const a = new Uint8Array(P.cols * P.rows); for (let i = 0; i < a.length; i++) a[i] = S.px[i * 4];
+  const ys = findSoles(a), pl = plantPlan(ys, S.fy, S.H, PLANT, { W: S.W, tops: findTops(a) });
   // ease, so a foot lifting or landing glides instead of snapping (and the cut-out's frame-to-frame
   // flicker doesn't shake them)
   const k = force ? 1 : 0.35;
-  if (!plant.cur) plant.cur = { lift: Float32Array.from(pl.lift), foot: Float32Array.from(pl.foot), sole: Float32Array.from(pl.sole) };
-  for (let c = 0; c < P.cols; c++) for (const f of ['lift', 'foot', 'sole']) plant.cur[f][c] += (pl[f][c] - plant.cur[f][c]) * k;
-  for (let c = 0; c < P.cols; c++) { plant.data[c * 4] = plant.cur.lift[c]; plant.data[c * 4 + 1] = plant.cur.foot[c]; plant.data[c * 4 + 2] = plant.cur.sole[c]; plant.data[c * 4 + 3] = ((pl.mid[c] + 0.5) / P.cols - 0.5) * plant.W; }
-  for (let i = 0; i < plant.data.length; i++) plant.half[i] = THREE.DataUtils.toHalfFloat(plant.data[i]);
-  plant.tex.needsUpdate = true;
+  if (!S.cur) S.cur = { lift: Float32Array.from(pl.lift), foot: Float32Array.from(pl.foot), sole: Float32Array.from(pl.sole) };
+  for (let c = 0; c < P.cols; c++) for (const f of ['lift', 'foot', 'sole']) S.cur[f][c] += (pl[f][c] - S.cur[f][c]) * k;
+  for (let c = 0; c < P.cols; c++) { S.data[c * 4] = S.cur.lift[c]; S.data[c * 4 + 1] = S.cur.foot[c]; S.data[c * 4 + 2] = S.cur.sole[c]; S.data[c * 4 + 3] = ((pl.mid[c] + 0.5) / P.cols - 0.5) * S.W; }
+  for (let i = 0; i < S.data.length; i++) S.half[i] = THREE.DataUtils.toHalfFloat(S.data[i]);
+  S.tex.needsUpdate = true;
   // the planted feet and the people, in the world, for the floor shadows
-  const C = senderCamera(plant.H, plant.fy, plant.off.x), cx0 = plant.off.x;
-  const pts = footPoints(ys, plant.cur, plant.fy, plant.H, plant.W, cx0, C);
-  personPivot.updateMatrixWorld();
-  plant.feet = pts.map(p => { _pv.set(p[0], 0, p[2]); personPivot.localToWorld(_pv); return [_pv.x, _pv.z]; });
-  plant.segs = pl.seg.map(sg => {
-    const x0 = cx0 + (sg.c0 / P.cols - 0.5) * plant.W, x1 = cx0 + ((sg.c1 + 1) / P.cols - 0.5) * plant.W;
+  const C = senderCamera(S.H, S.fy, S.off.x), cx0 = S.off.x;
+  const pts = footPoints(ys, S.cur, S.fy, S.H, S.W, cx0, C);
+  pivot.updateMatrixWorld();
+  S.feet = pts.map(p => { _pv.set(p[0], 0, p[2]); pivot.localToWorld(_pv); return [_pv.x, _pv.z]; });
+  S.segs = pl.seg.map(sg => {
+    const x0 = cx0 + (sg.c0 / P.cols - 0.5) * S.W, x1 = cx0 + ((sg.c1 + 1) / P.cols - 0.5) * S.W;
     const sc = C[1] / Math.max(C[1] - sg.lift, 0.05 * C[1]);
     const xm = C[0] + ((x0 + x1) / 2 - C[0]) * sc, z = C[2] + (0 - C[2]) * sc;
     // body width from its height on the card: a standing adult's shoulders are about a quarter of their height
-    const hw = Math.min((x1 - x0) * sc * 0.5, 0.25 * (1 - sg.low) * plant.H * sc * 0.5 + 0.05);
+    const hw = Math.min((x1 - x0) * sc * 0.5, 0.25 * (1 - sg.low) * S.H * sc * 0.5 + 0.05);
     // from their front foot to a foot stepped back: the body stands over the space between them
     let z0 = z, z1 = z; for (const p of pts) if (p.col >= sg.c0 && p.col <= sg.c1) { z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); }
-    _pv.set(xm, 0, (z0 + z1) / 2); personPivot.localToWorld(_pv);
+    _pv.set(xm, 0, (z0 + z1) / 2); pivot.localToWorld(_pv);
     return [_pv.x, _pv.z, hw, (z1 - z0) / 2];
   });
   plantFloor();
@@ -3140,13 +3155,17 @@ function plantTick(now, force) {
 
 function plantFloor() {
   if (!footShadow) return;
-  const fu = footShadow.material.uniforms, f = plant.feet, n = Math.min(32, f.length), step = f.length / Math.max(1, n);
+  // everyone's feet: one person, or each member of a group
+  const ps = G.on && G.mem.length ? G.mem.filter(m => m.plant).map(m => m.plant) : [plant];
+  const f = ps.flatMap(q => q.feet), segs = ps.flatMap(q => q.segs);
+  const fu = footShadow.material.uniforms, n = Math.min(32, f.length), step = f.length / Math.max(1, n);
   for (let i = 0; i < n; i++) { const q = f[Math.floor(i * step)]; fu.fp.value[i].set(q[0], q[1]); }
   fu.nfp.value = n;
-  for (let j = 0; j < Math.min(6, plant.segs.length); j++) fu.sg.value[j].set(...plant.segs[j]);
-  fu.nsg.value = Math.min(6, plant.segs.length);
+  for (let j = 0; j < Math.min(6, segs.length); j++) fu.sg.value[j].set(...segs[j]);
+  fu.nsg.value = Math.min(6, segs.length);
   // "back along the foot": away from where the sender's phone stood, on the floor
-  _pv.set(0, 0, -1).applyQuaternion(personPivot.getWorldQuaternion(_lq2)); fu.zA.value.set(_pv.x, _pv.z).normalize();
+  const pv = G.on && G.mem.length ? G.mem[0].pivot : personPivot;
+  if (pv) { _pv.set(0, 0, -1).applyQuaternion(pv.getWorldQuaternion(_lq2)); fu.zA.value.set(_pv.x, _pv.z).normalize(); }
 }
 const _lq2 = new THREE.Quaternion();
 
@@ -3458,7 +3477,12 @@ function render(t, frame) {
   const ref = renderer.xr.getReferenceSpace(), vpose = frame && ref ? frame.getViewerPose(ref) : null, view = vpose && vpose.views[0];
   if (frame) { readDepth(frame, view); room.view = view; }
   if (frame && hitSrc && !placed) placingTick(t, frame, ref, vpose, view);
-  if (placed && G.on) groupTick(t, renderer.xr.isPresenting ? renderer.xr.getCamera() : camera);
+  if (placed && G.on) {
+    if (frame && view) meterTick(frame, view);
+    realTick();
+    groupTick(t, renderer.xr.isPresenting ? renderer.xr.getCamera() : camera);
+    if (frame && view) aiRoomTick(frame, view);
+  }
   else if (placed) {
     // match the cut-out to the current video frame
     if (phase === 'msg') {
@@ -3683,7 +3707,54 @@ function groupUnlock() {
   try { if (!listener) { listener = new THREE.AudioListener(); } listener.context.resume(); } catch {}
   for (const m of G.mem) m.v.play().then(() => m.v.pause()).catch(() => {});
 }
+// A group gets the same look as one person: each of them lit by the room (with their own
+// sender light evened out), every sole planted on the floor, one soft shadow pass round all their
+// feet, their voices at the same loudness from where each stands. ?groupfull=0 = the old simple view.
 function buildGroup() {
+  if (QS.get('groupfull') === '0') return buildGroupSimple();
+  if (!listener) try { listener = new THREE.AudioListener(); } catch {}
+  if (listener && listener.parent !== camera) camera.add(listener);
+  const n = G.mem.length, gap = n > 4 ? 0.62 : 0.7;
+  G.mem.forEach((m, i) => {
+    const vt = new THREE.VideoTexture(m.v); vt.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.ShaderMaterial({ uniforms: personUniforms(vt, null, m.v.videoWidth, m.v.videoHeight), vertexShader: VS_PERSON, fragmentShader: personFS(),
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: { ALPHA: '' } });
+    const b = m.box, H = m.height / Math.max(0.2, b.bot - b.top), W = H * m.v.videoWidth / m.v.videoHeight;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H, 64, 96), mat); mesh.frustumCulled = false;
+    mesh.position.set((0.5 - b.cx) * W, H / 2 - (1 - b.bot) * H, 0); mesh.renderOrder = 2;
+    // a gentle curve: the ends come a little forward, like people standing round you
+    const x = (i - (n - 1) / 2) * gap, z = 0.28 * x * x;
+    const pv = new THREE.Group(); pv.position.set(x, QS.get('plant') === '0' ? -0.012 : 0, z); pv.add(mesh); propsRoot.add(pv);
+    m.plant = plantState(); plantSetup(vt, null, 'alpha', W, H, 1 - b.bot, mesh.position, mat.uniforms, m.plant);
+    if (listener && !m.pa) { try { m.pa = new THREE.PositionalAudio(listener); m.pa.setMediaElementSource(m.v); m.pa.setRefDistance(1.2); m.pa.setRolloffFactor(0.6); m.v.muted = false; } catch (e) { m.pa = null; } }
+    if (m.pa) { m.pa.position.set(0, m.height * 0.93, 0); pv.add(m.pa); }
+    if (m.lv == null && m.blob) { m.lv = 1; groupVoiceLevel(m); }
+    m.pivot = pv; m.mesh = mesh;
+  });
+  const hs = G.mem.reduce((a, m) => a + m.height, 0) / Math.max(1, n) / 1.7, fg = new THREE.PlaneGeometry(gap * n + 3, 4); fg.rotateX(-Math.PI / 2); fg.translate(0, 0, 0.6);
+  footShadow = makeFloorPass(fg, hs); world.add(footShadow); arSh = [footShadow];
+  G.k = 0;
+}
+async function groupVoiceLevel(m) {
+  try { const ac = new OfflineAudioContext(1, 1, 16000), buf = await ac.decodeAudioData(await m.blob.arrayBuffer()); m.lv = voiceGain(buf.getChannelData(0), buf.sampleRate); if (G.on) groupVol(); }
+  catch (e) { m.lv = 1; }
+}
+// each person's look follows the room, like one person's (applyReal), with their own sender light
+function groupLook(t) {
+  const g = grainAmt();
+  for (const m of G.mem) {
+    const u = m.mesh && m.mesh.material.uniforms; if (!u || !u.shR) continue;
+    u.grain.value += (g - u.grain.value) * 0.05; u.gt.value = t % 97;
+    if (RELIGHT && real.shR) {
+      const lit = m.lit || [1, 1, 1];
+      for (let i = 0; i < 9; i++) { u.shR.value[i].set(real.shR[i * 3], real.shR[i * 3 + 1], real.shR[i * 3 + 2]); u.shS.value[i].set(SENDER[i * 3] / lit[0], SENDER[i * 3 + 1] / lit[1], SENDER[i * 3 + 2] / lit[2]); }
+      u.kDir.value.fromArray(real.kDir); u.kCol.value.fromArray(real.kCol); u.rlOn.value = 1;
+      m.mesh.updateMatrixWorld(); _m4.extractRotation(m.mesh.matrixWorld); u.pRot.value.setFromMatrix4(_m4);
+      u.tint.value.setScalar(real.kx);
+    } else u.tint.value.lerp(lightTarget(), 0.06);
+  }
+}
+function buildGroupSimple() {
   if (!listener) try { listener = new THREE.AudioListener(); } catch {}
   if (listener && listener.parent !== camera) camera.add(listener);
   const n = G.mem.length, gap = n > 4 ? 0.62 : 0.7;
@@ -3718,7 +3789,7 @@ function buildGroup() {
   G.k = 0;
 }
 // sound: through the positional audio when we have it, otherwise the video's own sound
-function memVol(m, on) { if (m.pa) { m.pa.setVolume(on ? 1 : 0); m.v.muted = false; } else m.v.muted = !on; }
+function memVol(m, on) { const lv = m.lv || 1; if (m.pa) { m.pa.setVolume(on ? lv : 0); m.v.muted = false; } else { m.v.muted = !on; m.v.volume = Math.min(1, lv); } }
 function groupVol() { G.mem.forEach((m, i) => memVol(m, phase === 'msg' && i === G.k && !userMuted)); }
 function groupPlay() {
   phase = 'msg'; G.k = 0; ov.classList.add('playing'); $('more').hidden = true; $('bMore').setAttribute('aria-expanded', false);
@@ -3748,8 +3819,10 @@ function groupTick(t, cam) {
     // each person turns to face you
     m.pivot.getWorldPosition(gPos);
     m.pivot.rotation.y = Math.atan2(camPos.x - gPos.x, camPos.z - gPos.z) - propsRoot.rotation.y;
-    m.mesh.material.uniforms.tint.value.lerp(lightTarget(), 0.06);
+    if (m.plant) plantTick(performance.now(), false, m.plant, m.pivot, m.mesh);
+    else m.mesh.material.uniforms.tint.value.lerp(lightTarget(), 0.06);
   });
+  if (G.mem.some(m => m.plant)) groupLook(t);
   for (const a of anim) a(t);
 }
 
@@ -3889,4 +3962,22 @@ if (QS.get('selftest')) window.__t = { setSide: s => { hitSide = s; }, sim: (f, 
     for (const m of arSh) m.visible = o.shadows !== false; if (shadowCast && o.cast !== undefined) shadowCast.m.material.uniforms.op.value = o.cast;
     renderer.render(scene, camera);
     return { url: renderer.domElement.toDataURL(o.png ? 'image/png' : 'image/jpeg', 0.9), body: body ? { n: body.n, ready: body.ready } : null, depth: depthState(), lAmt: u.lAmt.value, model: lastModel, real: JSON.parse(JSON.stringify(real)), plant: { feet: plant.feet, segs: plant.segs, lift: plant.cur ? Array.from(plant.cur.lift) : null, foot: plant.cur ? Array.from(plant.cur.foot) : null } };
+  },
+  // the same for a group card (?card= with several parts): everyone at time o.t
+  gshot: async (o = {}) => {
+    if (!renderer) initThree();
+    buildWorld(); world.visible = true; world.position.set(0, 0, 0); placed = true;
+    renderer.setSize(o.w || 360, o.h || 640, false); camera.aspect = (o.w || 360) / (o.h || 640);
+    const cv = o.cam || [0, 1.35, 3.0, 0, 0.85, 0]; camera.position.set(cv[0], cv[1], cv[2]); camera.lookAt(cv[3], cv[4], cv[5]); camera.updateProjectionMatrix();
+    if (o.bg) { const t = await new THREE.TextureLoader().loadAsync(o.bg); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; }
+    for (const m of G.mem) { m.v.pause(); m.v.currentTime = Math.min(m.tout - 0.1, m.tin + (o.t || 1)); await new Promise(r => { m.v.addEventListener('seeked', r, { once: true }); setTimeout(r, 2000); }); }
+    scene.updateMatrixWorld(true); camera.updateMatrixWorld(); renderer.render(scene, camera);
+    for (const m of G.mem) { m.pivot.rotation.y = 0; m.mesh.material.uniforms.map.value.needsUpdate = true; }
+    renderer.render(scene, camera);
+    estOverride = o.est || null; realTick(1); estOverride = null;
+    for (const m of G.mem) plantTick(performance.now(), true, m.plant, m.pivot, m.mesh);
+    applyReal(); groupLook(1);
+    for (const m of arSh) m.visible = o.shadows !== false;
+    renderer.render(scene, camera);
+    return { url: renderer.domElement.toDataURL(o.png ? 'image/png' : 'image/jpeg', 0.9), n: G.mem.length, lv: G.mem.map(m => m.lv), feet: G.mem.map(m => m.plant && m.plant.feet.length), real: { kx: real.kx } };
   }, THREE, get camera() { return camera; }, get renderer() { return renderer; }, get person() { return person; }, get envelope() { return envelope; }, get world() { return world; } };
