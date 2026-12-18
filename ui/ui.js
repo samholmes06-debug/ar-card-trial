@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v135';
+const VER = 'v136';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -1361,6 +1361,7 @@ const WIN_CSS = `
 .uiwin .wframe{position:absolute;border-radius:30px;box-shadow:0 1px 2px rgba(0,0,0,.22),0 8px 18px rgba(0,0,0,.22),0 26px 52px rgba(0,0,0,.26);z-index:2}
 .uiwin .wframe>svg{position:absolute;left:0;top:0;pointer-events:none}
 .uiwin .whole{position:absolute;overflow:hidden;border-radius:20px}
+.uiwin .wdim{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 45%,rgba(24,14,34,.16) 0%,rgba(24,14,34,.30) 100%);pointer-events:none}
 .uiwin .wrim{position:absolute;inset:0;border-radius:20px;box-shadow:inset 0 2px 7px rgba(0,0,0,.32),inset 0 0 0 1px rgba(0,0,0,.08);pointer-events:none;z-index:3}
 .uiwin .wcap{position:absolute;left:44px;right:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:3px}
 .uiwin .wcap b{font:800 20px/1.15 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:-.01em;color:#2B1A3A;text-wrap:balance}
@@ -1398,19 +1399,19 @@ async function winView(reason) {
   for (let i = 0; i < 8; i++) {
     capH = Math.max(measure(fw, head, `from ${meL}`), hasGift ? measure(fw, giftHead, giftSub) : 0) + 30;
     // portrait 0.74 when there is room; on short screens the window gets a little squarer (up to 0.9) before the card gets narrower
-    holeH = Math.min((fw - 2 * B) / 0.74, mh - 20 - B - capH);
+    holeH = Math.min((fw - 2 * B) / 0.74, mh - 36 - B - capH);
     if ((fw - 2 * B) / holeH <= 0.9) break;
     fw *= 0.94;
   }
-  const fh = B + holeH + capH, fx = (mw - fw) / 2, fy = Math.max(6, (mh - fh) / 2);
+  const fh = B + holeH + capH, fx = (mw - fw) / 2, fy = Math.max(10, (mh - fh) / 2);
   const hw = fw - 2 * B;
   const ring = `M${R} 0H${fw - R}A${R} ${R} 0 0 1 ${fw} ${R}V${fh - R}A${R} ${R} 0 0 1 ${fw - R} ${fh}H${R}A${R} ${R} 0 0 1 0 ${fh - R}V${R}A${R} ${R} 0 0 1 ${R} 0Z` +
     `M${B + HR} ${B}H${B + hw - HR}A${HR} ${HR} 0 0 1 ${B + hw} ${B + HR}V${B + holeH - HR}A${HR} ${HR} 0 0 1 ${B + hw - HR} ${B + holeH}H${B + HR}A${HR} ${HR} 0 0 1 ${B} ${B + holeH - HR}V${B + HR}A${HR} ${HR} 0 0 1 ${B + HR} ${B}Z`;
   const frame = document.createElement('div'); frame.className = 'wframe';
   frame.style.cssText = `left:${fx}px;top:${fy}px;width:${fw}px;height:${fh}px`;
   // the shadow is drawn outside the card only (an outer shadow never shows through the window)
-  frame.innerHTML = `<svg width="${fw}" height="${fh}" viewBox="0 0 ${fw} ${fh}" aria-hidden="true"><path d="${ring}" fill="${f.bg}" fill-rule="evenodd"/>${f.id === 'plain' ? '' : decoSlice(f, fw, fh)}</svg>
-<div class="whole" style="left:${B}px;top:${B}px;width:${hw}px;height:${holeH}px"><div class="wcv" style="position:absolute;inset:0"></div><div class="wrim"></div></div>
+  frame.innerHTML = `<svg width="${fw}" height="${fh}" viewBox="0 0 ${fw} ${fh}" aria-hidden="true"><defs><clipPath id="wclip"><rect width="${fw}" height="${fh}" rx="${R}"/></clipPath></defs><g clip-path="url(#wclip)"><path d="${ring}" fill="${f.bg}" fill-rule="evenodd"/>${f.id === 'plain' ? '' : decoSlice(f, fw, fh)}</g></svg>
+<div class="whole" style="left:${B}px;top:${B}px;width:${hw}px;height:${holeH}px"><div class="wdim"></div><div class="wcv" style="position:absolute;inset:0"></div><div class="wrim"></div></div>
 <div class="wcap" style="top:${B + holeH}px;height:${capH}px;color:${f.sub}"><b>${esc(head)}</b><span>from ${esc(meL)}</span></div>`;
   mid.append(frame);
   frame.animate([{ opacity: 0, transform: 'translateY(16px) scale(.96)' }, { opacity: 1, transform: 'translateY(-3px) scale(1.005)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 620, easing: OUTW, fill: 'backwards' });
@@ -1451,8 +1452,8 @@ async function winView(reason) {
   function ended() {
     done = true;
     if (hasGift) { if (envBtn && !WV.opened) { envBtn.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)', offset: .4 }, { transform: 'scale(1)' }], { duration: 560, easing: SPRW }); buzz([10, 50, 10]); } return; }
-    const b = btn('Done', 16); b.onclick = () => finish();
-    const again = document.createElement('button'); again.className = 'wlink'; again.textContent = 'Watch again'; again.style.top = '80px'; bot.append(again);
+    const b = btn('Done', 20); b.onclick = () => finish();
+    const again = document.createElement('button'); again.className = 'wlink'; again.textContent = 'Watch again'; again.style.top = '84px'; bot.append(again);
     again.onclick = () => { buzz(6); done = false; b.remove(); again.remove(); e.win.replay(); };
   }
   const finish = () => { const r = WV && WV.root; if (WV && WV.stream) WV.stream.getTracks().forEach(t => t.stop()); if (r) r.remove(); WV = null; e.win.thanks(); };

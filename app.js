@@ -3978,7 +3978,7 @@ window.ENG = {
   open() { openEnvelope(); },
   watch() { $('oWatch').click(); },
   exitAR() { if (session) session.end(); },
-  win: { start: startWindow, get canvas() { return WIN.on ? renderer.domElement : null; }, stop: stopWindow, get on() { return WIN.on; }, get can() { return !G.on && !!video; }, thanks() { stopWindow(); showThanks(); }, setMuted(m) { userMuted = m; if (video) video.muted = m; return m; }, get muted() { return userMuted; }, replay() { if (!WIN.on) return; phase = 'msg'; video.currentTime = trim.tin; video.play().catch(() => {}); } },
+  win: { start: startWindow, get canvas() { return WIN.on ? renderer.domElement : null; }, stop: stopWindow, get on() { return WIN.on; }, get can() { return !G.on && !!video; }, thanks() { stopWindow(); showThanks(); }, setMuted(m) { userMuted = m; if (video) video.muted = m; return m; }, get muted() { return userMuted; }, replay() { if (!WIN.on) return; phase = 'msg'; try { audioCtx && audioCtx.resume(); } catch {} video.muted = userMuted; video.currentTime = trim.tin; video.play().catch(() => { video.muted = userMuted = true; video.play().catch(() => {}); }); } },
   winGift,
   fallToWindow() { if (!session) return false; WINNEXT = true; session.end(); return true; },
   pause() { if (!video) return; if (video.paused) video.play().catch(() => {}); else video.pause(); },
