@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v113';
+const VER = 'v114';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -596,6 +596,7 @@ WIRE.review = r => {
   on(r, 'Retake', () => openCamera());
   on(r, 'Love it, use this', () => { stopRevVideo(); show('saved'); });
 };
+UI.trimDone = () => { if (S.key === 'ready') show('ready'); };
 UI.prepDone = (ok, err) => {
   S.prep = ok ? 'done' : 'fail'; S.prepErr = err || '';
   const making = S.key === 'making' || S.key === 'making0';
@@ -782,6 +783,13 @@ WIRE.ready = r => {
   const w = words(), e = E();
   on(r, 'Back', () => show('frame'));
   on(r, 'Change frame', () => show('frame'));
+  // Trim sits under Change frame: opens the filmstrip trimmer (auto-cut is already applied, Reset goes back to it)
+  const cf = el(r, 'Change frame');
+  if (cf && cf.parentElement) {
+    const tb = cf.cloneNode(true); tb.textContent = 'Trim your message'; tb.style.marginTop = '8px'; tb.style.display = 'block';
+    cf.after(tb);
+    on(r, tb, () => { if (!e.openTrim()) toast('Getting it ready. One moment…'); });
+  }
   on(r, 'Preview it first', () => show('prevopen'));
   const q = txtHas(r, '“Go and treat yourself x”'); if (q) q.textContent = w.note ? `“${w.note}”` : 'No note added';
   const pay = el(r, 'Pay ');

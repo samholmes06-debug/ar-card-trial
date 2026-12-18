@@ -7,6 +7,7 @@ import { DOT, DOTX, DOTG, GIC } from './dot.js?v=95';
 import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=95';
 import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=95';
 import { estimateHeight, onChair } from './size.js?v=101';
+import { steadyTrim } from './trim.js?v=114';
 import { cleanVoice, prefetchClean } from './clean.js?v=95';
 import { meterBox, meterAvg, meterLight, sideLight, lightModel, roomSH, viewerLight, senderLight, shIrr, senderFix, senderFixAll, noiseSigma, grainFor, voiceGain } from './real.js?v=98';
 const SENDER = senderLight();
@@ -532,6 +533,7 @@ function closeEditor() {
   edV.pause(); ed.classList.remove('up'); cancelAnimationFrame(edRaf);
   setTimeout(() => { ed.classList.remove('on'); document.body.style.overflow = ''; }, 320);
   stats = measure(trim.tin, trim.tout) || stats; trimLabel();
+  if (window.UI && UI.trimDone) UI.trimDone();
   if ($('s-go').classList.contains('on')) summary();
 }
 $('edDone').onclick = closeEditor;
@@ -1106,8 +1108,14 @@ function autoTrim() {
   }
   if (start >= 0) consider(start, lastGood);
   function consider(a, b) { if (!best || frames[b].t - frames[a].t > frames[best[1]].t - frames[best[0]].t) best = [a, b]; }
-  if (!best || frames[best[1]].t - frames[best[0]].t < 1) return { tin: 0, tout: video.dur };
-  return { tin: Math.max(0, frames[best[0]].t - 0.1), tout: Math.min(video.dur, frames[best[1]].t + 0.15) };
+  const empty = !best || frames[best[1]].t - frames[best[0]].t < 1 ? { tin: 0, tout: video.dur } : { tin: Math.max(0, frames[best[0]].t - 0.1), tout: Math.min(video.dur, frames[best[1]].t + 0.15) };
+  // then also cut the walk into place at the start and the walk back to the phone at the end
+  const st2 = steadyTrim(frames, video.dur, MS);
+  if (/[?&]trimdbg/.test(location.search)) console.log('auto trim frames', JSON.stringify(frames.filter((f, i) => i % 3 === 0).map(f => [+f.t.toFixed(1), f.box ? f.box.top : null, f.box ? f.box.bot : null])), 'MS', MS);
+  if (!st2) return empty;
+  const r = { tin: Math.max(empty.tin, st2.tin), tout: Math.min(empty.tout, st2.tout) };
+  console.log('auto trim', JSON.stringify(empty), '->', JSON.stringify(r));
+  return r.tout - r.tin >= 1 ? r : empty;
 }
 function measure(tin = 0, tout = 1e9) {
   const all = frames.filter(f => f.box && f.t >= tin && f.t <= tout), full = all.filter(f => !f.out);
@@ -3919,6 +3927,7 @@ window.ENG = {
   get coverURL() { return coverURL; }, setCover(u) { coverURL = u || ''; customCover = !!u; $('rtsImg').src = coverURL; }, get giftCode() { return giftCode; }, get revBlob() { return revBlob; },
   get filmMode() { return filmMode; }, get voiceOn() { return voiceOn; }, setVoice(b) { window.SOUND = b; voiceOn = b && filmMode === 'self'; },
   openFilm, closeCam, makeTwin: (b, d) => { bgPrep = true; return makeTwin(b, d); }, sendCard, refreshCover, setHeight, summary,
+  openTrim() { if (!ready || !video) return false; openEditor(); return true; },
   untrim() { if (!video) return; trim = { tin: 0, tout: video.dur }; summary(); },
   preview() { startBtn.click(); },
   open() { openEnvelope(); },
