@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v127';
+const VER = 'v128';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -868,17 +868,19 @@ WIRE.frame = r => {
     x0 = null; buzz(5);
   };
   hit.addEventListener('pointerup', end); hit.addEventListener('pointercancel', end);
-  // the words on the card can be changed with the pencil
-  cards.forEach((c, i) => {
-    const pen = c.querySelector('[aria-label="Edit the words"]'), t = pen && pen.previousElementSibling && pen.previousElementSibling.firstElementChild;
-    if (!pen || !t) return;
-    pen.style.cursor = 'pointer'; pen.style.pointerEvents = 'auto';
-    pen.addEventListener('pointerup', ev => { ev.stopPropagation(); if (i !== idx) return; t.contentEditable = 'plaintext-only'; t.style.outline = 'none'; t.focus(); const g = getSelection(), rg = document.createRange(); rg.selectNodeContents(t); g.removeAllRanges(); g.addRange(rg); hit.style.pointerEvents = 'none'; });
-    const done = () => { t.contentEditable = 'false'; hit.style.pointerEvents = ''; const v = t.textContent.trim().slice(0, 60); S.head = v && v !== `${words().head}, ${words().W}` ? v : null; cards.forEach(o => { const ot = o.querySelector('[aria-label="Edit the words"]').previousElementSibling.firstElementChild; if (ot !== t) ot.textContent = v || `${words().head}, ${words().W}`; }); };
-    t.addEventListener('blur', done); t.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); t.blur(); } });
-  });
+  // the words on the card: the pencil opens the same small pop-up as on the last screen
+  const defHead = () => `${words().head}, ${words().W}`;
+  const capEls = cards.map(c => { const pen = c.querySelector('[aria-label="Edit the words"]'); return pen && pen.previousElementSibling && pen.previousElementSibling.firstElementChild; });
+  const pens = cards.map(c => c.querySelector('[aria-label="Edit the words"]'));
+  const openWords = () => {
+    if (r.querySelector('.uish')) return; buzz();
+    headSheet(S.head || defHead(), defHead(), v => { S.head = v; capEls.forEach(t => { if (t) t.textContent = S.head || defHead(); }); });
+  };
+  pens.forEach((pen, i) => { if (!pen) return; pen.style.cursor = 'pointer'; pen.style.pointerEvents = 'auto'; pen.addEventListener('click', ev => { ev.stopPropagation(); if (i === Math.round(pos) % cards.length || i === idx) openWords(); }); });
+  hit.addEventListener('click', ev => { const pen = pens[idx]; if (!pen) return; const q = pen.getBoundingClientRect(); if (ev.clientX >= q.left - 8 && ev.clientX <= q.right + 8 && ev.clientY >= q.top - 8 && ev.clientY <= q.bottom + 8) openWords(); });
   on(r, 'Back', () => show(words().has ? 'tuck' : 'gift'));
-  on(r, 'This one’s perfect', async b => { S.fr = FR[idx].id; e.st.fr = S.fr; b.disabled = true; await makeCoverCard(); show('ready'); });
+  const useBtn = el(r, 'This one’s perfect'); if (useBtn) { useBtn.textContent = 'Use this frame'; useBtn.setAttribute('aria-label', 'Use this frame'); }
+  on(r, useBtn, async b => { S.fr = FR[idx].id; e.st.fr = S.fr; b.disabled = true; await makeCoverCard(); show('ready'); });
 };
 
 // ---------- ready ----------

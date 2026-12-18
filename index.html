@@ -1142,7 +1142,7 @@ body.nui #edit{z-index:70}
     <button class="cta line wline" data-go="s-how">See how it works</button>
     <p class="wprice">Every dottio is £2.99. Add a gift for a little more.</p>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver" id="ver">Trial, Version 127 (dottio)</span>
+    <span class="ver" id="ver">Trial, Version 128 (dottio)</span>
   </div>
 </section>
 
@@ -1508,7 +1508,7 @@ body.nui #edit{z-index:70}
 // test builds only: if something breaks while loading, show what, so a blank page can be reported
 addEventListener('error', e => { if (!(e instanceof ErrorEvent) || document.getElementById('jserr')) return; const d = document.createElement('div'); d.id = 'jserr'; d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;padding:12px 14px;border-radius:16px;background:#2B1A3A;color:#fff;font:600 13px/1.4 system-ui,sans-serif'; d.textContent = 'Something went wrong: ' + (e.message || 'a file did not load') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''); document.body.append(d); }, true);
 </script>
-<script type="module" src="./app.js?v=127"></script>
-<script type="module" src="./ui/ui.js?v=127"></script>
+<script type="module" src="./app.js?v=128"></script>
+<script type="module" src="./ui/ui.js?v=128"></script>
 </body>
 </html>
