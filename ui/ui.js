@@ -617,7 +617,7 @@ WIRE.g6sajz = r => {
   on(r, 'Say thank you', async () => { const t = `Thank you ${w.M}! I loved my dottio x`; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); } } catch {} });
   on(r, 'Save the video', () => { const b = $('tSave'); if (b && !b.hidden) b.click(); else { const src = e.video && e.video.src; if (!src) return toast('Nothing to save yet.'); const a = Object.assign(document.createElement('a'), { href: src, download: 'dottio.webm' }); a.click(); } });
   on(r, 'Watch again', () => watch());
-  on(r, 'Send one back', () => { location.href = location.pathname + '?v=95' + (FREE ? '&free=1' : ''); });
+  on(r, 'Send one back', () => { location.href = location.pathname + '?v=96' + (FREE ? '&free=1' : ''); });
   on(r, 'Close', () => { if (S.mode === 'preview') { S.mode = 'send'; show(S.back || 'BT05'); } else show('fbpm56'); });
 };
 WIRE.qigfmg = r => {

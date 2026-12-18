@@ -1565,6 +1565,7 @@ function steady(f) {
   }
 }
 let arBase = 1.7, arSh = [], szT = 0, shadowCast = null, footShadow = null, body = null;
+const SOFT = QS.get('shadow') !== 'full';
 const RELIGHT = QS.get('relight') !== '0', blankN = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
 blankN.needsUpdate = true;
 let renderer, scene, camera, reticle, hitSrc, world, personPivot, person, maskTex, propsRoot, anim = [];
@@ -1732,11 +1733,11 @@ function buildWorld() {
   const fmat = new THREE.ShaderMaterial({
     uniforms: { fp: { value: Array.from({ length: 32 }, () => new THREE.Vector2()) }, nfp: { value: 0 }, zA: { value: new THREE.Vector2(0, -1) },
       sg: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, nsg: { value: 0 },
-      op: { value: 1 }, sc: { value: new THREE.Vector3(1, 1, 1) }, hs: { value: st.height / 1.7 },
+      op: { value: 1 }, soft: { value: SOFT ? 1 : 0 }, sc: { value: new THREE.Vector3(1, 1, 1) }, hs: { value: st.height / 1.7 },
       bOp: { value: 0 }, bDir: { value: new THREE.Vector2(0, -1) }, bOff: { value: 0 }, bRz: { value: 0.15 }, bEdge: { value: 0.05 }, ...occU },
     vertexShader: VS_OCC,
     fragmentShader: `uniform vec2 fp[32]; uniform float nfp; uniform vec2 zA; uniform vec4 sg[6]; uniform float nsg;
-      uniform float op; uniform vec3 sc; uniform float hs; uniform float bOp; uniform vec2 bDir; uniform float bOff; uniform float bRz; uniform float bEdge;
+      uniform float op; uniform float soft; uniform vec3 sc; uniform float hs; uniform float bOp; uniform vec2 bDir; uniform float bOff; uniform float bRz; uniform float bEdge;
       varying vec2 vUv; varying float vOccZ;
       ${OCC_DECL}
       // distance from p to a foot: the planted sole line, only a little way back (the flat picture of
@@ -1760,16 +1761,18 @@ function buildWorld() {
           vec2 b = r - bDir * bOff - zA * (0.05 * hs); vec2 e2 = vec2(dot(b, vec2(zA.y, -zA.x)) / hw, dot(b, zA) / rz);
           float m = min(hw, rz); blob = max(blob, 1.0 - smoothstep(-bEdge / m, bEdge / m, length(e2) - 1.0));
         }
-        float o = 0.26 / (1.0 + (db / (0.36 * hs)) * (db / (0.36 * hs)));
+        float o = soft > 0.5 ? 0.42 / (1.0 + (db / (0.2 * hs)) * (db / (0.2 * hs))) : 0.26 / (1.0 + (db / (0.36 * hs)) * (db / (0.36 * hs)));
         // a dark line hugging the sole, fading over about 1.5 cm
         float de = max(dc - 0.025 * hs, 0.0);
-        float cc = exp(-de * de / (2.0 * 0.015 * 0.015 * hs * hs)) * 0.8;
+        float cc = exp(-de * de / (2.0 * 0.015 * 0.015 * hs * hs)) * (soft > 0.5 ? 0.65 : 0.8);
         float occ = 1.0 - occAmt(vOccZ);
         float a = o * op * occ; cc *= occ; float ba = blob * bOp * occ;
         if (a < 0.003 && cc < 0.003 && ba < 0.003) discard;
         // the floor keeps the light that isn't blocked (sc: the share of the floor's light that is
         // the room's glow, per colour; the rest is the main light)
-        vec3 f = (1.0 - a * sc) * (1.0 - cc) * (1.0 - ba * (1.0 - sc));
+        // soft: the round-the-feet shadow darkens all the floor's light (it stands in for every
+        // shadow the body would throw), tinted by the room through the floor's own colour
+        vec3 f = (1.0 - a * mix(sc, vec3(1.0), soft)) * (1.0 - cc) * (1.0 - ba * (1.0 - sc));
         gl_FragColor = vec4(pow(clamp(f, 0.0, 1.0), vec3(0.4545)), 1.0);
       }`,
     transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
@@ -2927,7 +2930,12 @@ function realTick(ease = 0.05) {
   real.k += (k - real.k) * ease; real.col.lerp(_lc, ease);
   // how much of the floor each shadow covers (its darkness comes from the light itself, below)
   const cov = m.castOp > 1e-3 ? 1 / m.castOp : 0;
-  real.cast += (m.sil * cov * TUNE.cast - real.cast) * ease; real.blob += (m.blob * cov * TUNE.cast - real.blob) * ease;
+  // SOFT (the default): no drawn body shadow at all, only the soft shadow round the feet. A flat
+  // picture can't throw a true body shadow, and a wrong one looks worse than none. ?shadow=full
+  // brings the drawn ones back for testing.
+  const full = SOFT ? 0 : 1;
+  real.cast += (m.sil * cov * TUNE.cast * full - real.cast) * ease; real.blob += (m.blob * cov * TUNE.cast * full - real.blob) * ease;
+  real.key = (real.key ?? 0) + ((m.keyShare || 0) - (real.key ?? 0)) * ease;
   // the share of the floor's light, per colour, that is the room's glow rather than the main light:
   // what's left inside a shadow
   { const dl = Math.hypot(...dir) || 1, up = Math.max(0, dir[1] / dl), amb = shIrr(e.sh, [0, 1, 0]);
@@ -2964,7 +2972,7 @@ function applyReal() {
     bu.edge.value = (0.02 + real.spread * 0.95) * hs; bu.sc.value.fromArray(real.ta); c.m.material.uniforms.sc.value.fromArray(real.ta);
   }
   if (footShadow) {
-    const fu = footShadow.material.uniforms, hs = (arBase || 1.7) / 1.7; fu.sc.value.fromArray(real.ta); fu.op.value = real.pool;
+    const fu = footShadow.material.uniforms, hs = (arBase || 1.7) / 1.7; fu.sc.value.fromArray(real.ta); fu.op.value = SOFT ? (0.6 + 0.4 * (real.key || 0)) * TUNE.dark : real.pool;   // soft: a little darker when one strong light dominates
     fu.bOp.value = real.blob; fu.bOff.value = real.castLen * 0.95 * hs; fu.bRz.value = (0.12 + real.castLen * 0.5) * hs; fu.bEdge.value = (0.02 + real.spread * 0.95) * hs;
     fu.bDir.value.set(-Math.sin(real.castRot), -Math.cos(real.castRot));
     if (c) c.b.material.uniforms.op.value = 0;   // drawn by the floor pass now, one per person
