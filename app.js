@@ -8,7 +8,7 @@ import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './pla
 import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=95';
 import { estimateHeight } from './size.js?v=95';
 import { cleanVoice, prefetchClean } from './clean.js?v=95';
-import { meterBox, meterAvg, meterLight, sideLight, lightModel, roomSH, viewerLight, senderLight, shIrr, senderFix, senderFixAll, noiseSigma, grainFor } from './real.js?v=97';
+import { meterBox, meterAvg, meterLight, sideLight, lightModel, roomSH, viewerLight, senderLight, shIrr, senderFix, senderFixAll, noiseSigma, grainFor, voiceGain } from './real.js?v=98';
 const SENDER = senderLight();
 import { startDepth, bodyShape, roomDepth, depthState } from './depth.js?v=97';
 import { TUNE, buildTune } from './tune.js?v=95';
@@ -917,7 +917,7 @@ async function prepare(file, knownDur, isPro) {
     findOut(); skips = [];
     stats = measure(trim.tin, trim.tout) || measure();
     if (!stats) throw new Error('noperson');
-    autoSize(file, stats, twinJob);
+    autoSize(file, stats, twinJob); measureVoice(file);
     showTrim();
     video.loop = false; video.muted = false; userMuted = false; idle = null; video.currentTime = 0; video.pause();
     ready = true;
@@ -3190,7 +3190,8 @@ function spatialTick(xc) {
       const len = Math.round(audioCtx.sampleRate * 0.45), ir = audioCtx.createBuffer(2, len, audioCtx.sampleRate);
       for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2) * (i < 120 ? i / 120 : 1); }
       const conv = audioCtx.createConvolver(); conv.buffer = ir; const wet = audioCtx.createGain(); wet.gain.value = 0.13;
-      src.connect(p); p.connect(audioCtx.destination); p.connect(conv); conv.connect(wet); wet.connect(audioCtx.destination);
+      const lv = audioCtx.createGain(); lv.gain.value = voiceLv; spatial.lv = lv;   // every sender at the same comfortable loudness
+      src.connect(lv); lv.connect(p); p.connect(audioCtx.destination); p.connect(conv); conv.connect(wet); wet.connect(audioCtx.destination);
       spatial.p = p; spatial.ok = true;
     }
     const k = personPivot ? personPivot.scale.x : 1, m = _sp.m;
@@ -3206,6 +3207,16 @@ function spatialTick(xc) {
 const _sp = { m: new THREE.Vector3(), c: new THREE.Vector3(), f: new THREE.Vector3(), u: new THREE.Vector3() };
 // grain: phone cameras get noisier in dim rooms, so the person should too, or they look too clean
 function grainAmt() { if (QS.get('grain')) return +QS.get('grain'); if (meter.noise != null) return grainFor(meter.noise, clipNoise); return meter.ok ? 0.012 + 0.05 * Math.max(0, 1 - meter.kS / 0.42) : 0.012; }
+// how loud their voice is, from the clip's own sound (decoded once, off the main path)
+let voiceLv = 1;
+async function measureVoice(blob) {
+  try {
+    const ac = new OfflineAudioContext(1, 1, 16000), buf = await ac.decodeAudioData(await blob.arrayBuffer());
+    voiceLv = voiceGain(buf.getChannelData(0), buf.sampleRate);
+    if (spatial.lv) spatial.lv.gain.value = voiceLv; if (video) video.volume = Math.min(1, voiceLv);
+    console.log('voice level', voiceLv.toFixed(2));
+  } catch (e) { voiceLv = 1; console.warn('voice level', e); }
+}
 let clipNoise = 0.004;   // the person's own grain (the cut-out's encoding smooths most of it away)
 // read from a 64 px patch of their middle, at the video's full size
 function measureClipNoise() {
@@ -3620,7 +3631,7 @@ async function loadMember(p) {
     const v = document.createElement('video');
     Object.assign(v, { src: URL.createObjectURL(blob), muted: true, playsInline: true, preload: 'auto' }); v.setAttribute('playsinline', '');
     await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('video')); });
-    m = { pid: p.pid, url: p.url, v, box: null };
+    m = { pid: p.pid, url: p.url, v, blob, box: null };
   }
   Object.assign(m, { name: p.name, height: p.height, lit: Array.isArray(p.lit) && p.lit.length === 3 ? p.lit : null, tin: p.tin, tout: Math.min(p.tout, isFinite(m.v.duration) ? m.v.duration : p.tout) });
   if (!m.box || m.boxFor !== m.tin + ':' + m.tout) { m.box = await measureAlpha(m.v, m.tin, m.tout); m.boxFor = m.tin + ':' + m.tout; }
@@ -3787,7 +3798,7 @@ async function prepRecv(m) {
   if (frames.filter(f => f.box).length < frames.length * 0.3) throw new Error('noperson');
   trim = { tin: m.tin, tout: m.tout };
   stats = measure(trim.tin, trim.tout) || measure(); if (!stats) throw new Error('noperson');
-  setHeight(m.height); st.lit = m.lit; srcFile = null;
+  setHeight(m.height); st.lit = m.lit; srcFile = null; if (m.blob) measureVoice(m.blob);
   video.currentTime = trim.tin; await new Promise(r => { video.onseeked = r; setTimeout(r, 1500); }); measureClipNoise();
   ready = true;
 }

@@ -245,3 +245,17 @@ export function grainFor(roomSigma, clipSigma = 0) {
   const s = Math.sqrt(Math.max(0, roomSigma * roomSigma - clipSigma * clipSigma));
   return Math.min(0.09, Math.max(0.006, s * 4.33));
 }
+
+// Voice level: quiet and loud senders should sound the same comfortable loudness. Level of the
+// speech itself (the loudest third of 50 ms slices, so pauses don't count), brought to about
+// -20 dBFS. A plain volume change (no compressor, which would lift the hiss between words), never
+// more than x3, never so loud the peaks clip.
+export function voiceGain(x, rate, target = -20) {
+  const n = Math.max(1, Math.round(rate * 0.05)), lv = []; let peak = 0;
+  for (let i = 0; i + n <= x.length; i += n) { let s = 0; for (let j = i; j < i + n; j++) { s += x[j] * x[j]; const a = Math.abs(x[j]); if (a > peak) peak = a; } lv.push(s / n); }
+  if (lv.length < 10 || peak < 1e-4) return 1;
+  lv.sort((a, b) => b - a); const top = lv.slice(0, Math.max(1, Math.floor(lv.length / 3)));
+  const db = 10 * Math.log10(top.reduce((a, b) => a + b, 0) / top.length + 1e-12);
+  const g = Math.pow(10, (target - db) / 20);
+  return Math.max(0.4, Math.min(3, g, 0.95 / peak));
+}

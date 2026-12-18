@@ -123,3 +123,17 @@ import { lightModel, shIrr, roomSH } from '../real.js';
   assert.ok(grainFor(0.02) > grainFor(0.005) && grainFor(0.003, 0.004) === 0.006);
   console.log('room grain ok');
 }
+
+// voice level
+{
+  const { voiceGain } = await import('../real.js');
+  const sr = 16000, talk = amp => { const x = new Float32Array(sr * 4); for (let i = 0; i < x.length; i++) { const on = Math.floor(i / (sr * 0.4)) % 2 === 0; x[i] = on ? amp * Math.sin(i * 0.07) * (0.6 + 0.4 * Math.sin(i * 0.003)) : 0.001 * Math.sin(i); } return x; };
+  const lvl = (x, g) => { let s = 0, n = 0; for (const v of x) if (Math.abs(v) > 0.01) { s += (v * g) ** 2; n++; } return 10 * Math.log10(s / n); };
+  const q = talk(0.03), l = talk(0.3);
+  const gq = voiceGain(q, sr), gl = voiceGain(l, sr);
+  assert.ok(gq > 2 && gq <= 3, 'quiet voice lifted ' + gq);
+  assert.ok(gl < 1, 'loud voice lowered ' + gl);
+  assert.ok(Math.abs(lvl(l, gl) - (-20)) < 3, 'loud brought near -20 dB ' + lvl(l, gl));
+  assert.ok(voiceGain(talk(0.9), sr) * 0.9 <= 0.95, 'never clips');
+  console.log('voice level ok');
+}
