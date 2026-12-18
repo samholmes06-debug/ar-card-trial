@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v118';
+const VER = 'v119';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -628,9 +628,9 @@ WIRE.review = r => {
   // Trim: top right, same glass as Back. The editor needs the clip read first, so if that is still going it opens as soon as it is.
   const bk = el(r, 'Back');
   if (bk && bk.parentElement && bk.parentElement.parentElement) {
-    const tb = document.createElement('button'); tb.type = 'button'; tb.setAttribute('aria-label', 'Trim');
-    tb.style.cssText = bk.getAttribute('style') + ';position:absolute;width:auto;padding:0 16px 0 12px;gap:6px;border-radius:22px;font:800 15px \'DM Sans\',system-ui,sans-serif;right:16px;top:' + (bk.parentElement.style.top || '56px');
-    tb.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6.5" r="2.6"/><circle cx="6" cy="17.5" r="2.6"/><path d="M8.2 8l11 8.6M8.2 16l11-8.6"/></svg>Trim';
+    const tb = document.createElement('button'); tb.type = 'button'; tb.setAttribute('aria-label', 'Edit');
+    tb.style.cssText = bk.getAttribute('style') + ';position:absolute;width:auto;min-width:92px;justify-content:center;padding:0 20px 0 16px;gap:6px;border-radius:22px;font:800 15px \'DM Sans\',system-ui,sans-serif;right:16px;top:' + (bk.parentElement.style.top || '56px');
+    tb.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6.5" r="2.6"/><circle cx="6" cy="17.5" r="2.6"/><path d="M8.2 8l11 8.6M8.2 16l11-8.6"/></svg>Edit';
     bk.parentElement.parentElement.append(tb);
     on(r, tb, () => {
       if (revV) revV.pause();
@@ -654,11 +654,11 @@ function reviewNote() {
   S.noteShown = true; S.trimmed = true; S.dur = t.tout - t.tin;
   const d = qa(r, 'span,div').find(x => /^\d:\d\d$/.test(T(x)) && !x.children.length); if (d) d.textContent = mmss(S.dur);
   if (revV.currentTime < t.tin) revV.currentTime = t.tin;
-  const old = r.querySelector('button[aria-label=Trim]'); if (old) old.style.display = 'none';
-  const n = document.createElement('button'); n.type = 'button'; n.setAttribute('aria-label', 'Trim');
-  n.style.cssText = bk.getAttribute('style') + ";position:absolute;width:auto;height:44px;left:16px;right:16px;top:" + (parseInt(bk.parentElement.style.top || '56', 10) + 62) + "px;padding:0 6px 0 16px;gap:10px;white-space:nowrap;border-radius:22px;justify-content:space-between;font:700 15px 'DM Sans',system-ui,sans-serif;opacity:0;transform:translateY(-8px);transition:opacity .25s ease,transform .45s cubic-bezier(.34,1.45,.64,1)";
+  const old = r.querySelector('button[aria-label=Edit]'); if (old) old.style.display = 'none';
+  const n = document.createElement('button'); n.type = 'button'; n.setAttribute('aria-label', 'Edit');
+  n.style.cssText = bk.getAttribute('style') + ";position:absolute;width:auto;height:44px;left:16px;right:16px;top:" + (parseInt(bk.parentElement.style.top || '56', 10) + 62) + "px;padding:0 5px 0 16px;gap:10px;white-space:nowrap;border-radius:22px;justify-content:space-between;font:700 15px 'DM Sans',system-ui,sans-serif;opacity:0;transform:translateY(-8px);transition:opacity .25s ease,transform .45s cubic-bezier(.34,1.45,.64,1)";
   const what = a && z ? 'Start and end' : a ? 'Start' : 'End';
-  n.innerHTML = `<span style="display:flex;align-items:center;gap:8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6.5" r="2.6"/><circle cx="6" cy="17.5" r="2.6"/><path d="M8.2 8l11 8.6M8.2 16l11-8.6"/></svg>${what} trimmed for you</span><span style="height:32px;padding:0 14px;border-radius:16px;background:#fff;color:#2B1A3A;display:flex;align-items:center;font-weight:800">Trim</span>`;
+  n.innerHTML = `<span style="display:flex;align-items:center;gap:8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6.5" r="2.6"/><circle cx="6" cy="17.5" r="2.6"/><path d="M8.2 8l11 8.6M8.2 16l11-8.6"/></svg>${what} trimmed for you</span><span style="height:34px;min-width:80px;padding:0 20px;box-sizing:border-box;border-radius:17px;background:#fff;color:#2B1A3A;display:flex;align-items:center;justify-content:center;font-weight:800">Edit</span>`;
   bk.parentElement.parentElement.append(n);
   on(r, n, () => { revV.pause(); if (!e.openTrim()) toast('One moment…'); });
   requestAnimationFrame(() => requestAnimationFrame(() => { n.style.opacity = '1'; n.style.transform = 'none'; }));
@@ -851,10 +851,10 @@ WIRE.ready = r => {
   const w = words(), e = E();
   on(r, 'Back', () => show('frame'));
   on(r, 'Change frame', () => show('frame'));
-  // Trim sits under Change frame: opens the filmstrip trimmer (auto-cut is already applied, Reset goes back to it)
+  // Edit sits under Change frame: opens the filmstrip trimmer (auto-cut is already applied, Reset goes back to it)
   const cf = el(r, 'Change frame');
   if (cf && cf.parentElement) {
-    const tb = cf.cloneNode(true); tb.textContent = 'Trim your message'; tb.style.marginTop = '8px'; tb.style.display = 'block';
+    const tb = cf.cloneNode(true); tb.textContent = 'Edit your message'; tb.style.marginTop = '8px'; tb.style.display = 'block';
     cf.after(tb);
     on(r, tb, () => { if (!e.openTrim()) toast('Getting it ready. One moment…'); });
   }
