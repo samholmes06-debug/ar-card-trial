@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v116';
+const VER = 'v117';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -588,7 +588,7 @@ UI.review = (blob, dur, mirror) => {
   E().setCover('');
   E().makeTwin(blob, dur);
   if (S.url) URL.revokeObjectURL(S.url);
-  S.url = URL.createObjectURL(blob);
+  S.url = URL.createObjectURL(blob); S.trimmed = false;
   grabStill(S.url, mirror);
   show('review');
 };
@@ -614,8 +614,9 @@ WIRE.review = r => {
     if (bar) { bar.style.background = 'rgba(255,255,255,.3)'; bar.innerHTML = '<i style="display:block;height:100%;width:0;border-radius:2px;background:#fff"></i>'; }
     const sync = () => { if (again) again.style.visibility = v.ended || (v.paused && v.currentTime > 0.2) ? '' : 'hidden'; if (again && again.lastElementChild) again.lastElementChild.textContent = v.ended ? 'Watch again' : 'Play'; };
     v.onplay = v.onpause = v.onended = sync;
-    v.ontimeupdate = () => { if (bar && v.duration) bar.firstChild.style.width = (v.currentTime / v.duration * 100) + '%'; };
-    const play = () => { if (v.ended) v.currentTime = 0; v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); };
+    const tr = () => S.trimmed && E().trim ? E().trim : null;
+    v.ontimeupdate = () => { const t = tr(); if (t && v.currentTime >= t.tout - 0.03 && !v.paused) { v.pause(); v.currentTime = t.tout; } if (bar && v.duration) bar.firstChild.style.width = (t ? Math.max(0, Math.min(1, (v.currentTime - t.tin) / (t.tout - t.tin))) : v.currentTime / v.duration) * 100 + '%'; };
+    const play = () => { const t = tr(); if (v.ended) v.currentTime = t ? t.tin : 0; else if (t && (v.currentTime >= t.tout - 0.05 || v.currentTime < t.tin - 0.2)) v.currentTime = t.tin; v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); };
     if (again) again.onclick = e => { e.stopPropagation(); buzz(6); play(); };
     r.addEventListener('click', e => { if (e.target.closest('button')) return; if (v.paused) play(); else v.pause(); });
     if (dur) dur.textContent = S.dur ? mmss(S.dur) : '';
@@ -624,14 +625,31 @@ WIRE.review = r => {
   } else if (again) again.style.visibility = 'hidden';
   on(r, 'Back', () => openCamera());
   on(r, 'Retake', () => openCamera());
+  // Trim: top right, same glass as Back. The editor needs the clip read first, so if that is still going it opens as soon as it is.
+  const bk = el(r, 'Back');
+  if (bk && bk.parentElement && bk.parentElement.parentElement) {
+    const tb = document.createElement('button'); tb.type = 'button'; tb.setAttribute('aria-label', 'Trim');
+    tb.style.cssText = bk.getAttribute('style') + ';position:absolute;width:auto;padding:0 16px 0 12px;gap:6px;border-radius:22px;font:800 15px \'DM Sans\',system-ui,sans-serif;right:16px;top:' + (bk.parentElement.style.top || '56px');
+    tb.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6.5" r="2.6"/><circle cx="6" cy="17.5" r="2.6"/><path d="M8.2 8l11 8.6M8.2 16l11-8.6"/></svg>Trim';
+    bk.parentElement.parentElement.append(tb);
+    on(r, tb, () => {
+      if (revV) revV.pause();
+      if (E().openTrim()) return;
+      S.trimWait = true; toast('Getting your clip ready for trimming…', 3500);
+    });
+  }
   on(r, 'Love it, use this', () => { stopRevVideo(); show('saved'); });
 };
-UI.trimDone = () => { if (S.key === 'ready') show('ready'); };
+UI.trimDone = () => {
+  if (S.key === 'ready') show('ready');
+  else if (S.key === 'review') { const t = E().trim; if (t) { S.trimmed = true; S.dur = t.tout - t.tin; const d = qa(stage, 'span,div').find(x => /^\d:\d\d$/.test(T(x)) && !x.children.length); if (d) d.textContent = mmss(S.dur); } if (revV) { revV.currentTime = t ? t.tin : 0; revV.play().catch(() => {}); } }
+};
 UI.prepDone = (ok, err) => {
   S.prep = ok ? 'done' : 'fail'; S.prepErr = err || '';
   const making = S.key === 'making' || S.key === 'making0';
   if (!ok) { if (!making && S.key !== 'review') toast('Your video needs another go'); if (S.key === 'review' || making) { if (making) show('review'); errSheet(S.prepErr); } return; }
   if (making) magicDone();
+  if (S.trimWait && S.key === 'review') { S.trimWait = false; E().openTrim(); }
   if (S.waitPreview) { S.waitPreview = false; preview(); }
 };
 function preview() {
