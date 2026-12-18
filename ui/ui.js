@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v126';
+const VER = 'v127';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -716,12 +716,15 @@ WIRE.gift = r => {
   };
   const inp = document.createElement('input');
   inp.inputMode = 'numeric'; inp.maxLength = 3; inp.setAttribute('aria-label', 'Amount in pounds');
-  inp.style.cssText = "width:3ch;border:none;outline:none;background:transparent;padding:0;font:inherit;color:inherit;text-align:left;min-width:0";
+  inp.style.cssText = "width:2ch;border:none;outline:none;background:transparent;padding:0;font:inherit;color:inherit;text-align:left;min-width:0";
   const pre = document.createElement('span'); pre.textContent = '£';
+  // the box is as wide as the digits, so the pound sign and number sit in the middle of the segment
+  const mc = document.createElement('canvas').getContext('2d');
+  const sizeInp = () => { const cs = getComputedStyle(inp); mc.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; inp.style.width = Math.ceil(mc.measureText(inp.value || '0').width) + 'px'; };
   const setOther = on_ => {
     otherOn = on_;
     other.textContent = '';
-    if (on_) { inp.value = String(lastOk); other.append(pre, inp); } else other.textContent = quick.includes(+st.amt) || !valid(+st.amt) ? 'Other' : '£' + st.amt;
+    if (on_) { inp.value = String(lastOk); other.append(pre, inp); sizeInp(); } else other.textContent = quick.includes(+st.amt) || !valid(+st.amt) ? 'Other' : '£' + st.amt;
     paint();
   };
   const setA = i => { st.amt = quick[i]; lastOk = quick[i]; setOther(false); };
@@ -748,7 +751,7 @@ WIRE.gift = r => {
     S.badAmt = bad;
   };
   const typed = () => {
-    inp.value = inp.value.replace(/\D/g, '').slice(0, 3);
+    inp.value = inp.value.replace(/\D/g, '').slice(0, 3); sizeInp();
     const n = +inp.value;
     if (inp.value && valid(n)) { st.amt = n; lastOk = n; upd(); } else { badAmt(true); }
   };
@@ -756,7 +759,7 @@ WIRE.gift = r => {
   inp.addEventListener('keydown', k => { if (k.key === 'Enter') inp.blur(); });
   inp.addEventListener('focus', () => inp.select());
   inp.addEventListener('blur', () => {
-    if (!(inp.value && valid(+inp.value))) { st.amt = lastOk; inp.value = String(lastOk); }
+    if (!(inp.value && valid(+inp.value))) { st.amt = lastOk; inp.value = String(lastOk); sizeInp(); }
     if (quick.includes(+st.amt)) setA(quick.indexOf(+st.amt)); else paint();
     upd();
   });
