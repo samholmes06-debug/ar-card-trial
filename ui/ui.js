@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v130';
+const VER = 'v131';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -1101,9 +1101,10 @@ WIRE.landing = r => {
   on(r, 'Watch without the camera', () => watch());
 };
 UI.recvOpen = () => { S.recvLoading = false; if (S.mode === 'preview') { stage.hidden = true; E().open(); return; } S.fr = E().st.fr || 'blossom'; show('landing'); };
-UI.noAR = () => { toast('This phone can’t put them in your room, so here they are on screen.', 4000); setTimeout(watch, 800); };
-UI.arEnded = () => { arStop(); if (S.watchNext) { S.watchNext = false; watch(); return; } if (S.mode === 'preview') { show('prevend'); return; } show('landing'); };
-UI.thanks = () => { arStop(); clearInterval(S.wt); const wv = $('watch'); wv.hidden = true; wv.querySelectorAll('.uihost').forEach(h => h.remove()); if (S.mode === 'preview') show('prevend'); else show('thanks'); };
+UI.noAR = () => { winView('noar'); };
+UI.noSpace = () => { winView('space'); };
+UI.arEnded = () => { winKill(); arStop(); if (S.watchNext) { S.watchNext = false; watch(); return; } if (S.mode === 'preview') { show('prevend'); return; } show('landing'); };
+UI.thanks = () => { WV = null; arStop(); clearInterval(S.wt); const wv = $('watch'); wv.hidden = true; wv.querySelectorAll('.uihost').forEach(h => h.remove()); if (S.mode === 'preview') show('prevend'); else show('thanks'); };
 WIRE.thanks = r => {
   const w = words(), e = E();
   if (!w.has) {
@@ -1228,7 +1229,7 @@ function openGift(r) {
   const wal = qa(r, 'button').find(b => /Wallet/.test(T(b)));
   if (wal) { if (android) wal.lastChild.nodeValue = 'Add to Google Wallet'; on(r, wal, () => toast('Adding to your wallet comes later.')); }
   on(r, 'Email it to me', () => toast('Emailing the gift comes later.'));
-  on(r, 'Done', () => { cancelAnimationFrame(raf); $('gClose').click(); arKey = ''; });
+  on(r, 'Done', () => { cancelAnimationFrame(raf); arKey = ''; if (WV) { const rr = WV.root; if (WV.stream) WV.stream.getTracks().forEach(t => t.stop()); rr.remove(); WV = null; E().win.thanks(); return; } $('gClose').click(); });
   void code;
 }
 // what the room needs, in the mock-up's words
@@ -1266,6 +1267,149 @@ function arTick() {
   if (cur && k === 'playrec' && CV_AR.time) { const m = /(\d+:\d\d)/.exec($('bRecT').textContent); if (m) CV_AR.time.lastChild.nodeValue = m[1]; }
 }
 UI.gift = () => { arTick(); };
+// ---------- window mode: the person inside the card's frame, over the live camera ----------
+// Used when there is no floor space, or the phone can't do floor AR. Same person, same engine.
+let WV = null;
+const OUTW = 'cubic-bezier(.05,.7,.1,1)', SPRW = 'cubic-bezier(.34,1.45,.64,1)';
+const ENV_BK = 'M0 0 H260 V158 Q260 170 248 170 H12 Q0 170 0 158 Z';
+function envSvg(w, open) {
+  const h = w * 170 / 260, id = 'we' + Math.round(Math.random() * 1e6);
+  const base = `width="${w}" height="${h}" viewBox="0 0 260 170" style="position:absolute;left:0;top:0;overflow:visible"`;
+  const sh = 'filter:drop-shadow(0 8px 10px rgba(20,10,30,.35))';
+  const flaps = `<path d="M0 0 L126 112 L0 170 Z" fill="#F3E7D5"/><path d="M260 0 L134 112 L260 170 Z" fill="#F3E7D5"/><path d="M0 170 L118 102 Q130 92 142 102 L260 170 Z" fill="#E7D5BB"/>`;
+  const edge = `<path d="${ENV_BK}" fill="none" stroke="#DCC8A9" stroke-opacity=".35"/>`;
+  if (!open) return { back: `<svg ${base.replace('overflow:visible', 'overflow:visible;' + sh)}><path d="${ENV_BK}" fill="#EEDFC8"/><defs><clipPath id="${id}"><path d="${ENV_BK}"/></clipPath></defs><g clip-path="url(#${id})">${flaps}</g><path d="M0 0 L116 106 Q130 118 144 106 L260 0 Z" fill="#000" opacity=".08" transform="translate(0 4)"/><path d="M0 0 L116 106 Q130 118 144 106 L260 0 Z" fill="#F8EFE2"/>${edge}</svg>`, front: '' };
+  return {
+    back: `<svg ${base.replace('overflow:visible', 'overflow:visible;' + sh)}><path d="M0 0 L120 -80 Q130 -88 140 -80 L260 0 Z" fill="#F6EBDC"/><path d="${ENV_BK}" fill="#FFFBF4"/><path d="M0 0 H260 V30 H0 Z" fill="#000" opacity=".05"/></svg>`,
+    front: `<svg ${base}><defs><clipPath id="${id}"><path d="${ENV_BK}"/></clipPath></defs><g clip-path="url(#${id})">${flaps}</g>${edge}</svg>`,
+  };
+}
+function giftEl(width) {
+  const host = document.createElement('div'); const r = mount(host, 'ready'); fill(r);
+  const c = qa(r, 'div').find(d => /width: 204px/.test(d.getAttribute('style') || '') && /height: 124px/.test(d.getAttribute('style') || ''));
+  const wrap = document.createElement('div'); const k = width / 204;
+  wrap.style.cssText = `position:absolute;width:${width}px;height:${124 * k}px;pointer-events:none;filter:drop-shadow(0 14px 18px rgba(0,0,0,.45))`;
+  if (!c) return wrap;
+  const g = c.cloneNode(true); g.style.transform = `scale(${k})`; g.style.transformOrigin = '0 0'; g.style.position = 'absolute'; g.style.left = g.style.top = '0';
+  wrap.append(g); return wrap;
+}
+function winKill() {
+  if (!WV) return;
+  try { E().win.stop(); } catch {}
+  if (WV.stream) WV.stream.getTracks().forEach(t => t.stop());
+  WV.root.remove(); WV = null;
+}
+async function winView(reason) {
+  winKill();
+  const e = E(); if (!e.win.can) { toast('This phone can’t put them in your room, so here they are on screen.', 4000); setTimeout(watch, 800); return; }
+  stage.hidden = true; arStop(); $('ov').style.display = 'none';
+  const w = words(), f = frOf(S.fr), me = S.mode === 'preview' ? 'You' : w.M;
+  const hasGift = w.has || !!w.note;
+  const Wd = innerWidth, Hd = innerHeight;
+  const root = document.createElement('div'); root.className = 'uiwin';
+  const zone = hasGift ? Math.min(168, Math.max(132, Hd * 0.2)) : 32;
+  const cw = Math.min(Wd - 24, 440), cl = (Wd - cw) / 2, ct = Math.min(96, Hd * 0.11);
+  const capH = 74, wx = 12, wy = 12, ww = cw - 24, wh = Math.min(Hd - ct - zone - wy - capH, ww * 1.5), ch = wh + wy + capH;
+  const head = S.head || `${w.head}, ${w.W}`;
+  root.innerHTML = `<style>
+.uiwin{position:fixed;inset:0;z-index:80;background:#2B1A3A;overflow:hidden;font-family:'DM Sans',system-ui,sans-serif;color:#2B1A3A;touch-action:manipulation}
+.uiwin .wbg{position:absolute;inset:-4%;width:108%;height:108%;object-fit:cover;filter:blur(12px) brightness(.5) saturate(.9)}
+.uiwin .wcirc{position:absolute;top:max(env(safe-area-inset-top),0px);margin-top:34px;width:44px;height:44px;border-radius:50%;background:rgba(43,26,58,.78);display:grid;place-items:center;border:0;padding:0;z-index:30;cursor:pointer}
+.uiwin .wcirc svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.uiwin .wcard{position:absolute;border-radius:34px;box-shadow:0 18px 40px rgba(0,0,0,.35);z-index:2}
+.uiwin .wwin{position:absolute;overflow:hidden;border-radius:24px;background:linear-gradient(#4b3a5a,#2B1A3A)}
+.uiwin .wwin video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.uiwin .wcap{position:absolute;left:62px;right:62px;bottom:13px}
+.uiwin .wcap b{display:block;font:800 clamp(17px,5.4vw,22px)/1.12 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:-.01em}
+.uiwin .wcap span{display:block;font:500 15px 'DM Sans',system-ui,sans-serif;margin-top:3px}
+.uiwin .wnote{position:absolute;left:50%;transform:translateX(-50%);z-index:9;background:rgba(43,26,58,.88);color:#fff;border-radius:22px;padding:11px 16px;font:700 14px/1.25 'DM Sans',system-ui,sans-serif;text-align:center;width:max-content;max-width:86%}
+.uiwin .wbtn{position:absolute;left:24px;right:24px;height:54px;border:0;border-radius:27px;background:#FDB52F;color:#2B1A3A;font:800 17px 'DM Sans',system-ui,sans-serif;cursor:pointer;z-index:12}
+.uiwin .wtap{position:absolute;left:0;right:0;text-align:center;color:#fff;font:800 15px 'DM Sans',system-ui,sans-serif;text-shadow:0 1px 8px rgba(0,0,0,.5);z-index:12}
+.uiwin .wenv{position:absolute;border:0;background:none;padding:0;cursor:pointer}
+.uiwin .wgp{position:absolute;inset:0;z-index:40;background:transparent}
+</style>
+<video class="wbg" playsinline muted autoplay></video>
+<button class="wcirc" aria-label="Sound" style="left:16px"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg></button>
+<button class="wcirc" aria-label="Close" style="right:16px"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+<div class="wcard" style="left:${cl}px;top:${ct}px;width:${cw}px;height:${ch}px;background:${f.bg}">
+  <svg width="${cw}" height="${ch}" viewBox="0 0 ${cw} ${ch}" style="position:absolute;left:0;top:0;pointer-events:none" aria-hidden="true">${f.id === 'plain' ? '' : decoSlice(f, cw, ch)}</svg>
+  <div class="wwin" style="left:${wx}px;top:${wy}px;width:${ww}px;height:${wh}px"><video class="wlive" playsinline muted autoplay></video><div class="wcv" style="position:absolute;inset:0"></div></div>
+  <div class="wcap" style="color:${f.sub}"><b style="color:#2B1A3A">${head.replace(/</g, '&lt;')}</b><span>from ${me === 'You' ? 'you' : me.replace(/</g, '&lt;')}</span></div>
+</div>`;
+  document.body.append(root);
+  WV = { root, stream: null, opened: false };
+  const q = s => root.querySelector(s);
+  // the live camera behind and inside the window
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
+    if (!WV || WV.root !== root) { st.getTracks().forEach(t => t.stop()); return; }
+    WV.stream = st; q('.wbg').srcObject = st; q('.wlive').srcObject = st; q('.wbg').play().catch(() => {}); q('.wlive').play().catch(() => {});
+  } catch (err) { console.warn('window camera', err); }
+  const close = () => { winKill(); buzz(8); if (S.mode === 'preview') show('prevend'); else show('landing'); };
+  const [snd, x] = root.querySelectorAll('.wcirc');
+  x.onclick = close;
+  snd.onclick = () => { buzz(6); const m = e.win.setMuted(!e.win.muted); snd.style.opacity = m ? '.55' : ''; };
+  snd.style.opacity = e.win.muted ? '.55' : '';
+  // the notice, only when we came here because the floor wasn't right
+  if (reason === 'space') {
+    const n = document.createElement('div'); n.className = 'wnote'; n.textContent = `Cosy space here. ${me === 'You' ? 'You pop' : me + '’s popping'} in instead.`;
+    n.style.cssText += `;top:${ct + wy + 18}px`; root.append(n);
+    n.animate([{ opacity: 0, transform: 'translate(-50%,-12px)' }, { opacity: 1, transform: 'translate(-50%,3px)', offset: .7 }, { opacity: 1, transform: 'translate(-50%,0)' }], { duration: 520, easing: OUTW, fill: 'forwards' });
+    setTimeout(() => { if (n.isConnected) n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' }).onfinish = () => n.remove(); }, 4200);
+  }
+  // the person
+  let done = false;
+  const started = await e.win.start({ host: q('.wcv'), w: ww, h: wh, onEnd: () => { if (!done) ready(); } });
+  if (!started) { winKill(); toast('This phone can’t put them in your room, so here they are on screen.', 4000); setTimeout(watch, 800); return; }
+  // the envelope under the frame
+  const ew = 132, eh = ew * 170 / 260, ex = (Wd - ew) / 2, ey = ct + ch + 10;
+  let envBtn = null, tapLbl = null, back = null, front = null;
+  const lbl = t => { const l = document.createElement('div'); l.className = 'wtap'; l.textContent = t; return l; };
+  if (hasGift) {
+    envBtn = document.createElement('button'); envBtn.className = 'wenv'; envBtn.setAttribute('aria-label', 'Open your gift');
+    envBtn.style.cssText = `left:${ex}px;top:${ey}px;width:${ew}px;height:${eh}px;z-index:12;transform:rotate(-2deg)`;
+    envBtn.innerHTML = envSvg(ew, false).back; root.append(envBtn);
+    tapLbl = lbl('Tap the envelope to open your gift'); tapLbl.style.top = (ey + eh + 12) + 'px'; root.append(tapLbl);
+    envBtn.animate([{ opacity: 0, transform: 'translateY(18px) rotate(-2deg)' }, { opacity: 1, transform: 'translateY(-4px) rotate(-2deg)', offset: .7 }, { opacity: 1, transform: 'translateY(0) rotate(-2deg)' }], { duration: 650, easing: OUTW, fill: 'backwards' });
+    envBtn.onclick = openIt;
+  }
+  function ready() {
+    done = true;
+    if (hasGift) { if (envBtn && !WV.opened) envBtn.animate([{ transform: 'rotate(-2deg) scale(1)' }, { transform: 'rotate(-2deg) scale(1.1)', offset: .4 }, { transform: 'rotate(-2deg) scale(1)' }], { duration: 560, easing: SPRW }); buzz([10, 50, 10]); return; }
+    const b = document.createElement('button'); b.className = 'wbtn'; b.textContent = 'Done'; b.style.top = (ct + ch + 24) + 'px'; root.append(b);
+    b.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 480, easing: OUTW, fill: 'backwards' });
+    b.onclick = () => { winKill2(); };
+  }
+  const winKill2 = () => { const ee = E(); const r = WV && WV.root; if (r) { r.remove(); } if (WV && WV.stream) WV.stream.getTracks().forEach(t => t.stop()); WV = null; ee.win.thanks(); };
+  // tapping the envelope: the person steps back, the envelope opens, the gift card rises into the same window
+  function openIt() {
+    if (WV.opened) return; WV.opened = true; buzz(10);
+    e.video.pause(); done = true;
+    const cv = e.win.canvas; if (cv) cv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' });
+    q('.wwin').animate([{ filter: 'brightness(1)' }, { filter: 'brightness(.8)' }], { duration: 400, fill: 'forwards' });
+    tapLbl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' });
+    const o = envSvg(ew, true), cap = q('.wcap');
+    const small = 84, k = small / ew, sx = (Wd - small) / 2, sy = ct + ch + 6 + small * 88 / 260;
+    envBtn.remove();
+    const mk = (html, z) => { const d = document.createElement('div'); d.style.cssText = `position:absolute;left:${ex}px;top:${ey}px;width:${ew}px;height:${eh}px;z-index:${z};transform-origin:0 0;pointer-events:none`; d.innerHTML = html; root.append(d); return d; };
+    back = mk(o.back, 10); front = mk(o.front, 14);
+    const gw = Math.min(ww * 0.84, 300), g = giftEl(gw); g.style.zIndex = 12; g.style.left = (Wd - gw) / 2 + 'px';
+    const gy1 = ct + wy + (wh - gw * 124 / 204) / 2, gy0 = ey + eh * 0.35;
+    g.style.top = gy1 + 'px'; root.append(g);
+    const dy = gy0 - gy1;
+    g.animate([{ transform: `translateY(${dy}px) scale(.52) rotate(-2deg)`, opacity: 0 }, { transform: `translateY(${dy}px) scale(.52) rotate(-2deg)`, opacity: 1, offset: .08 }, { transform: `translateY(-16px) scale(1.04) rotate(-2deg)`, offset: .82 }, { transform: 'translateY(0) scale(1) rotate(-2deg)' }], { duration: 1150, delay: 380, easing: OUTW, fill: 'both' });
+    const shrink = el => el.animate([{ transform: 'translate(0,0) scale(1)' }, { transform: `translate(${sx - ex}px,${sy - ey}px) scale(${k})` }], { duration: 700, delay: 500, easing: OUTW, fill: 'forwards' });
+    shrink(back); shrink(front);
+    cap.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: 300, fill: 'forwards' }).onfinish = () => {
+      cap.querySelector('b').textContent = `A little treat from ${me === 'You' ? 'you' : me}`; cap.querySelector('span').textContent = w.has ? `${w.amt} ${w.gw[0]}` : 'and a little note';
+      cap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, fill: 'forwards' });
+    };
+    const b = document.createElement('button'); b.className = 'wbtn'; b.textContent = 'See my gift'; b.style.top = (sy + small * 170 / 260 + 12) + 'px'; root.append(b);
+    b.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 480, delay: 1500, easing: OUTW, fill: 'backwards' });
+    b.onclick = () => { buzz(8); e.winGift(); [g, back, front, b, cap].forEach(n => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' })); const gp = document.createElement('div'); gp.className = 'wgp'; root.append(gp); const r = mount(gp, 'open'); fill(r); arCommon(r); r.style.pointerEvents = 'auto'; gp.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, fill: 'forwards' }); openGift(r); const sg = el(r, 'See my gift'); if (sg) sg.click(); };
+  }
+}
+
 function moreSheet() {
   const c = document.createElement('div'); c.className = 'uimore';
   // the person opening it never has to size or move anyone: that's all automatic

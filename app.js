@@ -1505,7 +1505,7 @@ const clearDraft = () => kv('del');
 function stopRec() { if (rec && rec.state === 'recording') { buzz([12, 60, 12]); rec.stop(); } }
 
 // ---------- AR ----------
-let xrOK = false;
+let xrOK = false, WINNEXT = false;
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-ar').then(s => { xrOK = s; }).catch(() => {});
 // only said when someone actually tries to preview
 function noAR() {
@@ -2737,6 +2737,7 @@ async function startAR() {
   try { for (const [yaw, pitch] of [[0, 15], [0, 30], [0, 45], [-20, 30], [20, 30]]) { const p = pitch * Math.PI / 180, y = yaw * Math.PI / 180; hitSide.push(await session.requestHitTestSource({ space: viewer, offsetRay: new XRRay({}, { x: Math.sin(y) * Math.cos(p), y: -Math.sin(p), z: -Math.cos(y) * Math.cos(p), w: 0 }) })); } } catch (e) { console.warn('down rays', e); hitSide = []; }
   session.addEventListener('select', place);
   session.addEventListener('end', () => {
+    if (WINNEXT) { WINNEXT = false; stopARRec(); ov.style.display = 'none'; hitSrc = null; hitSide = []; session = null; renderer.setAnimationLoop(null); if (window.UI && UI.noSpace) UI.noSpace(); return; }
     // a call, the screen locking or switching apps ends the room view: if they were part way through
     // the message, go back to the start screen and carry on from the same moment next time,
     // instead of jumping to the end
@@ -2749,6 +2750,48 @@ async function startAR() {
   renderer.setAnimationLoop(render);
 }
 
+// ---------- window mode: the person in a framed window over the live camera ----------
+// For when there is no floor space, a dark room, or a phone that can't do floor AR (iPhone in a
+// browser). Same cut-out person and the same engine, drawn on a transparent canvas inside the
+// card's window, cut off at the waist, with the room's own camera picture behind.
+const WIN = { on: false, onEnd: null };
+async function startWindow(o) {
+  if (G.on || !video) return false;
+  if (!renderer) initThree();
+  WIN.on = true; WIN.onEnd = o.onEnd || null; buildWorld();
+  world.visible = true; world.position.set(0, 0, 0); world.rotation.set(0, 0, 0); propsRoot.visible = false; if (envelope) envelope.visible = false;
+  for (const m of arSh) m.visible = false; if (shadowCast && shadowCast.m) shadowCast.m.visible = false;
+  scene.background = null;
+  const W = o.w, H = o.h, h = st.height;
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(W, H, true);
+  const cv = renderer.domElement; cv.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+  o.host.appendChild(cv);
+  // waist up: a little room above the head, cut at about the belly button
+  const top = h * 1.07, bot = h * 0.5, fov = 30;
+  camera.fov = fov; camera.aspect = W / H; camera.near = 0.05; camera.updateProjectionMatrix();
+  const d = (top - bot) / 2 / Math.tan(fov / 2 * Math.PI / 180);
+  camera.position.set(0, (top + bot) / 2, d); camera.lookAt(0, (top + bot) / 2, 0);
+  try { audioCtx = audioCtx || new AudioContext(); audioCtx.resume(); } catch {}
+  placed = true; giftOpen = false;
+  phase = 'msg'; video.muted = userMuted; video.currentTime = trim.tin;
+  video.play().catch(() => { video.muted = userMuted = true; video.play().catch(() => {}); });
+  renderer.setAnimationLoop(render);
+  return true;
+}
+function winGift() {
+  const from = $('fname').value.trim() || 'Someone';
+  $('gFor').textContent = `From ${from}`; $('gAv').textContent = from.trim()[0] || '';
+  $('gOcc').textContent = (OCC[st.occ] && OCC[st.occ].name) || '';
+  $('gAmt').textContent = amtT(); $('gWhat').textContent = GIFT_FOR[st.gift] || ''; $('gIc').innerHTML = GIC[st.gift] || ''; $('gcDot').innerHTML = '';
+  const note = $('gnote').value.trim(); $('gNote').textContent = note; $('gNote').hidden = !note;
+  $('gCode').textContent = giftCode; $('gWhere2').textContent = `Works at lots of ${((GIFTS[st.gift] || {}).name || '').toLowerCase()} places`;
+}
+function stopWindow() {
+  if (!WIN.on) return;
+  WIN.on = false; renderer.setAnimationLoop(null); placed = false;
+  if (video) video.pause();
+  const cv = renderer.domElement; cv.style.display = 'none'; document.body.appendChild(cv);
+}
 // The envelope lands on the clearest bit of floor beside them (not on the ball pit or the sofa)
 function pickEnvelopeSpot() {
   if (!envelope || !room.di || !room.view) return;
@@ -2828,8 +2871,9 @@ function playMessage() {
 function startIdle() {
   if (G.on) return groupEnd();
   phase = 'idle'; idle = idle || pickIdle(); ov.classList.remove('playing'); $('bUnmute').hidden = true;
+  if (WIN.on && WIN.onEnd) WIN.onEnd();
   // the gift appears at their feet only once the message has finished
-  if (envelope && !envelope.visible && !giftOpen) setTimeout(() => { if (phase === 'idle' && envelope && !envelope.visible) envelope.userData.drop(); }, 600);
+  if (envelope && !WIN.on && !envelope.visible && !giftOpen) setTimeout(() => { if (phase === 'idle' && envelope && !envelope.visible) envelope.userData.drop(); }, 600);
   if (arRec) setTimeout(() => { if (phase === 'idle') stopARRec(); }, 1500);
   // Stand there like a real person: mostly still (breathing), and now and then a small natural
   // movement from the end of their recording, at uneven times so it never reads as a loop
@@ -3457,6 +3501,7 @@ function placingTick(t, frame, ref, vpose, view) {
   if (room.floorY == null || !room.head) {
     reticle.visible = false; $('tilt').hidden = false; setWhy('tilt', t); room.verdict = null;
     if (!searchT) searchT = t; else if (t - searchT > 10) $('bAnyway').hidden = false;
+    if (searchT && t - searchT > 14 && WINAUTO()) return;
     dbg(`depth ${room.depth ? 'yes' : 'no'}  planes ${room.planes ? 'yes' : 'no'}\nfloor not seen yet (${room.ys.length} glimpses)`);
     return;
   }
@@ -3476,11 +3521,12 @@ function placingTick(t, frame, ref, vpose, view) {
   reticle.matrix.makeTranslation(room.ring.x, room.ring.y, room.ring.z); reticle.visible = true;
   reticle.material.color.copy(pick ? (room.stable > 9 ? OKC : WAITC) : BADC);
   setWhy(pick ? (room.stable > 9 ? (autoPlace ? 'ok' : 'tapok') : 'look') : (room.verdict && room.verdict.why === 'unseen' ? 'unseen' : 'noroom'), t);
-  if (!pick) { if (!roomBadT) roomBadT = t; else if (t - roomBadT > 4) $('bAnyway').hidden = false; } else roomBadT = 0;
+  if (!pick) { if (!roomBadT) roomBadT = t; else if (t - roomBadT > 4) $('bAnyway').hidden = false; if (roomBadT && t - roomBadT > 9 && WINAUTO()) return; } else roomBadT = 0;
   // 4. like Apple's and Google's viewers: once the spot is steady, they just appear there
   if (autoPlace && pick && room.stable > 24) { room.stable = 0; reticle.matrix.makeTranslation(sp.x, sp.y, sp.z); place(true); }
   dbg(`depth ${room.depth ? (room.di ? room.di.width + 'x' + room.di.height : 'waiting') : 'no'}  planes ${room.planes ? 'yes' : 'no'}\nfloor ${room.floorY.toFixed(2)} (${room.ys.length})  phone ${(cam.y - room.floorY).toFixed(2)} above\n${pick ? `spot ${pick.D}m ahead, ${pick.L}m side  blocked ${pick.v.blocked == null ? '-' : Math.round(pick.v.blocked * 100) + '%'}` : 'no clear spot ahead'}  steady ${room.stable}`);
 }
+function WINAUTO() { if (QS.get('nowin') || G.on || !video || !session || WINNEXT) return false; WINNEXT = true; session.end(); return true; }
 function render(t, frame) {
   t /= 1000;
   const ref = renderer.xr.getReferenceSpace(), vpose = frame && ref ? frame.getViewerPose(ref) : null, view = vpose && vpose.views[0];
@@ -3816,7 +3862,7 @@ function groupNext() {
 }
 function groupEnd() {
   phase = 'idle'; ov.classList.remove('playing'); $('bUnmute').hidden = true; groupVol();
-  if (envelope && !envelope.visible && !giftOpen) setTimeout(() => { if (phase === 'idle' && envelope && !envelope.visible) envelope.userData.drop(); }, 600);
+  if (envelope && !WIN.on && !envelope.visible && !giftOpen) setTimeout(() => { if (phase === 'idle' && envelope && !envelope.visible) envelope.userData.drop(); }, 600);
 }
 const gPos = new THREE.Vector3();
 function groupTick(t, cam) {
@@ -3932,6 +3978,9 @@ window.ENG = {
   open() { openEnvelope(); },
   watch() { $('oWatch').click(); },
   exitAR() { if (session) session.end(); },
+  win: { start: startWindow, get canvas() { return WIN.on ? renderer.domElement : null; }, stop: stopWindow, get on() { return WIN.on; }, get can() { return !G.on && !!video; }, thanks() { stopWindow(); showThanks(); }, setMuted(m) { userMuted = m; if (video) video.muted = m; return m; }, get muted() { return userMuted; }, replay() { if (!WIN.on) return; phase = 'msg'; video.currentTime = trim.tin; video.play().catch(() => {}); } },
+  winGift,
+  fallToWindow() { if (!session) return false; WINNEXT = true; session.end(); return true; },
   pause() { if (!video) return; if (video.paused) video.play().catch(() => {}); else video.pause(); },
   idea() { const L = IDEAS[st.occ] || IDEAS.justbecause; ENG._i = ((ENG._i ?? -1) + 1) % L.length; return L[ENG._i]; },
 };
