@@ -295,7 +295,12 @@ function fitPage(root) {
     root.style.zoom = String(k); root.style.width = (390 / k) + 'px'; root.style.height = (H / k) + 'px';
   }
 }
-WIRE.launch = () => {};
+WIRE.launch = r => {
+  // the loading line fills from the left while the app opens
+  const bar = r.querySelector('div[style*="width: 45%"]'); if (!bar) return;
+  bar.style.width = '0%'; bar.style.transition = 'width 1.3s cubic-bezier(.4,0,.2,1)';
+  requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = S.mode === 'recv' ? '85%' : '100%'; }));
+};
 WIRE.welcome = r => {
   on(r, 'Let’s get started', () => show('who'));
   on(r, 'See how it works', () => show('how'));
