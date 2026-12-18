@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v117';
+const VER = 'v118';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -588,7 +588,7 @@ UI.review = (blob, dur, mirror) => {
   E().setCover('');
   E().makeTwin(blob, dur);
   if (S.url) URL.revokeObjectURL(S.url);
-  S.url = URL.createObjectURL(blob); S.trimmed = false;
+  S.url = URL.createObjectURL(blob); S.trimmed = false; S.noteShown = false;
   grabStill(S.url, mirror);
   show('review');
 };
@@ -639,17 +639,37 @@ WIRE.review = r => {
     });
   }
   on(r, 'Love it, use this', () => { stopRevVideo(); show('saved'); });
+  setTimeout(reviewNote, 0);
 };
 UI.trimDone = () => {
   if (S.key === 'ready') show('ready');
   else if (S.key === 'review') { const t = E().trim; if (t) { S.trimmed = true; S.dur = t.tout - t.tin; const d = qa(stage, 'span,div').find(x => /^\d:\d\d$/.test(T(x)) && !x.children.length); if (d) d.textContent = mmss(S.dur); } if (revV) { revV.currentTime = t ? t.tin : 0; revV.play().catch(() => {}); } }
 };
+// When the auto-cut has taken something off, the review says so (one glass line, Trim beside it), and plays exactly what will be sent.
+function reviewNote() {
+  if (S.key !== 'review' || !revV) return;
+  const e = E(), t = e.trim, v = e.video; if (!e.ready || !t || !v || S.noteShown) return;
+  const a = t.tin > 0.5, z = v.dur - t.tout > 0.5; if (!a && !z) return;
+  const r = stage.firstElementChild, bk = r && el(r, 'Back'); if (!bk || !bk.parentElement.parentElement) return;
+  S.noteShown = true; S.trimmed = true; S.dur = t.tout - t.tin;
+  const d = qa(r, 'span,div').find(x => /^\d:\d\d$/.test(T(x)) && !x.children.length); if (d) d.textContent = mmss(S.dur);
+  if (revV.currentTime < t.tin) revV.currentTime = t.tin;
+  const old = r.querySelector('button[aria-label=Trim]'); if (old) old.style.display = 'none';
+  const n = document.createElement('button'); n.type = 'button'; n.setAttribute('aria-label', 'Trim');
+  n.style.cssText = bk.getAttribute('style') + ";position:absolute;width:auto;height:44px;left:16px;right:16px;top:" + (parseInt(bk.parentElement.style.top || '56', 10) + 62) + "px;padding:0 6px 0 16px;gap:10px;white-space:nowrap;border-radius:22px;justify-content:space-between;font:700 15px 'DM Sans',system-ui,sans-serif;opacity:0;transform:translateY(-8px);transition:opacity .25s ease,transform .45s cubic-bezier(.34,1.45,.64,1)";
+  const what = a && z ? 'Start and end' : a ? 'Start' : 'End';
+  n.innerHTML = `<span style="display:flex;align-items:center;gap:8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6.5" r="2.6"/><circle cx="6" cy="17.5" r="2.6"/><path d="M8.2 8l11 8.6M8.2 16l11-8.6"/></svg>${what} trimmed for you</span><span style="height:32px;padding:0 14px;border-radius:16px;background:#fff;color:#2B1A3A;display:flex;align-items:center;font-weight:800">Trim</span>`;
+  bk.parentElement.parentElement.append(n);
+  on(r, n, () => { revV.pause(); if (!e.openTrim()) toast('One moment…'); });
+  requestAnimationFrame(() => requestAnimationFrame(() => { n.style.opacity = '1'; n.style.transform = 'none'; }));
+}
 UI.prepDone = (ok, err) => {
   S.prep = ok ? 'done' : 'fail'; S.prepErr = err || '';
   const making = S.key === 'making' || S.key === 'making0';
   if (!ok) { if (!making && S.key !== 'review') toast('Your video needs another go'); if (S.key === 'review' || making) { if (making) show('review'); errSheet(S.prepErr); } return; }
   if (making) magicDone();
   if (S.trimWait && S.key === 'review') { S.trimWait = false; E().openTrim(); }
+  else reviewNote();
   if (S.waitPreview) { S.waitPreview = false; preview(); }
 };
 function preview() {
