@@ -59,7 +59,7 @@ function personNormals(d, rgba, w, h, TW, TH) {
   vals.sort((p, q) => p - q);
   const lo = vals[(vals.length * 0.03) | 0] || 0, hi = vals[(vals.length * 0.97) | 0] || 1, rg = Math.max(1e-6, hi - lo);
   const z = new Float32Array(n); for (let i = 0; i < n; i++) z[i] = (d[i] - lo) / rg;
-  const s = blur(z, w, h, Math.max(1, Math.round(w / 110)));
+  const s = blur(z, w, h, Math.max(2, Math.round(w / 35)));   // wide enough that the slope turns smoothly across the middle of the body (a narrow one made a hard light/dark line down the face)
   const K = w * 0.11;   // how strongly depth steps turn into slopes (tuned against the photo test)
   const tile = new Uint8ClampedArray(TW * TH * 4);
   for (let ty = 0; ty < TH; ty++) for (let tx = 0; tx < TW; tx++) {

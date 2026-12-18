@@ -8,9 +8,9 @@ import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './pla
 import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=95';
 import { estimateHeight } from './size.js?v=95';
 import { cleanVoice, prefetchClean } from './clean.js?v=95';
-import { meterBox, meterAvg, meterLight, sideLight, lightModel, roomSH, viewerLight, senderLight, shIrr } from './real.js?v=95';
+import { meterBox, meterAvg, meterLight, sideLight, lightModel, roomSH, viewerLight, senderLight, shIrr, senderFix, senderFixAll, noiseSigma, grainFor } from './real.js?v=97';
 const SENDER = senderLight();
-import { startDepth, bodyShape, roomDepth, depthState } from './depth.js?v=95';
+import { startDepth, bodyShape, roomDepth, depthState } from './depth.js?v=97';
 import { TUNE, buildTune } from './tune.js?v=95';
 import { PLANT, findSoles, findTops, senderCamera, plan as plantPlan, footPoints } from './plant.js?v=95';
 const dSvg = x => `<svg viewBox="-10 -10 260 260">${x}</svg>`;
@@ -910,6 +910,7 @@ async function prepare(file, knownDur, isPro) {
     $('saveRec').style.display = pro === 'sbs' ? 'none' : 'block';
     $('saveRec').href = srcOriginal && pro === 'alpha' ? URL.createObjectURL(srcOriginal) : video.src; $('saveRec').download = 'my-message.' + (/mp4/.test(file.type) ? 'mp4' : 'webm');
     await cutOut(seg);
+    if (!pro) { st.lit = litList.length ? senderFixAll(litList) : null; console.log('sender light fix', st.lit); }
     scanFrames();
     if (frames.filter(f => f.box).length < frames.length * 0.3) throw new Error('noperson');
     trim = autoTrim() || { tin: 0, tout: video.dur };
@@ -940,7 +941,21 @@ async function prepare(file, knownDur, isPro) {
   }
 }
 
+// How the sender was filmed (dim, backlit, colour cast), from the whole camera picture: only
+// possible here, before the background is cut away. Sent with their part (st.lit).
+let litT = -1, litList = [];
+const litC = document.createElement('canvas');
+function litSample(m) {
+  try {
+    const w = 64, h = Math.max(8, Math.round(64 * video.videoHeight / vW())); litC.width = w; litC.height = h;
+    const x = litC.getContext('2d', { willReadFrequently: true }); x.drawImage(video, 0, 0, vW(), video.videoHeight, 0, 0, w, h);
+    const px = x.getImageData(0, 0, w, h).data, mk = new Uint8Array(w * h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) mk[j * w + i] = m[Math.min(MS - 1, (j * MS / h) | 0) * MS + Math.min(MS - 1, (i * MS / w) | 0)];
+    litList.push(senderFix(px, mk, w, h).gain);
+  } catch (e) { console.warn('lit', e); }
+}
 function cutOut(seg) {
+  litT = -1; litList = [];
   return new Promise((done, fail) => {
     const pc = $('pc'), px = pc.getContext('2d');
     const mc = document.createElement('canvas'); mc.width = mc.height = MS;
@@ -986,6 +1001,7 @@ function cutOut(seg) {
           const prev = frames.length ? frames[frames.length - 1].m : null;
           if (prev) for (let i = 0; i < m.length; i++) m[i] = (m[i] * 0.65 + prev[i] * 0.35) | 0;
           frames.push({ t, m });
+          if (t - litT >= 0.5) { litT = t; litSample(m); }
           // preview: video drawn only where the person is
           mx.putImageData(img, 0, 0);
           px.globalCompositeOperation = 'copy'; px.drawImage(mc, 0, 0, pc.width, pc.height);
@@ -1571,7 +1587,7 @@ blankN.needsUpdate = true;
 let renderer, scene, camera, reticle, hitSrc, world, personPivot, person, maskTex, propsRoot, anim = [];
 // Room meter: reads the real camera picture around where the person stands, so they can be
 // made exactly as bright, as warm or cool, and as grainy as the room really looks on screen.
-const meter = { ok: false, last: 0, kS: 1, k: 1, sx: 0, sa: 0, col: new THREE.Vector3(1, 1, 1), rt: null, tex: null, sc: null, cam: null, px: null, bind: null, W: 36, H: 64 };
+const meter = { ok: false, last: 0, noise: null, kS: 1, k: 1, sx: 0, sa: 0, col: new THREE.Vector3(1, 1, 1), rt: null, tex: null, sc: null, cam: null, px: null, bind: null, W: 36, H: 64 };
 let roomLight = null, lightK = 1, placed = false, session = null, envelope = null, giftOpen = false, hinted = false, lastVT = 0, ctrl = null, giftCode = '', confettiReset = () => {}, searchT = 0;
 
 function initThree() {
@@ -1618,7 +1634,7 @@ function buildWorld() {
   maskTex = new THREE.DataTexture(new Uint8Array(MS * MS), MS, MS, THREE.RedFormat, THREE.UnsignedByteType);
   maskTex.magFilter = maskTex.minFilter = THREE.LinearFilter; maskTex.needsUpdate = true;
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: vt }, mask: { value: maskTex }, tx: { value: new THREE.Vector2(1 / MS, 1 / MS) }, tint: { value: new THREE.Vector3(1, 1, 1) }, grain: { value: 0.012 }, gt: { value: 0 }, ...occU,
+    uniforms: { map: { value: vt }, mask: { value: maskTex }, tx: { value: new THREE.Vector2(1 / MS, 1 / MS) }, tint: { value: new THREE.Vector3(1, 1, 1) }, grain: { value: 0.012 }, gt: { value: 0 }, vtx: { value: new THREE.Vector2(1 / Math.max(1, vW()), 1 / Math.max(1, video.videoHeight)) }, ...occU,
       nTex: { value: blankN }, nInfo: { value: new THREE.Vector4(1, 1, 5, 0) }, nT: { value: 0 }, lDir: { value: new THREE.Vector3(0, 0.4, 1) }, lCol: { value: new THREE.Vector3(1, 1, 1) }, lAmt: { value: 0 },
       plantTex: { value: null }, camC: { value: new THREE.Vector3(0, 1, 2) }, pOff: { value: new THREE.Vector3() }, kneeUv: { value: 0.1 }, plantOn: { value: 0 },
       shR: { value: Array.from({ length: 9 }, (_, i) => new THREE.Vector3(i ? 0 : 1, i ? 0 : 1, i ? 0 : 1)) }, shS: { value: Array.from({ length: 9 }, (_, i) => new THREE.Vector3(i ? 0 : 1, i ? 0 : 1, i ? 0 : 1)) }, kDir: { value: new THREE.Vector3(0, 1, 0) }, kCol: { value: new THREE.Vector3() }, pRot: { value: new THREE.Matrix3() }, rlOn: { value: 0 } },
@@ -1626,7 +1642,7 @@ function buildWorld() {
     // Edge-aware smoothing: the cut-out mask is low resolution, so each edge pixel looks at
     // its neighbours and trusts the ones whose colour matches its own. Edges snap to
     // real edges in the video instead of showing the mask's blocky steps.
-    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform vec2 tx; uniform vec3 tint; uniform float grain; uniform float gt; varying vec2 vUv; varying float vOccZ;
+    fragmentShader: `uniform sampler2D map; uniform sampler2D mask; uniform vec2 tx; uniform vec3 tint; uniform float grain; uniform float gt; uniform vec2 vtx; varying vec2 vUv; varying float vOccZ;
       uniform sampler2D nTex; uniform vec4 nInfo; uniform float nT; uniform vec3 lDir; uniform vec3 lCol; uniform float lAmt;
       uniform vec3 shR[9]; uniform vec3 shS[9]; uniform vec3 kDir; uniform vec3 kCol; uniform mat3 pRot; uniform float rlOn;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + gt) * 43758.5453); }
@@ -1653,22 +1669,25 @@ function buildWorld() {
       }
       vec3 relight(vec3 c){
         if (lAmt < 0.01 && rlOn < 0.5) return c;
-        vec2 e = vec2(0.022, 0.0124), ne = vec2(0.0);
-        for (int k = 1; k <= 3; k++) {
+        // the outline: near an edge the body turns away. Many small steps, so the turn is a smooth
+        // roll-off over the outer bit of the body (three big steps made hard light/dark bands and
+        // jagged patches where an arm or the gap between the legs was caught)
+        vec2 e = vec2(0.0075, 0.0042), ne = vec2(0.0);
+        for (int k = 1; k <= 8; k++) {
           float f = float(k);
-          ne -= vec2(al(vUv + vec2(e.x * f, 0.0)) - al(vUv - vec2(e.x * f, 0.0)), al(vUv + vec2(0.0, e.y * f)) - al(vUv - vec2(0.0, e.y * f))) / f;
+          ne -= vec2(al(vUv + vec2(e.x * f, 0.0)) - al(vUv - vec2(e.x * f, 0.0)), al(vUv + vec2(0.0, e.y * f)) - al(vUv - vec2(0.0, e.y * f))) * (1.0 - f / 9.0) * 0.45;
         }
         vec2 nd = vec2(0.0);
         if (nInfo.w > 0.5) {
           float fr = nT * nInfo.z, i0 = min(floor(fr), nInfo.w - 1.0), i1 = min(i0 + 1.0, nInfo.w - 1.0);
           nd = mix(bodyN(vUv, i0), bodyN(vUv, i1), fract(fr));
         }
-        vec3 n = normalize(vec3(nd * 2.4 + ne * 1.1, 1.0));
+        vec3 n = normalize(vec3(nd * 1.6 + ne * 1.1, 1.0));
         if (rlOn > 0.5) {
           // light arriving on this bit of them in the viewer's room, over the light it had in the
           // sender's room: the filmed colour times that ratio is how it would look here
           vec3 w = normalize(pRot * n);
-          vec3 er = shE(shR, w) + kCol * max(dot(w, kDir), 0.0);
+          vec3 er = shE(shR, w) + kCol * 0.12 * log(1.0 + exp(dot(w, kDir) / 0.12));   // a soft edge where the lamp's light runs out, like cloth and skin, not a hard line
           vec3 es = shE(shS, n);
           return c * clamp(er / max(es, vec3(0.05)), vec3(0.06), vec3(5.0));
         }
@@ -1693,6 +1712,22 @@ function buildWorld() {
           s += k * texture2D(mask, vec2(uv.x, 1.0 - uv.y)).r; w += k;
         }
         float a = smoothstep(0.42, 0.68, s / w);
+        #endif
+        #if defined(ALPHA) || defined(PRO)
+        // see-through edge pixels still carry some of the sender's room (a light halo round hair and
+        // arms from a white wall): take their colour from just inside the person instead
+        if (a < 0.98) {
+          vec2 g = vec2(al(vUv + vec2(vtx.x * 2.0, 0.0)) - al(vUv - vec2(vtx.x * 2.0, 0.0)), al(vUv + vec2(0.0, vtx.y * 2.0)) - al(vUv - vec2(0.0, vtx.y * 2.0)));
+          if (dot(g, g) > 1e-4) {
+            vec2 q = vUv + normalize(g) * vtx * 3.0;
+            #if defined(ALPHA)
+            vec3 ci = texture2D(map, q).rgb;
+            #else
+            vec3 ci = texture2D(map, vec2(clamp(q.x, 0.0, 1.0) * 0.5, q.y)).rgb;
+            #endif
+            c0 = mix(ci, c0, smoothstep(0.55, 0.98, a));
+          }
+        }
         #endif
         a *= 1.0 - occAmt(vOccZ);   // hidden behind real things in the room
         if (a < 0.02) discard;
@@ -2877,6 +2912,23 @@ function meterTick(frame, view) {
     const mid = Math.round((box[0] + box[2]) / 2), lum = q => 0.2126 * q[0] + 0.7152 * q[1] + 0.0722 * q[2];
     const rl = meterAvg(meter.px, meter.W, meter.H, [box[0], box[1], mid, box[3]]), rr = meterAvg(meter.px, meter.W, meter.H, [mid, box[1], box[2], box[3]]);
     if (rl && rr) { const sl = sideLight(lum(rl), lum(rr)); meter.sx += (sl.x - meter.sx) * 0.3; meter.sa += (sl.amt - meter.sa) * 0.3; }
+    // the room's grain: a 64 px patch where they stand, read at the camera's full resolution
+    try {
+      if (!meter.nrt) {
+        meter.nrt = new THREE.WebGLRenderTarget(64, 64, { samples: 0 }); meter.npx = new Uint8Array(64 * 64 * 4);
+        meter.nu = { t: { value: meter.tex }, off: { value: new THREE.Vector2() }, sc: { value: new THREE.Vector2(0.05, 0.05) } };
+        const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: meter.nu, depthTest: false, depthWrite: false,
+          vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+          fragmentShader: 'uniform sampler2D t; uniform vec2 off; uniform vec2 sc; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(t, off + vUv * sc).rgb, 1.0); }' }));
+        q.frustumCulled = false; meter.nsc = new THREE.Scene(); meter.nsc.add(q);
+      }
+      const cw = view.camera.width || 1280, ch = view.camera.height || 720;
+      meter.nu.sc.value.set(64 / cw, 64 / ch);
+      meter.nu.off.value.set(Math.min(1 - 64 / cw, Math.max(0, (box[0] + box[2]) / 2 / meter.W - 32 / cw)), Math.min(1 - 64 / ch, Math.max(0, (box[1] + box[3]) / 2 / meter.H - 32 / ch)));
+      renderer.xr.enabled = false; renderer.setRenderTarget(meter.nrt); renderer.render(meter.nsc, meter.cam);
+      renderer.readRenderTargetPixels(meter.nrt, 0, 0, 64, 64, meter.npx); renderer.setRenderTarget(prev); renderer.xr.enabled = xe;
+      const sg = noiseSigma(meter.npx, 64, 64); if (sg != null) meter.noise = meter.noise == null ? sg : meter.noise + (sg - meter.noise) * 0.3;
+    } catch (e) { renderer.setRenderTarget(prev); renderer.xr.enabled = xe; meter.noise = null; }
   } catch (e) { meter.bind = null; meter.rt = null; meter.ok = false; meter.last = now + 1e9; console.warn('room meter off', e); }
 }
 // ---------- light and shadow, from one model ----------
@@ -2957,8 +3009,9 @@ function applyReal() {
   const pu = person && person.material.uniforms;
   if (pu && pu.tint) {
     if (RELIGHT && pu.shR && real.shR) {
+      const lit = st.lit || [1, 1, 1];   // evens out how they were filmed (dim, backlit, colour cast)
       // light from every direction, per pixel: the colour comes from the room's light itself
-      for (let i = 0; i < 9; i++) { pu.shR.value[i].set(real.shR[i * 3], real.shR[i * 3 + 1], real.shR[i * 3 + 2]); pu.shS.value[i].set(SENDER[i * 3], SENDER[i * 3 + 1], SENDER[i * 3 + 2]); }
+      for (let i = 0; i < 9; i++) { pu.shR.value[i].set(real.shR[i * 3], real.shR[i * 3 + 1], real.shR[i * 3 + 2]); pu.shS.value[i].set(SENDER[i * 3] / lit[0], SENDER[i * 3 + 1] / lit[1], SENDER[i * 3 + 2] / lit[2]); }
       pu.kDir.value.fromArray(real.kDir); pu.kCol.value.fromArray(real.kCol); pu.rlOn.value = 1;
       person.updateMatrixWorld(); _m4.extractRotation(person.matrixWorld); pu.pRot.value.setFromMatrix4(_m4);
       pu.tint.value.setScalar(real.kx);
@@ -3152,7 +3205,20 @@ function spatialTick(xc) {
 }
 const _sp = { m: new THREE.Vector3(), c: new THREE.Vector3(), f: new THREE.Vector3(), u: new THREE.Vector3() };
 // grain: phone cameras get noisier in dim rooms, so the person should too, or they look too clean
-function grainAmt() { return meter.ok ? 0.012 + 0.05 * Math.max(0, 1 - meter.kS / 0.42) : 0.012; }
+function grainAmt() { if (QS.get('grain')) return +QS.get('grain'); if (meter.noise != null) return grainFor(meter.noise, clipNoise); return meter.ok ? 0.012 + 0.05 * Math.max(0, 1 - meter.kS / 0.42) : 0.012; }
+let clipNoise = 0.004;   // the person's own grain (the cut-out's encoding smooths most of it away)
+// read from a 64 px patch of their middle, at the video's full size
+function measureClipNoise() {
+  try {
+    if (!video || !stats || !video.videoWidth) return;
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d', { willReadFrequently: true });
+    const vw = vW(), vh = video.videoHeight, cx = stats.cx * vw, cy = (stats.top + (stats.bot - stats.top) * 0.4) * vh;
+    x.drawImage(video, Math.max(0, cx - 32), Math.max(0, cy - 32), 64, 64, 0, 0, 64, 64);
+    const d = x.getImageData(0, 0, 64, 64).data; let solid = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 250) solid++;
+    if (pro === 'alpha' && solid < 64 * 64 * 0.8) return;   // not inside the person
+    const sg = noiseSigma(d, 64, 64); if (sg != null) clipNoise = sg;
+  } catch (e) { console.warn('clip noise', e); }
+}
 
 // ---------- record the moment in the room ----------
 // Like the record button on a Snapchat lens: films what you see, the room through the
@@ -3410,7 +3476,7 @@ const API = (p, o) => fetch(CUTOUT_SERVER + p, o).then(async r => { const j = aw
 const esc = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const whoName = () => $('who').value.trim() || (G.card && G.card.who) || '';
 const cardBody = () => ({ occ: st.occ, who: $('who').value.trim(), from: $('fname').value.trim(), frame: st.frame || '', gift: st.gift, note: $('gnote').value.trim(), phone: $('fphone').value.trim(), call: $('fcall').value.trim(), amt: st.amt });
-const myPart = () => ({ name: $('fname').value.trim(), job: bg.id, height: st.height, tin: trim.tin, tout: trim.tout, dur: video ? video.dur : trim.tout });
+const myPart = () => ({ name: $('fname').value.trim(), job: bg.id, height: st.height, tin: trim.tin, tout: trim.tout, dur: video ? video.dur : trim.tout, ...(st.lit ? { lit: st.lit } : {}) });
 let grpPoll = 0, grpTok = 0;
 
 function grpScreen(id) {
@@ -3556,7 +3622,7 @@ async function loadMember(p) {
     await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('video')); });
     m = { pid: p.pid, url: p.url, v, box: null };
   }
-  Object.assign(m, { name: p.name, height: p.height, tin: p.tin, tout: Math.min(p.tout, isFinite(m.v.duration) ? m.v.duration : p.tout) });
+  Object.assign(m, { name: p.name, height: p.height, lit: Array.isArray(p.lit) && p.lit.length === 3 ? p.lit : null, tin: p.tin, tout: Math.min(p.tout, isFinite(m.v.duration) ? m.v.duration : p.tout) });
   if (!m.box || m.boxFor !== m.tin + ':' + m.tout) { m.box = await measureAlpha(m.v, m.tin, m.tout); m.boxFor = m.tin + ':' + m.tout; }
   m.ia = Math.max(m.tin, m.tout - 2.5); m.ib = m.tout - 0.05;
   memCache[p.pid] = m; return m;
@@ -3707,6 +3773,24 @@ $('jAdd').onclick = async () => {
 };
 
 // ---- opening a group card someone sent you ----
+// A dottio from one person opens in the same engine as the sender's own preview: their light
+// matched to the room, feet planted, soft shadow, voice from where they stand. The video is read
+// through once, fast, to find where they are in every frame (the group view skips all that).
+async function prepRecv(m) {
+  pro = 'alpha'; frames = []; thumbs = []; stats = null; ready = false; stdy = null; skips = [];
+  video = m.v; video.loop = false; video.muted = true;
+  video.dur = isFinite(video.duration) ? video.duration : m.tout;
+  video.currentTime = 0; await new Promise(r => { video.onseeked = r; setTimeout(r, 1500); });
+  video.playbackRate = 6;
+  try { await cutOut(null); } finally { video.playbackRate = 1; }
+  scanFrames();
+  if (frames.filter(f => f.box).length < frames.length * 0.3) throw new Error('noperson');
+  trim = { tin: m.tin, tout: m.tout };
+  stats = measure(trim.tin, trim.tout) || measure(); if (!stats) throw new Error('noperson');
+  setHeight(m.height); st.lit = m.lit; srcFile = null;
+  video.currentTime = trim.tin; await new Promise(r => { video.onseeked = r; setTimeout(r, 1500); }); measureClipNoise();
+  ready = true;
+}
 async function startRecv() {
   const oo = $('oOpen'); go('s-open');
   document.querySelector('#s-open .oback').hidden = true; document.querySelector('#s-open .otrial').hidden = true;
@@ -3719,6 +3803,7 @@ async function startRecv() {
     G.parts = g.parts; const done = g.parts.filter(p => p.status === 'done' && p.url);
     if (!done.length) throw new Error('not ready');
     G.mem = await Promise.all(done.map(loadMember)); G.on = true;
+    if (done.length === 1 && QS.get('recvfull') !== '0') { try { await prepRecv(G.mem[0]); G.on = false; } catch (e) { console.warn('full engine for one person failed, simple view', e); G.on = true; } }
     openEnvelopeScreen();
     document.querySelector('#s-open .oback').hidden = true; document.querySelector('#s-open .otrial').hidden = true;
     fstop($('oT'), g.parts.length > 1 ? `${g.who || 'Hello'}, everyone's here for you` : `${g.from || 'Someone'} has something for you`);
@@ -3749,6 +3834,7 @@ if (QS.get('selftest')) window.__t = { setSide: s => { hitSide = s; }, sim: (f, 
   shot: async (o = {}) => {
     if (!renderer) initThree();
     if (o.height) st.height = o.height;
+    if ('lit' in o) st.lit = o.lit;
     buildWorld(); world.visible = true; world.position.set(0, 0, 0); placed = true;
     renderer.setSize(o.w || 360, o.h || 640, false); camera.aspect = (o.w || 360) / (o.h || 640);
     const cv = o.cam || [0, 1.35, 3.0, 0, 0.85, 0]; camera.position.set(cv[0], cv[1], cv[2]); camera.lookAt(cv[3], cv[4], cv[5]); camera.updateProjectionMatrix();

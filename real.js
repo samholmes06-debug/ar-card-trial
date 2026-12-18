@@ -166,3 +166,82 @@ export function senderLight(top = 0.8, bottom = 0.28, key = 0.9, kd = [0.25, 0.5
   const front = lum(shIrr(sh, [0, 0, 1])), o = pre(sh); for (let i = 0; i < 27; i++) o[i] /= Math.max(1e-6, front);
   return o;
 }
+
+// How the sender was filmed, measured on the phone from the full camera picture before it's sent,
+// so a dim, backlit or colour-cast recording is evened out before it's lit by the viewer's room.
+// px: RGBA bytes of a small frame (w x h), mask: person (0..255) for the same pixels.
+// Returns a gain per channel for the person's colour (1,1,1 = leave alone).
+// - colour: only from bright, nearly grey surfaces behind them (white walls, ceilings, bedding),
+//   so a beige wall, wood or a blue sky isn't mistaken for coloured light. Too few: no change.
+// - brightness: a window behind them or a dark room, when the person is also dark: lift (never darken).
+const lin8 = v => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
+const LUM = [0.2126, 0.7152, 0.0722];
+export function senderFix(px, mask, w, h, P = { wb: 1.2 }) {
+  const n = w * h, I = new Float32Array(n * 3), L = new Float32Array(n);
+  let g = [0, 0, 0], ng = 0;
+  for (let i = 0; i < n; i++) {
+    const r = lin8(px[i * 4]), gg = lin8(px[i * 4 + 1]), b = lin8(px[i * 4 + 2]);
+    I[i * 3] = r; I[i * 3 + 1] = gg; I[i * 3 + 2] = b; L[i] = LUM[0] * r + LUM[1] * gg + LUM[2] * b;
+    if (Math.max(r, gg, b) < 0.97) { g[0] += r; g[1] += gg; g[2] += b; ng++; }
+  }
+  if (!ng) return { gain: [1, 1, 1] };
+  const Lf = (LUM[0] * g[0] + LUM[1] * g[1] + LUM[2] * g[2]) / ng;
+  // colour from grey-ish bright background
+  const bg = []; for (let i = 0; i < n; i++) if (mask[i] < 128 && Math.max(I[i * 3], I[i * 3 + 1], I[i * 3 + 2]) < 0.97) bg.push(i);
+  let wb = [1, 1, 1], cast = [1, 1, 1];
+  if (bg.length > 20) {
+    const ls = bg.map(i => L[i]).sort((a, b) => a - b), cut = ls[Math.floor(ls.length * 0.6)];
+    let c = [0, 0, 0], k = 0;
+    for (const i of bg) {
+      if (L[i] < cut) continue;
+      const G = Math.max(I[i * 3 + 1], 1e-5), lr = Math.log(Math.max(I[i * 3], 1e-5) / G), lb = Math.log(Math.max(I[i * 3 + 2], 1e-5) / G);
+      if (Math.abs(lr) < 0.3 && Math.abs(lb) < 0.3) { c[0] += I[i * 3]; c[1] += I[i * 3 + 1]; c[2] += I[i * 3 + 2]; k++; }
+    }
+    if (k >= 0.12 * bg.length) {
+      const cl = LUM[0] * c[0] + LUM[1] * c[1] + LUM[2] * c[2]; cast = c.map(v => v / cl);
+      wb = cast.map(v => Math.pow(v, -P.wb)); const wl = LUM[0] * wb[0] + LUM[1] * wb[1] + LUM[2] * wb[2]; wb = wb.map(v => v / wl);
+    }
+  }
+  // brightness: lift only when the picture says so (a window behind them, or a dark room) AND the
+  // person really is dark; never darken. The second check stops a dark-clothed person in a normal
+  // room being lifted, and a backlit face the phone already exposed well being over-lifted.
+  let bl = 1; const pl = []; for (let i = 0; i < n; i++) if (mask[i] >= 128) pl.push(L[i]);
+  if (pl.length > 20) {
+    pl.sort((a, b) => a - b); const p90 = pl[Math.floor(pl.length * 0.9)], r = p90 / Math.max(Lf, 1e-4);
+    const A = Math.max(r < 1 ? Math.pow(1 / r, 1.5) : 1, Lf < 0.15 ? Math.pow(0.15 / Math.max(Lf, 1e-4), 0.7) : 1);
+    bl = Math.min(2.5, Math.max(1, Math.min(A, 0.6 / Math.max(p90, 1e-4))));
+  }
+  const ex = 1;
+  const gain = wb.map(v => Math.min(3, Math.max(0.33, v * ex * bl)));
+  return { gain, cast, ex, bl, L: Lf };
+}
+// several frames' answers into one: the middle value per channel (one odd frame can't swing it)
+export function senderFixAll(list) {
+  if (!list.length) return [1, 1, 1];
+  return [0, 1, 2].map(c => { const v = list.map(g => g[c]).sort((a, b) => a - b); return +v[Math.floor(v.length / 2)].toFixed(3); });
+}
+
+// How grainy the room looks on screen: the camera's own noise, from a small patch of the camera
+// picture read at full resolution. Split into small squares and take the calmest ones, so a carpet
+// or wood grain isn't mistaken for noise. px: RGBA bytes (w x h). Returns the noise in 0..1 units.
+export function noiseSigma(px, w, h, cell = 16) {
+  const Lm = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) Lm[i] = (0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2]) / 255;
+  const sig = [];
+  for (let y0 = 1; y0 + cell < h; y0 += cell) for (let x0 = 1; x0 + cell < w; x0 += cell) {
+    let s = 0, s2 = 0, n = 0;
+    for (let y = y0; y < y0 + cell - 1; y++) for (let x = x0; x < x0 + cell - 1; x++) {
+      let m = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) m += Lm[(y + j) * w + x + i];
+      const d = Lm[y * w + x] - m / 9; s += d; s2 += d * d; n++;
+    }
+    sig.push(Math.sqrt(Math.max(0, s2 / n - (s / n) ** 2)) / 0.943);
+  }
+  if (!sig.length) return null;
+  sig.sort((a, b) => a - b);
+  return sig[Math.floor(sig.length * 0.25)];   // the calmer quarter: noise, not texture
+}
+// the grain to add to the person so they match the room (the shader's grain setting)
+export function grainFor(roomSigma, clipSigma = 0) {
+  const s = Math.sqrt(Math.max(0, roomSigma * roomSigma - clipSigma * clipSigma));
+  return Math.min(0.09, Math.max(0.006, s * 4.33));
+}

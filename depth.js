@@ -15,7 +15,7 @@ export function depthState() { return { ep, failed, ok: !!wk && !!ep } }
 export function startDepth() {
   if (wk || failed) return;
   try {
-    wk = new Worker(new URL('./depthwork.js?v=95', import.meta.url), { type: 'module' });
+    wk = new Worker(new URL('./depthwork.js?v=97', import.meta.url), { type: 'module' });
     wk.onmessage = ({ data: m }) => {
       if (m.type === 'ready') { ep = m.ep; pump(); return; }
       if (m.type === 'error') { console.warn('depth', m.error); if (!ep) { failed = true; wk.terminate(); wk = null; } }

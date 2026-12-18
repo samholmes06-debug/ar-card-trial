@@ -227,7 +227,7 @@ function cardFields(b) {
   return o;
 }
 function partFields(b) {
-  return { name: clip(b.name, 40), job: /^[a-z0-9-]{20,}$/.test(b.job || '') ? b.job : '', height: num(b.height, 0.5, 2.2, 1.7), tin: num(b.tin, 0, 120, 0), tout: num(b.tout, 0, 120, 30), dur: num(b.dur, 0, 120, 30) };
+  return { name: clip(b.name, 40), job: /^[a-z0-9-]{20,}$/.test(b.job || '') ? b.job : '', height: num(b.height, 0.5, 2.2, 1.7), tin: num(b.tin, 0, 120, 0), tout: num(b.tout, 0, 120, 30), dur: num(b.dur, 0, 120, 30), ...(Array.isArray(b.lit) && b.lit.length === 3 ? { lit: b.lit.map(v => num(v, 0.33, 3, 1)) } : {}) };
 }
 async function readGroup(id, env) { const o = await env.BUCKET.get(`groups/${id}/card.json`); return o ? await o.json() : null; }
 const saveGroup = (g, env) => env.BUCKET.put(`groups/${g.id}/card.json`, JSON.stringify(g));

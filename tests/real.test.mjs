@@ -83,3 +83,43 @@ import { lightModel, shIrr, roomSH } from '../real.js';
   assert.ok(Math.abs(ev(senderLight(), [0, 0, 1]) - 1) < 0.02, 'sender front reads 1');
   console.log('relight light ok');
 }
+
+// how the sender was filmed: a small frame with a person in the middle
+{
+  const { senderFix, senderFixAll } = await import('../real.js');
+  const frame = (bg, body) => {
+    const w = 32, h = 48, px = new Uint8Array(w * h * 4), m = new Uint8Array(w * h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const k = j * w + i, p = i > 11 && i < 20 && j > 8 && j < 44, c = p ? body(i, j) : bg;
+      px.set([...c, 255], k * 4); m[k] = p ? 255 : 0;
+    }
+    return [px, m, w, h];
+  };
+  const face = () => [200, 160, 140];
+  let r = senderFix(...frame([118, 118, 118], face));
+  assert.ok(r.gain.every(v => Math.abs(v - 1) < 0.08), 'grey room, normal light: left alone ' + r.gain);
+  r = senderFix(...frame([128, 118, 104], face));       // white wall under a warm lamp (after the phone's own white balance)
+  assert.ok(r.gain[2] > r.gain[0] * 1.1, 'warm cast taken out ' + r.gain);
+  r = senderFix(...frame([190, 160, 110], face));       // beige wall: too coloured to be light, no change
+  assert.ok(Math.abs(r.gain[2] / r.gain[0] - 1) < 0.05, 'beige wall not mistaken for warm light ' + r.gain);
+  r = senderFix(...frame([250, 250, 250].map(v => v - 20), () => [40, 32, 28]));   // window behind them
+  assert.ok(r.bl > 1.5, 'backlit lifted ' + r.bl);
+  r = senderFix(...frame([40, 40, 40], () => [70, 55, 48]));   // dim room
+  assert.ok(r.bl > 1.3 && r.bl <= 2.5, 'dim room lifted ' + r.bl);
+  r = senderFix(...frame([230, 230, 230], face));       // bright white room: never darkened
+  assert.ok(r.gain.every(v => v >= 0.92), 'bright room not darkened ' + r.gain);
+  assert.deepEqual(senderFixAll([[1, 1, 1], [1.2, 1, 0.9], [5, 1, 1]]), [1.2, 1, 1]);
+  console.log('sender light fix ok');
+}
+
+// room grain: noise is found, wood-like texture isn't counted as noise
+{
+  const { noiseSigma, grainFor } = await import('../real.js');
+  let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const gauss = () => { let s = 0; for (let i = 0; i < 12; i++) s += rnd(); return s - 6; };
+  const img = (sigma, tex) => { const w = 64, h = 64, px = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = 120 + (tex && x < 32 ? 40 * Math.sin(y * 1.3) : 0) + gauss() * sigma * 255; px.set([v, v, v, 255].map(c => Math.max(0, Math.min(255, c))), (y * w + x) * 4); } return [px, w, h]; };
+  for (const s of [0.004, 0.015, 0.03]) { const e = noiseSigma(...img(s, false)); assert.ok(Math.abs(e - s) < 0.003 + s * 0.2, `noise ${s} read as ${e}`); }
+  const e = noiseSigma(...img(0.01, true)); assert.ok(e < 0.016, 'stripes on half the patch not read as noise ' + e);
+  assert.ok(grainFor(0.02) > grainFor(0.005) && grainFor(0.003, 0.004) === 0.006);
+  console.log('room grain ok');
+}
