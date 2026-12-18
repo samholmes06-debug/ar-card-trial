@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v111';
+const VER = 'v112';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -316,6 +316,19 @@ WIRE.who = r => {
   if (S.nameTyped) inp.value = $('who').value; else { inp.value = autoOf(st.occ); S.autoName = inp.value; }
   $('who').value = inp.value;
   inp.addEventListener('focus', () => inp.select());
+  // a missing name is flagged on the field itself: coral edge, a small shake and a line right under it
+  const pill = inp.parentElement, okEdge = pill.style.borderColor;
+  const msg = document.createElement('div');
+  msg.setAttribute('role', 'alert');
+  msg.style.cssText = 'font-size:13px;font-weight:700;color:#E5384F;padding:0 0 0 20px;margin-top:-4px;max-height:0;overflow:hidden;opacity:0;transition:max-height .25s cubic-bezier(.05,.7,.1,1),opacity .2s';
+  msg.textContent = 'Add their name to carry on.';
+  pill.after(msg);
+  const clearName = () => { pill.style.borderColor = okEdge; msg.style.maxHeight = '0'; msg.style.opacity = '0'; };
+  const flagName = () => {
+    pill.style.borderColor = '#E5384F'; msg.style.maxHeight = '24px'; msg.style.opacity = '1'; inp.focus();
+    if (pill.animate) pill.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(0)' }], { duration: 320, easing: 'cubic-bezier(.34,1.45,.64,1)' });
+  };
+  inp.addEventListener('input', () => { if (inp.value.trim()) clearName(); });
   inp.addEventListener('input', () => { $('who').value = inp.value; S.nameTyped = inp.value.trim() !== '' && inp.value !== S.autoName; });
   // occasion tiles: the chosen one gets the coral edge and the tick
   const tiles = qa(r, 'button[aria-pressed]'), first = tiles.find(t => t.getAttribute('aria-pressed') === 'true');
@@ -331,7 +344,7 @@ WIRE.who = r => {
     if (mine && mine !== first) setTimeout(() => { sc.scrollTop = Math.max(0, mine.offsetTop - 110); }, 0); }
   on(r, 'Back', () => show('welcome'));
   on(r, 'Let’s record your message', () => {
-    if (!inp.value.trim()) { inp.focus(); toast('Who’s it for? Add their name first.'); return; }
+    if (!inp.value.trim()) { flagName(); return; }
     $('who').value = inp.value.trim();
     show('perm');   // the light pop-up every time, as drawn
   });
