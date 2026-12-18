@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v120';
+const VER = 'v121';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -811,26 +811,48 @@ WIRE.frame = r => {
   const e = E(), track = r.querySelector('.wTrack'); if (!track) return;
   track.style.animation = 'none';
   const cards = [...track.children]; cards.slice(4).forEach(c => c.remove()); cards.length = 4;
-  const STEP = 304; cards.forEach((c, i) => { c.style.left = (i * STEP) + 'px'; });
+  // The frames go round and round: swipe past the last one and the first comes back. Each card sits at its own distance
+  // from the front one, and while you swipe (and as it settles with a small overshoot) the cards lean a few degrees with the motion.
+  const STEP = 304, N = 4;
+  cards.forEach(c => { c.style.left = '0px'; c.style.transformOrigin = '50% 88%'; c.style.willChange = 'transform'; });
+  track.style.transform = 'none'; track.style.transition = 'none';
   const dotsBox = track.nextElementSibling, dots = [...dotsBox.children];
   dots.forEach(d => { d.style.animation = 'none'; d.style.transition = 'width .35s cubic-bezier(.32,.72,0,1), background .35s'; });
   let idx = Math.max(0, FR.findIndex(f => f.id === S.fr));
-  const paint = animate => {
-    track.style.transition = animate ? 'transform .5s cubic-bezier(.32,.72,0,1)' : 'none'; track.style.transform = `translateX(${-idx * STEP}px)`;
+  let pos = idx, vel = 0, target = idx, raf = 0, last = 0;   // pos in cards (can run past 0..3), vel in cards per second
+  const wrap = o => ((o + N / 2) % N + N) % N - N / 2;
+  const render = () => {
+    const tilt = Math.max(-5, Math.min(5, vel * 2.6));   // lean with the movement, gone when it stops
+    cards.forEach((c, i) => { const o = wrap(i - pos); c.style.transform = `translateX(${(o * STEP).toFixed(1)}px) rotate(${tilt.toFixed(2)}deg)`; c.style.visibility = Math.abs(o) > 1.6 ? 'hidden' : ''; });
+    const cur = ((Math.round(pos) % N) + N) % N;
+    if (cur !== idx) { idx = cur; buzz(4); }
     dots.forEach((d, i) => { d.style.width = i === idx ? '20px' : '7px'; d.style.background = i === idx ? '#2B1A3A' : '#D9D2DE'; });
   };
-  paint(false);
+  const settle = now => {
+    const dt = Math.min(0.032, (now - last) / 1000 || 0.016); last = now;
+    const k = 190, c = 19;   // a little under-damped: lands with a tiny overshoot
+    vel += (-k * (pos - target) - c * vel) * dt; pos += vel * dt;
+    render();
+    if (Math.abs(pos - target) < 0.0008 && Math.abs(vel) < 0.01) { pos = target; vel = 0; render(); raf = 0; return; }
+    raf = requestAnimationFrame(settle);
+  };
+  const go = t => { target = t; if (!raf) { last = performance.now(); raf = requestAnimationFrame(settle); } };
+  render();
   const hit = document.createElement('div'); hit.setAttribute('style', 'position:absolute;left:0;right:0;top:186px;height:452px;touch-action:pan-y;cursor:grab');
   r.append(hit);
-  let x0 = null, t0 = 0, dx = 0, moved = false;
+  let x0 = null, p0 = 0, dx = 0, moved = false, lx = 0, lt = 0, v = 0;
   const rect = () => r.getBoundingClientRect(), sc = () => rect().width / 390;
-  hit.addEventListener('pointerdown', ev => { x0 = ev.clientX; t0 = performance.now(); dx = 0; moved = false; hit.setPointerCapture(ev.pointerId); track.style.transition = 'none'; });
-  hit.addEventListener('pointermove', ev => { if (x0 == null) return; dx = (ev.clientX - x0) / sc(); if (Math.abs(dx) > 6) moved = true; const edge = (idx === 0 && dx > 0) || (idx === 3 && dx < 0) ? 0.35 : 1; track.style.transform = `translateX(${-idx * STEP + dx * edge}px)`; });
+  hit.addEventListener('pointerdown', ev => { x0 = ev.clientX; p0 = pos; dx = 0; moved = false; lx = ev.clientX; lt = performance.now(); v = 0; cancelAnimationFrame(raf); raf = 0; vel = 0; hit.setPointerCapture(ev.pointerId); });
+  hit.addEventListener('pointermove', ev => {
+    if (x0 == null) return; dx = (ev.clientX - x0) / sc(); if (Math.abs(dx) > 6) moved = true;
+    const now = performance.now(), dtm = Math.max(1, now - lt); const inst = -((ev.clientX - lx) / sc() / STEP) / (dtm / 1000); v = v * 0.6 + inst * 0.4; lx = ev.clientX; lt = now;
+    pos = p0 - dx / STEP; vel = v; render();
+  });
   const end = ev => {
-    if (x0 == null) return; const v = dx / Math.max(1, performance.now() - t0);
-    if (!moved) { const rx = (ev.clientX - rect().left) / sc(); if (rx < 50 && idx > 0) idx--; else if (rx > 340 && idx < 3) idx++; else if (ev.target && 0) {} }
-    else if ((dx < -60 || v < -0.4) && idx < 3) idx++; else if ((dx > 60 || v > 0.4) && idx > 0) idx--;
-    x0 = null; buzz(5); paint(true);
+    if (x0 == null) return; const base = Math.round(p0);
+    if (!moved) { const rx = (ev.clientX - rect().left) / sc(); vel = 0; if (rx < 50) go(base - 1); else if (rx > 340) go(base + 1); else go(base); }
+    else { let t = Math.round(pos + v * 0.16); t = Math.max(base - 1, Math.min(base + 1, t)); if (t === base && Math.abs(pos - base) > 0.2) t = base + Math.sign(pos - base); vel = v; go(t); }
+    x0 = null; buzz(5);
   };
   hit.addEventListener('pointerup', end); hit.addEventListener('pointercancel', end);
   // the words on the card can be changed with the pencil
