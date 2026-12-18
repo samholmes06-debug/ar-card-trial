@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v123';
+const VER = 'v125';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -697,7 +697,9 @@ WIRE.gift = r => {
   if (st.gift === 'none' || !GW[st.gift]) st.gift = 'coffee';
   if (!(Number.isInteger(+st.amt) && +st.amt >= 5 && +st.amt <= 100)) st.amt = 10;
   const gifts = ['Coffee', 'Flowers', 'Spa', 'Dinner'].map(n => el(r, n));
-  const amts = ['£5', '£10', '£20'].map(n => el(r, n));
+  // the page text fill swaps '£10' for the chosen amount everywhere, so find the three quick picks by position and put their labels back
+  const amts = [...r.querySelector('[role=radiogroup][aria-label="Amount"]').children].filter(c => c.tagName === 'BUTTON').slice(0, 3);
+  amts.forEach((b, i) => { const t = [...b.childNodes].find(n => n.nodeType === 3); if (t) t.nodeValue = ['£5', '£10', '£20'][i]; });
   // amounts: three quick picks, plus Other for anything from £5 to £100 (typed inside the segment, as on Mobbin's gift card screens)
   const MIN = 5, MAX = 100, valid = n => Number.isInteger(n) && n >= MIN && n <= MAX;
   const onS = amts[1].getAttribute('style'), offS = amts[0].getAttribute('style');
@@ -880,28 +882,76 @@ WIRE.frame = r => {
 WIRE.ready = r => {
   const w = words(), e = E();
   on(r, 'Back', () => show('frame'));
-  on(r, 'Change frame', () => show('frame'));
-  // Edit sits under Change frame: opens the filmstrip trimmer (auto-cut is already applied, Reset goes back to it)
-  const cf = el(r, 'Change frame');
-  if (cf && cf.parentElement) {
-    const tb = cf.cloneNode(true); tb.textContent = 'Edit your message'; tb.style.marginTop = '8px'; tb.style.display = 'block';
-    cf.after(tb);
-    on(r, tb, () => { if (!e.openTrim()) toast('Getting it ready. One moment…'); });
-  }
   on(r, 'Preview it first', () => show('prevopen'));
   const q = txtHas(r, '“Go and treat yourself x”'); if (q) q.textContent = w.note ? `“${w.note}”` : 'No note added';
   const pay = el(r, 'Pay ');
   if (pay) on(r, pay, () => toPay());
+  // two boxes, each named for what is inside, each with the same Edit button that opens a list of what can change
+  const frameRow = qa(r, 'div').find(x => x.style.top === '166px');
   const blk = qa(r, 'div').find(x => x.style.top === '422px');
+  const host = frameRow ? frameRow.parentElement : r;
+  const FONT = "'DM Sans',system-ui,sans-serif";
+  const ico = p => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const IC = { frame: ico('<rect x="4" y="4" width="16" height="16" rx="3.5"/><rect x="8" y="8" width="8" height="8" rx="1.5"/>'), words: ico('<path d="M5 18l5-12 5 12M7 14h6M17 8v6M20 11h-6"/>'), cut: ico('<circle cx="6" cy="7" r="2.6"/><circle cx="6" cy="17" r="2.6"/><path d="M8 8.5l11 8M8 15.5l11-8"/>'), gift: ico('<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M3 9h18v-3H3zM12 6v14M12 6c-2-3-5-3-5-1s3 1 5 1zM12 6c2-3 5-3 5-1s-3 1-5 1z"/>'), pen: ico('<path d="M4 20h4L19 9l-4-4L4 16z"/>') };
+  const head = (title, onEdit) => {
+    const h = document.createElement('div'); h.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:12px';
+    h.innerHTML = `<span style="font:800 15px ${FONT};color:#2B1A3A">${title}</span><button type="button" aria-label="Edit ${title.toLowerCase()}" style="display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:18px;border:1.5px solid #E6E1EA;background:#fff;color:#2B1A3A;font:800 14px ${FONT}">${IC.pen.replace('width="20" height="20"', 'width="16" height="16"')}Edit</button>`;
+    h.querySelector('button').onclick = () => { buzz(); onEdit(); }; return h;
+  };
+  const choose = (title, rows) => {
+    const c = document.createElement('div'); c.style.cssText = 'display:flex;flex-direction:column;gap:10px'; let sh;
+    rows.forEach(rw => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.style.cssText = `display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#fff;border:1.5px solid #E6E1EA;border-radius:18px;padding:14px 16px;color:#2B1A3A;font-family:${FONT}`;
+      b.innerHTML = `<span style="flex:1;min-width:0"><span style="display:block;font:800 16px ${FONT}">${rw.t}</span><span style="display:block;font:500 14px ${FONT};color:#5E5268;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">${rw.sub}</span></span>${ico('<path d="M9 5l7 7-7 7"/>').replace('currentColor', '#9A8FA3')}`;
+      b.onclick = () => { buzz(); sh.close(); setTimeout(rw.go, 0); }; c.append(b);
+    });
+    sh = sheet(stage, { title, content: c });
+  };
+  const esc = t => String(t).replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
+  const wrap = document.createElement('div'); wrap.style.cssText = 'position:absolute;left:20px;right:20px;top:160px;display:flex;flex-direction:column;gap:12px';
+  if (frameRow) {
+    const cf = el(r, 'Change frame'); if (cf) cf.remove();
+    const card = document.createElement('div'); card.style.cssText = 'border-radius:22px;padding:14px;background:#fff;border:1.5px solid #EDE6F2';
+    const cap = frameRow.children[1] && frameRow.children[1].firstElementChild;
+    const defHead = `${w.head}, ${w.W}`, capNow = () => S.head || defHead;
+    if (cap) cap.textContent = capNow();
+    const shot = frameRow.children[0]; if (shot) shot.style.zoom = '.62';
+    frameRow.style.cssText = 'display:flex;gap:16px;align-items:center'; frameRow.children[1].style.cssText = 'flex:1;min-width:0;display:flex;flex-direction:column;gap:6px';
+    card.append(head('Your video and frame', () => choose('Edit your video and frame', [
+      { icon: IC.frame, t: 'Change frame', sub: esc((S.fr || 'plain').replace(/^./, c => c.toUpperCase())), go: () => show('frame') },
+      { icon: IC.words, t: 'Edit the card words', sub: esc(capNow()), go: () => headSheet(capNow(), defHead, async v => { S.head = v; if (cap) cap.textContent = capNow(); try { await makeCoverCard(); } catch {} }) },
+      { icon: IC.cut, t: 'Trim your video', sub: 'Cut the start or end', go: () => { if (!e.openTrim()) toast('Getting it ready. One moment…'); } },
+    ])), frameRow);
+    wrap.append(card);
+  }
   if (blk && w.has) {
-    on(r, 'Change gift', () => show('gift'));
-    on(r, 'Edit note', () => noteSheet(() => { const v = $('gnote').value.trim(); if (q) q.textContent = v ? `“${v}”` : 'No note added'; }));
+    const inner = blk.firstElementChild;
+    const card = document.createElement('div'); card.style.cssText = 'border-radius:22px;padding:14px;background:#FEF3D6';
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:14px'; row.append(...inner.children);
+    const doNote = () => noteSheet(() => { const v = $('gnote').value.trim(); if (q) q.textContent = v ? `“${v}”` : 'No note added'; });
+    card.append(head('Gift and note', () => choose('Edit your gift and note', [
+      { icon: IC.gift, t: 'Change gift', sub: esc(`£${w.amtN} ${GW[w.g][0]}`), go: () => show('gift') },
+      { icon: IC.pen, t: 'Edit your note', sub: esc($('gnote').value.trim() ? `“${$('gnote').value.trim()}”` : 'No note added'), go: doNote },
+    ])), row);
+    wrap.append(card); blk.remove();
   } else if (blk) {
     const a = el(r, 'Change gift'), st = a && a.getAttribute('style');
     blk.innerHTML = `<div style="display:flex;align-items:center;gap:14px"><div style="flex:1;display:flex;flex-direction:column;gap:4px"><span style="font-family:'Bricolage Grotesque','Figtree',sans-serif;font-size:18px;font-weight:800;color:#2B1A3A">Add a treat for ${w.W}</span><span style="font-size:15px;color:#2B1A3A;line-height:1.3">Optional. Coffee, flowers and more.</span></div></div><div style="display:flex;gap:8px;margin-top:12px"><a href="#" style="${st}">Add a gift</a></div>`;
+    blk.style.position = 'static'; wrap.append(blk);
     on(r, 'Add a gift', () => { e.st.gift = 'coffee'; e.st.amt = e.st.amt || 10; show('gift'); });
   }
+  host.append(wrap);
 };
+// small text pop-up for the words on the card
+function headSheet(cur, def, onSave) {
+  const MAX = 60, c = document.createElement('div');
+  c.innerHTML = `<textarea maxlength="${MAX}" aria-label="Words on the card" placeholder="${def.replace(/"/g, '&quot;')}" style="min-height:84px"></textarea><div class="uicount"></div>`;
+  const t = c.querySelector('textarea'), n = c.querySelector('.uicount');
+  t.value = cur; const cnt = () => { n.textContent = `${t.value.length} / ${MAX}`; n.classList.toggle('over', t.value.length >= MAX); }; cnt(); t.addEventListener('input', cnt);
+  sheet(stage, { title: 'Edit the card words', content: c, yes: 'Save', no: 'Cancel', onYes: () => { const v = t.value.trim().slice(0, MAX); onSave(v && v !== def ? v : null); } });
+  setTimeout(() => { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }, 300);
+}
 function toPay() { if (!S.signed) show('signin'); else show('pay'); }
 // the sheets that slide over Ready: tap the dimmed page above to go back
 function overSheet(r) {
