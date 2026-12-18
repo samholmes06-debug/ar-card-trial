@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v134';
+const VER = 'v135';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -991,10 +991,13 @@ WIRE.ready = r => {
     wrap.append(card); blk.remove();
   } else if (blk) {
     const a = el(r, 'Change gift'), st = a && a.getAttribute('style');
-    // no gift yet: one clear, full-width action (same size and weight as the other main buttons)
-    blk.innerHTML = `<div style="display:flex;align-items:center;gap:14px"><div aria-hidden="true" style="width:52px;height:52px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;flex:none"><img src="${GIMG('coffee')}" alt="" style="width:34px;height:34px;object-fit:contain"></div><div style="flex:1;display:flex;flex-direction:column;gap:3px"><span style="font-family:'Bricolage Grotesque','Figtree',sans-serif;font-size:19px;font-weight:800;color:#2B1A3A;line-height:1.15">Add a treat for ${esc(w.W)}</span><span style="font-size:14px;color:#5E4B2C;line-height:1.3">Coffee, flowers and more. Optional.</span></div></div>`;
-    const add = document.createElement('button'); add.type = 'button'; add.textContent = 'Add a gift'; add.setAttribute('aria-label', 'Add a gift');
-    add.setAttribute('style', 'width:100%;height:56px;margin-top:14px;border-radius:28px;border:none;background:#FDB52F;color:#2B1A3A;font:700 17px "DM Sans",system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 0 rgba(43,26,58,.12)');
+    // no gift yet: a quiet add-on row, so "Preview it first" stays the only yellow button
+    const ico = `<div aria-hidden="true" style="width:52px;height:52px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;flex:none"><img src="${GIMG('coffee')}" alt="" style="width:34px;height:34px;object-fit:contain"></div>`;
+    const txt = `<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span style="font-family:'Bricolage Grotesque','Figtree',sans-serif;font-size:18px;font-weight:800;color:#2B1A3A;line-height:1.15;text-wrap:balance">Add a treat for ${esc(w.W)}</span><span style="font-size:14px;color:#5E4B2C;line-height:1.3">Coffee, flowers and more. Optional.</span></div>`;
+    blk.innerHTML = `<div style="display:flex;align-items:center;gap:14px">${ico}${txt}</div>`;
+    const add = document.createElement('button'); add.type = 'button'; add.setAttribute('aria-label', 'Add a gift');
+    add.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>Add a gift</span>';
+    add.setAttribute('style', 'width:100%;height:48px;margin-top:14px;border-radius:24px;border:none;background:#fff;color:#2B1A3A;font:700 16px "DM Sans",system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 1px 2px rgba(43,26,58,.08)');
     add.onclick = () => { buzz(8); e.st.gift = 'coffee'; e.st.amt = e.st.amt || 10; show('gift'); };
     blk.append(add);
     blk.setAttribute('style', 'position:static;background:#FEF3D6;border-radius:24px;padding:16px;display:block;margin:0');
