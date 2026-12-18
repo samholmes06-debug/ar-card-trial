@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v128';
+const VER = 'v129';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -184,8 +184,31 @@ function show(key) {
   fitText(root); fitPage(root); motion(root);
   stage.style.background = getComputedStyle(root).backgroundColor; barColour(stage.style.background);
   (WIRE[key] || (() => {}))(root);
+  playBadges(root, key);
   if (key === 'welcome' || key === 'launch') verTag(root);
   return root;
+}
+
+// the round play button on a video card: where the video is the message itself (Enola's opening screens) it is dropped, because "Open my message" is what plays it;
+// on the sender's screens it plays the clip full screen
+const PLAY_D = 'M8 5.5v13l10.5-6.5z';
+function playBadges(root, key) {
+  const bs = qa(root, 'span').filter(x => x.querySelector(`path[d="${PLAY_D}"]`));
+  if (['prevopen', 'landing', 'chat'].includes(key)) { bs.forEach(b => b.remove()); return; }
+  bs.forEach(b => { b.style.cursor = 'pointer'; b.style.pointerEvents = 'auto'; b.setAttribute('role', 'button'); b.setAttribute('aria-label', 'Play your message'); b.onclick = ev => { ev.stopPropagation(); playClip(); }; });
+}
+function playClip() {
+  if (!S.url || stage.querySelector('.uiplay')) return;
+  buzz();
+  const o = document.createElement('div'); o.className = 'uiplay';
+  o.setAttribute('style', 'position:absolute;inset:0;z-index:80;background:#14091c;display:flex;align-items:center;justify-content:center');
+  const v = document.createElement('video'); v.src = S.url; v.playsInline = true; v.setAttribute('playsinline', ''); v.controls = true; v.setAttribute('style', 'width:100%;height:100%;object-fit:contain');
+  const tr = E().trim; if (tr && E().video) { v.addEventListener('loadedmetadata', () => { v.currentTime = tr.tin; }); v.addEventListener('timeupdate', () => { if (v.currentTime >= tr.tout) { v.pause(); v.currentTime = tr.tin; } }); }
+  const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'Close');
+  x.setAttribute('style', 'position:absolute;top:14px;left:14px;width:44px;height:44px;border-radius:50%;border:1.5px solid #E6E1EA;background:#fff;color:#2B1A3A;display:flex;align-items:center;justify-content:center;padding:0');
+  x.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  x.onclick = () => { v.pause(); o.remove(); };
+  o.append(v, x); (stage.querySelector('.art > div') || stage).append(o); v.play().catch(() => {});
 }
 function verTag(root) {
   const v = document.createElement('div'); v.className = 'uiver';
@@ -877,6 +900,7 @@ WIRE.frame = r => {
     headSheet(S.head || defHead(), defHead(), v => { S.head = v; capEls.forEach(t => { if (t) t.textContent = S.head || defHead(); }); });
   };
   pens.forEach((pen, i) => { if (!pen) return; pen.style.cursor = 'pointer'; pen.style.pointerEvents = 'auto'; pen.addEventListener('click', ev => { ev.stopPropagation(); if (i === Math.round(pos) % cards.length || i === idx) openWords(); }); });
+  hit.addEventListener('click', ev => { const bd = [...cards[idx].querySelectorAll('span')].find(x => x.querySelector(`path[d="${PLAY_D}"]`)); if (bd) { const q = bd.getBoundingClientRect(); if (ev.clientX >= q.left && ev.clientX <= q.right && ev.clientY >= q.top && ev.clientY <= q.bottom) { playClip(); return; } } });
   hit.addEventListener('click', ev => { const pen = pens[idx]; if (!pen) return; const q = pen.getBoundingClientRect(); if (ev.clientX >= q.left - 8 && ev.clientX <= q.right + 8 && ev.clientY >= q.top - 8 && ev.clientY <= q.bottom + 8) openWords(); });
   on(r, 'Back', () => show(words().has ? 'tuck' : 'gift'));
   const useBtn = el(r, 'This one’s perfect'); if (useBtn) { useBtn.textContent = 'Use this frame'; useBtn.setAttribute('aria-label', 'Use this frame'); }
@@ -1151,6 +1175,8 @@ function arShow(key) {
   if (key === 'waiting') {
     // the real envelope is on the floor in 3D, so the drawn one and its ring go
     qa(r, '.wEnvBob, .wRing').forEach(x => x.remove());
+    // no name in the headline: "Sam left you something."
+    const w3 = r.querySelector('.wWord3'), w4 = r.querySelector('.wWord4'); if (w3) w3.textContent = 'something'; if (w4) w4.remove();
   }
   if (key === 'open') openGift(r);
   if (key === 'qigfmg') WIRE.qigfmg(r);

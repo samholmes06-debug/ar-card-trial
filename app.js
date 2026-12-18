@@ -2553,7 +2553,7 @@ function giftSound() {
 function makeEnvelope() {
   const root = new THREE.Group(); root.position.set(-0.36, 0, 0.36); root.rotation.y = 0.35; propsRoot.add(root);
   const g = new THREE.Group(); root.add(g);            // g moves (falls, lifts); root stays on the floor spot
-  const PLUM = '#2B1C31', T = 0.0035;
+  const PLUM = '#EEDFC8', FLAPC = '#F8EFE2', T = 0.0035;   // the one cream envelope (body, flap), never by occasion
   const rr = (w, h, r) => { const sh = new THREE.Shape(); sh.moveTo(-w / 2 + r, -h / 2); sh.lineTo(w / 2 - r, -h / 2); sh.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); sh.lineTo(w / 2, h / 2 - r); sh.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2); sh.lineTo(-w / 2 + r, h / 2); sh.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); sh.lineTo(-w / 2, -h / 2 + r); sh.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2); return sh; };
   const uvFix = geo => { geo.computeBoundingBox(); const bb = geo.boundingBox, p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) - bb.min.x) / (bb.max.x - bb.min.x), (p.getY(i) - bb.min.y) / (bb.max.y - bb.min.y)); return geo; };
   const bodyGeo = uvFix(new THREE.ExtrudeGeometry(rr(EW, ED, 0.003), { depth: T, bevelEnabled: true, bevelThickness: 0.0006, bevelSize: 0.0006, bevelSegments: 2, curveSegments: 6 }));
@@ -2566,8 +2566,7 @@ function makeEnvelope() {
   // the flap: a triangle with a rounded point, hinged on the far edge, foil edged
   const fs = new THREE.Shape(); fs.moveTo(-EW / 2, 0); fs.lineTo(EW / 2, 0); fs.lineTo(0.012, -ED * 0.6); fs.quadraticCurveTo(0, -ED * 0.62, -0.012, -ED * 0.6); fs.closePath();
   const flapGeo = uvFix(new THREE.ShapeGeometry(fs, 8));
-  const flapMat = paper(paperTex(PLUM, '#C9A24A', 'flap'), { side: THREE.DoubleSide, metalnessMap: foilTex('flap'), metalness: 1, roughnessMap: null });
-  flapMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix(0.82, 0.3, metalnessFactor);'); };
+  const flapMat = paper(paperTex(FLAPC, null, 'flap'), { side: THREE.DoubleSide });
   // metalnessMap is multiplied by metalness: paper stays 0, foil goes to 1
   const flap = new THREE.Mesh(flapGeo, flapMat); flap.rotation.x = -Math.PI / 2;
   const hinge = new THREE.Group(); hinge.position.set(0, T + 0.0009, -ED / 2); g.add(hinge); hinge.add(flap);
@@ -2663,7 +2662,7 @@ function tapEnvelope(t) {
   openGift(); return true;
 }
 function openGift() {
-  giftOpen = true; envelope.userData.open(); buzz(8); tip.parentElement.style.display = 'none'; $('ov').classList.remove('nudging');
+  giftOpen = true; envelope.userData.open(); envelope.visible = false; buzz(8);   // the drawn envelope opens now, so the 3D one steps aside (never both) tip.parentElement.style.display = 'none'; $('ov').classList.remove('nudging');
   const who = $('who').value.trim();
   const from = G.on ? groupNames() : $('fname').value.trim() || 'Someone';
   $('gFor').textContent = `From ${from}`; $('gAv').textContent = from.trim()[0] || '';
@@ -2688,7 +2687,7 @@ const openWhere = () => { const g = GIFTS[st.gift] ? GIFTS[st.gift].name.toLower
   $('where').hidden = false; };
 $('gWhereB').onclick = $('tWhere').onclick = () => { buzz(6); openWhere(); };
 $('wwX').onclick = () => { $('where').hidden = true; };
-$('gClose').onclick = () => { $('gcard').classList.remove('on'); if (envelope && giftOpen) envelope.userData.back(); };
+$('gClose').onclick = () => { $('gcard').classList.remove('on'); if (envelope && giftOpen) { envelope.visible = true; envelope.userData.back(); } };
 
 // ---------- session ----------
 const ov = $('ov'), tip = $('tip');
