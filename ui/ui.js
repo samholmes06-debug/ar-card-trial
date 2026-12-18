@@ -309,10 +309,14 @@ WIRE.welcome = r => {
 WIRE.how = r => { on(r, 'Back', () => show('welcome')); on(r, 'Let’s get started', () => show('who')); };
 WIRE.who = r => {
   const e = E(), st = e.st;
-  const inp = r.querySelector('input'); inp.value = $('who').value.trim() || 'Mum'; $('who').value = inp.value;
-  inp.maxLength = 30;
+  const inp = r.querySelector('input'); inp.maxLength = 30; inp.placeholder = 'Their name';
+  // the name follows the occasion (Mother's Day is Mum, Father's Day is Dad) until they type their own
+  const AUTO = { mothersday: 'Mum', fathersday: 'Dad' }, autoOf = k => AUTO[k] || '';
+  if (!S.occSet) { st.occ = 'mothersday'; S.occSet = true; S.autoName = ''; }
+  if (S.nameTyped) inp.value = $('who').value; else { inp.value = autoOf(st.occ); S.autoName = inp.value; }
+  $('who').value = inp.value;
   inp.addEventListener('focus', () => inp.select());
-  inp.addEventListener('input', () => { $('who').value = inp.value; });
+  inp.addEventListener('input', () => { $('who').value = inp.value; S.nameTyped = inp.value.trim() !== '' && inp.value !== S.autoName; });
   // occasion tiles: the chosen one gets the coral edge and the tick
   const tiles = qa(r, 'button[aria-pressed]'), first = tiles.find(t => t.getAttribute('aria-pressed') === 'true');
   const tick = first && first.querySelector(':scope > div'), edge = first && first.style.borderColor;
@@ -320,7 +324,7 @@ WIRE.who = r => {
   if (!S.occSet || !OCC_NAME[st.occ]) { st.occ = 'mothersday'; S.occSet = true; }
   const mine = tiles.find(t => OCC_BY_NAME[T(t)] === st.occ) || first;
   sel(mine);
-  tiles.forEach(t => on(r, t, () => { st.occ = OCC_BY_NAME[T(t)] || st.occ; sel(t); }));
+  tiles.forEach(t => on(r, t, () => { st.occ = OCC_BY_NAME[T(t)] || st.occ; sel(t); if (!S.nameTyped) { inp.value = autoOf(st.occ); S.autoName = inp.value; $('who').value = inp.value; } }));
   // the list fades at the top once it has been scrolled, and the chosen tile is in view
   const sc = r.querySelector('.wGridScroll') && r.querySelector('.wGridScroll').parentElement, fade = r.querySelector('.wTopFade');
   if (sc) { sc.style.overscrollBehavior = 'contain'; if (fade) { fade.style.animation = 'none'; fade.style.opacity = '0'; fade.style.transition = 'opacity .25s'; sc.addEventListener('scroll', () => { fade.style.opacity = sc.scrollTop > 6 ? '1' : '0'; }, { passive: true }); }
@@ -781,7 +785,7 @@ WIRE.sent = r => {
 UI.sent = () => { if (!S.sent) saveSent(); S.sent = true; if (S.key === 'sent') redraw(); toast(`Sent. We’ll tell you when ${words().W} opens it.`, 3500); };
 function newSend(who, occ) {
   const e = E(); S.prep = 'idle'; S.sent = false; S.head = null; S.noteSet = false; S.cover = ''; S.still = ''; S.fr = 'blossom'; e.st.fr = 'blossom'; $('gnote').value = '';
-  e.st.gift = 'coffee'; e.st.amt = 10; if (who) $('who').value = who; if (occ) { e.st.occ = occ; S.occSet = true; }
+  e.st.gift = 'coffee'; e.st.amt = 10; S.nameTyped = !!who; $('who').value = who || ''; if (occ) { e.st.occ = occ; S.occSet = true; }
   show('who');
 }
 const MASCOT = { mothersday: 'm-mothers-day', fathersday: 'm-fatehrs-day', birthday: 'm-birthday', bigbirthday: 'm-birthday', thanks: 'm-heart', treat: 'm-gift-card', anniversary: 'm-heart', wedding: 'm-celebrate', newbaby: 'm-happy', christmas: 'm-celebrate', getwell: 'm-heart', toughweek: 'm-heart', newhome: 'm-happy', justbecause: 'm-wave', congrats: 'm-celebrate' };
