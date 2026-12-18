@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v115';
+const VER = 'v116';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -412,10 +412,13 @@ let ideaPage = 0;
 const camKey = s => ({ rec: 'rec', ideas: 'ideas', cnt: 'count' })[s] || 'cam';
 // The timer: tap it and the choices open right above it (3 s, 5 s, 10 s) with the current one in white, as camera apps
 // do (Future Pro, Instagram, TikTok on Mobbin). Picking one says so on the button and the choices tuck away.
-let cdPop = null, cdT = 0;
-function closeCountdown() { clearTimeout(cdT); if (cdPop) { const p = cdPop; cdPop = null; p.style.opacity = '0'; p.style.transform = 'translateY(6px) scale(.96)'; setTimeout(() => p.remove(), 180); } const b = camui.querySelector('[data-cdbtn]'); if (b && b.firstElementChild) b.firstElementChild.style.boxShadow = ''; }
+let cdPop = null, cdT = 0, cdAway = null;
+function closeCountdown(now) { clearTimeout(cdT); if (cdAway) { document.removeEventListener('pointerdown', cdAway, true); cdAway = null; } if (cdPop) { const p = cdPop; cdPop = null; if (now) p.remove(); else { p.style.opacity = '0'; p.style.transform = 'translateY(6px) scale(.96)'; p.style.pointerEvents = 'none'; setTimeout(() => p.remove(), 180); } } const b = camui.querySelector('[data-cdbtn]'); if (b && b.firstElementChild) b.firstElementChild.style.boxShadow = ''; }
 function countdownPicker(btn) {
-  if (cdPop) { closeCountdown(); return; }
+  if (cdPop && !cdPop.isConnected) cdPop = null;   // the camera screen was redrawn under it
+  // tapping the timer while the panel is open shuts it; right after picking one it just opens fresh
+  if (cdPop && !cdPop.dataset.picked) { closeCountdown(); return; }
+  closeCountdown(true);
   btn.setAttribute('data-cdbtn', '1');
   if (btn.firstElementChild) btn.firstElementChild.style.boxShadow = '0 0 0 2px #fff';
   const rc = btn.getBoundingClientRect(), seg = CV && CV.me && CV.me.parentElement ? CV.me.parentElement.getBoundingClientRect() : rc, top_ = Math.min(rc.top, seg.top);
@@ -428,14 +431,14 @@ function countdownPicker(btn) {
   [3, 5, 10].forEach(v => {
     const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v; b.setAttribute('role', 'radio'); b.textContent = v + ' s';
     b.style.cssText = 'flex:1;min-width:62px;height:44px;border:none;border-radius:18px;font:inherit;font-size:16px;font-weight:800;cursor:pointer;transition:background .15s,color .15s';
-    b.onclick = e => { e.stopPropagation(); window.CNT = v; buzz(8); paint(); syncCam(); clearTimeout(cdT); cdT = setTimeout(closeCountdown, 900); };
+    b.onclick = e => { e.stopPropagation(); window.CNT = v; buzz(8); paint(); syncCam(); pop.dataset.picked = '1'; clearTimeout(cdT); cdT = setTimeout(() => closeCountdown(), 700); };
     row.append(b);
   });
   paint(); pop.append(cap_, row); camui.append(pop);
   requestAnimationFrame(() => requestAnimationFrame(() => { pop.style.opacity = '1'; pop.style.transform = 'none'; }));
-  cdT = setTimeout(closeCountdown, 3500);
-  const away = e => { if (cdPop && !pop.contains(e.target) && !btn.contains(e.target)) { closeCountdown(); document.removeEventListener('pointerdown', away, true); } };
-  document.addEventListener('pointerdown', away, true);
+  cdT = setTimeout(() => closeCountdown(), 3500);
+  cdAway = e => { const live = camui.querySelector('[data-cdbtn]'); if (cdPop && !pop.contains(e.target) && !(live && live.contains(e.target))) closeCountdown(); };
+  document.addEventListener('pointerdown', cdAway, true);
 }
 function buildCam() {
   // the canvas screen for the state we're in, drawn over the live camera
