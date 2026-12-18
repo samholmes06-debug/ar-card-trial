@@ -5,11 +5,13 @@ export const RULES = {
   floorTol: 0.1,      // a spot more than 10cm (rugs are up to ~4cm) above the lowest floor seen is a sofa, a step, a toy...
   minCamH: 0.6,       // the phone is at least 60cm above the floor (standing or sitting)
   minDist: 0.9,       // closer than this and they'd be in your face
-  maxDist: 3.6,       // further than this and they look tiny and the floor gets unreliable
+  maxDist: 5,         // further than this and they look tiny and the floor gets unreliable (a far corner is often the only open floor)
   sideTol: 0.06,      // the patch around the spot must be flat to within 6cm
   blockTol: 0.08,     // something more than 8cm (+2.5cm per metre) in front of where they'd be = in the way
   blockFrac: 0.12,    // more than 12% of their body blocked = not a clear spot
   radius: 0.24,       // half a person's width, roughly
+  frontGap: 0.8,      // a surface this much nearer than their body is furniture IN FRONT of them (they stand behind it, partly hidden), not in their spot. Less than this could be furniture they'd be standing inside, so it counts as blocked.
+  hiddenMax: 0.5,     // but if it hides more than half of the upper body they'd be mostly out of sight
 };
 
 // Points to check with the depth camera: a column the size of the person (and the
@@ -21,7 +23,7 @@ export function bodyPoints(spot, cam, height) {
   const pts = [], H = Math.min(height, 1.9), r = RULES.radius;
   for (const yk of [0.03, 0.12, 0.3, 0.5, 0.7, 0.88]) {
     for (const s of [-1, -0.5, 0, 0.5, 1]) {
-      pts.push({ x: spot.x + sx * s * r, y: spot.y + Math.max(0.04, yk * H), z: spot.z + sz * s * r, w: yk < 0.2 ? 1.5 : 1 });
+      pts.push({ x: spot.x + sx * s * r, y: spot.y + Math.max(0.04, yk * H), z: spot.z + sz * s * r, w: yk < 0.2 ? 1.5 : 1, hi: yk >= 0.5 });
     }
   }
   // just behind them: so their back isn't inside a wall or a cupboard
@@ -45,15 +47,21 @@ export function judgeSpot(i) {
   const ss = (i.samples || []).filter(Boolean);
   // A depth reading of 0 means "the depth camera couldn't tell" (dark rooms, blank walls, a phone
   // that has barely moved). That must never count as "clear": only readings that came back count.
-  let all = 0, bad = 0, valid = 0, validW = 0;
+  let all = 0, bad = 0, valid = 0, validW = 0, hiW = 0, hiFront = 0;
   for (const s of ss) {
     const w = s.w || 1; all += w;
-    if (s.real > 0) { valid++; validW += w; if (s.real < s.exp - (R.blockTol + 0.025 * s.exp)) bad += w; }   // the depth camera gets less sure further away
+    if (s.real > 0) {
+      valid++; validW += w; if (s.hi) hiW += w;
+      const short = s.exp - s.real, tol = R.blockTol + 0.025 * s.exp;   // the depth camera gets less sure further away
+      if (short > R.frontGap + 0.03 * s.exp) { if (s.hi) hiFront += w; }   // furniture well in front of them: they stand behind it
+      else if (short > tol) bad += w;                                     // something in the column where they'd stand
+    }
   }
   if (valid >= 8 && validW >= 0.6 * all) {
     // depth camera: is anything real where they'd stand, or between you and them?
     blocked = bad / validW;
     if (blocked > R.blockFrac) return { ok: false, why: 'blocked', blocked };
+    if (hiW > 0 && hiFront / hiW > R.hiddenMax) return { ok: false, why: 'blocked', blocked };   // mostly hidden behind something
   } else if (i.sides && i.sides.length) {
     // no depth camera: the floor all round the spot must be the same flat floor
     for (const s of i.sides) if (!s || s.upY < 0.9 || Math.abs(s.y - i.spot.y) > R.sideTol) return { ok: false, why: 'blocked' };
@@ -98,7 +106,7 @@ export function inPoly(x, z, poly) {
 // first, and take the first one that's clear. test(spot) -> judgeSpot verdict.
 export function chooseSpot(cam, heading, floorY, test) {
   const hx = heading.x, hz = heading.z, sx = -hz, sz = hx, tried = [];
-  for (const D of [1.8, 1.55, 2.1, 1.3, 2.4]) for (const L of [0, -0.3, 0.3, -0.6, 0.6]) {
+  for (const D of [1.8, 1.55, 2.1, 1.3, 2.4, 2.9, 3.4, 4.0, 4.6]) for (const L of [0, -0.3, 0.3, -0.6, 0.6]) {
     const spot = { x: cam.x + hx * D + sx * L, y: floorY, z: cam.z + hz * D + sz * L };
     const v = test(spot);
     if (v.ok && (v.blocked == null || v.blocked < 0.04)) return { spot, v, D, L };   // completely clear: take it

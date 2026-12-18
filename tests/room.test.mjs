@@ -5,6 +5,7 @@ const boxes = [
   { name: 'sofa back', min: [-1.4, 0, -2.8], max: [-0.35, 0.85, -2.6] },
   { name: 'wall', min: [-5, 0, -4.5], max: [5, 2.6, -3.5] },
   { name: 'coffee table', min: [1.0, 0, -1.6], max: [1.8, 0.42, -1.0] },
+  { name: 'tall cupboard', min: [2.5, 0, -1.9], max: [3.3, 2.1, -1.5] },
 ];
 const pit = { c: [0.75, -2.3], r: 0.5, h: 0.32 };
 function rayBox(o, d, b) { let t0 = 0, t1 = 1e9; for (let k = 0; k < 3; k++) { const inv = 1 / d[k]; let a = (b.min[k] - o[k]) * inv, c = (b.max[k] - o[k]) * inv; if (a > c) [a, c] = [c, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) return null; } return t0; }
@@ -21,14 +22,16 @@ function samplesFor(spot, h = 1.75) {
     let real = 1e9; for (const b of boxes) { const t = rayBox(o, d, b); if (t != null) real = Math.min(real, t); }
     const tp = rayPit(o, d); if (tp != null) real = Math.min(real, tp);
     const tf = -o[1] / d[1]; if (tf > 0) real = Math.min(real, tf);   // the floor
-    return { exp: L, real: Math.min(real, 8), w: p.w };
+    return { exp: L, real: Math.min(real, 8), w: p.w, hi: p.hi };
   });
 }
 const cases = [
   ['clear floor in front', { x: 0, y: 0, z: -1.7 }, 1, true],
   ['in the ball pit', { x: 0.75, y: 0, z: -2.3 }, 1, false, 'blocked'],
   ['right next to the ball pit, half inside', { x: 0.35, y: 0, z: -2.2 }, 1, false, 'blocked'],
-  ['behind the sofa', { x: -0.9, y: 0, z: -3.1 }, 1, false, 'blocked'],
+  ['right behind the sofa back (could be inside it)', { x: -0.9, y: 0, z: -3.1 }, 1, false, 'blocked'],
+  ['well behind the coffee table, open floor', { x: 1.9, y: 0, z: -2.9 }, 1, true],
+  ['behind a tall cupboard (hidden)', { x: 4.0, y: 0, z: -2.35 }, 1, false, 'blocked'],
   ['on the sofa seat', { x: -0.9, y: 0.45, z: -2.2 }, 1, false, 'raised'],
   ['on the coffee table', { x: 1.4, y: 0.42, z: -1.3 }, 1, false, 'raised'],
   ['too close', { x: 0, y: 0, z: -0.6 }, 1, false, 'close'],
@@ -92,4 +95,12 @@ console.log('floor from glimpses with 2 bad readings:', floorFrom([0.01, 0.02, 0
   const okAll = a.why === 'unseen' && b.why === 'unseen' && c.ok && d.why === 'edge';
   console.log(`${okAll ? 'PASS' : 'FAIL'}  blank depth is "unseen", a found floor shape is trusted, a spot off the floor shape is refused`);
   if (!okAll) process.exitCode = 1;
+}
+
+// Sat on a sofa: phone low (1.0 m), a wide coffee table in front. A spot must still be found, and never inside the table.
+{
+  const saved = cam; cam = { x: 0.2, y: 1.0, z: 0.4 }; boxes.push({ name: 'wide low table', min: [-1.2, 0, -1.3], max: [2.4, 0.42, -0.6] });
+  const pick = chooseSpot(cam, { x: 0.58, z: -0.82 }, 0, spot => judgeSpot({ spot, upY: 1, cam, floorY: 0, samples: samplesFor(spot), inPlane: null }));
+  console.log((pick ? 'PASS' : 'FAIL') + '  sitting on a sofa, coffee table in front -> ' + (pick ? `stands ${pick.D}m ahead at (${pick.spot.x.toFixed(2)}, ${pick.spot.z.toFixed(2)})` : 'no spot'));
+  cam = saved; boxes.pop();
 }

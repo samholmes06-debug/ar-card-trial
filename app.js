@@ -4,7 +4,7 @@ import { XREstimatedLight } from './vendor/XREstimatedLight.js';
 import { FontLoader } from './vendor/FontLoader.js';
 import { TextGeometry } from './vendor/TextGeometry.js';
 import { DOT, DOTX, DOTG, GIC } from './dot.js?v=95';
-import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=95';
+import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=130';
 import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=95';
 import { estimateHeight, onChair } from './size.js?v=101';
 import { steadyTrim } from './trim.js?v=114';
@@ -3411,7 +3411,7 @@ function depthSamples(view, pts) {
     _v.applyMatrix4(_P); const x = (_v.x / _v.w + 1) / 2, y = (1 - _v.y / _v.w) / 2;
     if (x < 0.02 || x > 0.98 || y < 0.02 || y > 0.98) return null;
     let real = 0; try { real = room.di.getDepthInMeters(x, y); } catch { return null; }
-    return { exp, real, w: p.w };
+    return { exp, real, w: p.w, hi: p.hi };
   });
 }
 function inFloorPlane(frame, ref, spot) {
