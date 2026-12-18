@@ -1284,129 +1284,178 @@ function envSvg(w, open) {
     front: `<svg ${base}><defs><clipPath id="${id}"><path d="${ENV_BK}"/></clipPath></defs><g clip-path="url(#${id})">${flaps}</g>${edge}</svg>`,
   };
 }
+// the gift card as on the Ready screen, at any width, with real-card corners (about 5% of its width)
 function giftEl(width) {
   const host = document.createElement('div'); const r = mount(host, 'ready'); fill(r);
   const c = qa(r, 'div').find(d => /width: 204px/.test(d.getAttribute('style') || '') && /height: 124px/.test(d.getAttribute('style') || ''));
   const wrap = document.createElement('div'); const k = width / 204;
-  wrap.style.cssText = `position:absolute;width:${width}px;height:${124 * k}px;pointer-events:none;filter:drop-shadow(0 14px 18px rgba(0,0,0,.45))`;
+  wrap.className = 'wgift';
+  wrap.style.cssText = `position:absolute;width:${width}px;height:${124 * k}px;pointer-events:none;border-radius:${GIFT_R * width}px;box-shadow:0 2px 4px rgba(20,10,30,.2),0 14px 30px rgba(20,10,30,.35)`;
   if (!c) return wrap;
-  const g = c.cloneNode(true); g.style.transform = `scale(${k})`; g.style.transformOrigin = '0 0'; g.style.position = 'absolute'; g.style.left = g.style.top = '0';
+  const g = c.cloneNode(true); g.style.transform = `scale(${k})`; g.style.transformOrigin = '0 0'; g.style.position = 'absolute'; g.style.left = g.style.top = '0'; g.style.borderRadius = (GIFT_R * 204) + 'px';
   wrap.append(g); return wrap;
 }
+const GIFT_R = 0.05;
 function winKill() {
   if (!WV) return;
   try { E().win.stop(); } catch {}
   if (WV.stream) WV.stream.getTracks().forEach(t => t.stop());
   WV.root.remove(); WV = null;
 }
+const WIN_CSS = `
+.uiwin{position:fixed;inset:0;z-index:80;background:#1E1428;overflow:hidden;font-family:'DM Sans',system-ui,sans-serif;color:#2B1A3A;touch-action:manipulation;display:flex;flex-direction:column}
+.uiwin .wcam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.uiwin .wtop{position:relative;flex:none;height:calc(env(safe-area-inset-top) + 92px);z-index:30}
+.uiwin .wcirc{position:absolute;bottom:14px;width:44px;height:44px;border-radius:50%;background:rgba(43,26,58,.82);box-shadow:0 2px 10px rgba(0,0,0,.25);display:grid;place-items:center;border:0;padding:0;cursor:pointer}
+.uiwin .wcirc svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.uiwin .wmid{position:relative;flex:1;min-height:0}
+.uiwin .wbot{position:relative;flex:none;height:calc(env(safe-area-inset-bottom) + 158px);z-index:20}
+.uiwin .wframe{position:absolute;border-radius:30px;box-shadow:0 1px 2px rgba(0,0,0,.22),0 8px 18px rgba(0,0,0,.22),0 26px 52px rgba(0,0,0,.26);z-index:2}
+.uiwin .wframe>svg{position:absolute;left:0;top:0;pointer-events:none}
+.uiwin .whole{position:absolute;overflow:hidden;border-radius:20px}
+.uiwin .wrim{position:absolute;inset:0;border-radius:20px;box-shadow:inset 0 2px 7px rgba(0,0,0,.32),inset 0 0 0 1px rgba(0,0,0,.08);pointer-events:none;z-index:3}
+.uiwin .wcap{position:absolute;left:44px;right:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:3px}
+.uiwin .wcap b{font:800 20px/1.15 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:-.01em;color:#2B1A3A;text-wrap:balance}
+.uiwin .wcap span{font:500 14px/1.35 'DM Sans',system-ui,sans-serif;text-wrap:balance}
+.uiwin .wnote{position:absolute;left:50%;transform:translateX(-50%);z-index:9;background:rgba(43,26,58,.9);color:#fff;border-radius:22px;padding:11px 16px;font:700 14px/1.25 'DM Sans',system-ui,sans-serif;text-align:center;width:max-content;max-width:80%;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.uiwin .wbtn{position:absolute;left:24px;right:24px;height:56px;border:0;border-radius:28px;background:#FDB52F;color:#2B1A3A;font:800 17px 'DM Sans',system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.22)}
+.uiwin .wlink{position:absolute;left:0;right:0;border:0;background:none;color:#fff;font:700 15px 'DM Sans',system-ui,sans-serif;text-shadow:0 1px 6px rgba(0,0,0,.6);height:40px;cursor:pointer}
+.uiwin .wtap{position:absolute;left:0;right:0;text-align:center;color:#fff;font:700 15px 'DM Sans',system-ui,sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 14px rgba(0,0,0,.45);pointer-events:none}
+.uiwin .wenv{position:absolute;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.uiwin .wgp{position:absolute;inset:0;z-index:40;background:transparent}
+`;
 async function winView(reason) {
   winKill();
   const e = E(); if (!e.win.can) { toast('This phone can’t put them in your room, so here they are on screen.', 4000); setTimeout(watch, 800); return; }
   stage.hidden = true; arStop(); $('ov').style.display = 'none';
-  const w = words(), f = frOf(S.fr), me = S.mode === 'preview' ? 'You' : w.M;
+  const w = words(), f = frOf(S.fr), me = S.mode === 'preview' ? 'You' : w.M, meL = me === 'You' ? 'you' : me;
   const hasGift = w.has || !!w.note;
-  const Wd = innerWidth, Hd = innerHeight;
-  const root = document.createElement('div'); root.className = 'uiwin';
-  const zone = hasGift ? Math.min(168, Math.max(132, Hd * 0.2)) : 32;
-  const cw = Math.min(Wd - 24, 440), cl = (Wd - cw) / 2, ct = Math.min(96, Hd * 0.11);
-  const capH = 74, wx = 12, wy = 12, ww = cw - 24, wh = Math.min(Hd - ct - zone - wy - capH, ww * 1.5), ch = wh + wy + capH;
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const head = S.head || `${w.head}, ${w.W}`;
-  root.innerHTML = `<style>
-.uiwin{position:fixed;inset:0;z-index:80;background:#2B1A3A;overflow:hidden;font-family:'DM Sans',system-ui,sans-serif;color:#2B1A3A;touch-action:manipulation}
-.uiwin .wbg{position:absolute;inset:-4%;width:108%;height:108%;object-fit:cover;filter:blur(12px) brightness(.5) saturate(.9)}
-.uiwin .wcirc{position:absolute;top:max(env(safe-area-inset-top),0px);margin-top:34px;width:44px;height:44px;border-radius:50%;background:rgba(43,26,58,.78);display:grid;place-items:center;border:0;padding:0;z-index:30;cursor:pointer}
-.uiwin .wcirc svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.uiwin .wcard{position:absolute;border-radius:34px;box-shadow:0 18px 40px rgba(0,0,0,.35);z-index:2}
-.uiwin .wwin{position:absolute;overflow:hidden;border-radius:24px;background:linear-gradient(#4b3a5a,#2B1A3A)}
-.uiwin .wwin video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.uiwin .wcap{position:absolute;left:62px;right:62px;bottom:13px}
-.uiwin .wcap b{display:block;font:800 clamp(17px,5.4vw,22px)/1.12 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:-.01em}
-.uiwin .wcap span{display:block;font:500 15px 'DM Sans',system-ui,sans-serif;margin-top:3px}
-.uiwin .wnote{position:absolute;left:50%;transform:translateX(-50%);z-index:9;background:rgba(43,26,58,.88);color:#fff;border-radius:22px;padding:11px 16px;font:700 14px/1.25 'DM Sans',system-ui,sans-serif;text-align:center;width:max-content;max-width:86%}
-.uiwin .wbtn{position:absolute;left:24px;right:24px;height:54px;border:0;border-radius:27px;background:#FDB52F;color:#2B1A3A;font:800 17px 'DM Sans',system-ui,sans-serif;cursor:pointer;z-index:12}
-.uiwin .wtap{position:absolute;left:0;right:0;text-align:center;color:#fff;font:800 15px 'DM Sans',system-ui,sans-serif;text-shadow:0 1px 8px rgba(0,0,0,.5);z-index:12}
-.uiwin .wenv{position:absolute;border:0;background:none;padding:0;cursor:pointer}
-.uiwin .wgp{position:absolute;inset:0;z-index:40;background:transparent}
-</style>
-<video class="wbg" playsinline muted autoplay></video>
-<button class="wcirc" aria-label="Sound" style="left:16px"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg></button>
-<button class="wcirc" aria-label="Close" style="right:16px"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-<div class="wcard" style="left:${cl}px;top:${ct}px;width:${cw}px;height:${ch}px;background:${f.bg}">
-  <svg width="${cw}" height="${ch}" viewBox="0 0 ${cw} ${ch}" style="position:absolute;left:0;top:0;pointer-events:none" aria-hidden="true">${f.id === 'plain' ? '' : decoSlice(f, cw, ch)}</svg>
-  <div class="wwin" style="left:${wx}px;top:${wy}px;width:${ww}px;height:${wh}px"><video class="wlive" playsinline muted autoplay></video><div class="wcv" style="position:absolute;inset:0"></div></div>
-  <div class="wcap" style="color:${f.sub}"><b style="color:#2B1A3A">${head.replace(/</g, '&lt;')}</b><span>from ${me === 'You' ? 'you' : me.replace(/</g, '&lt;')}</span></div>
-</div>`;
+  const root = document.createElement('div'); root.className = 'uiwin';
+  root.innerHTML = `<style>${WIN_CSS}</style>
+<video class="wcam" playsinline muted autoplay></video>
+<div class="wtop"><button class="wcirc" aria-label="Sound" style="left:16px"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg></button><button class="wcirc" aria-label="Close" style="right:16px"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="wmid"></div>
+<div class="wbot"></div>`;
   document.body.append(root);
   WV = { root, stream: null, opened: false };
-  const q = s => root.querySelector(s);
-  // the live camera behind and inside the window
+  const q = s => root.querySelector(s), mid = q('.wmid'), bot = q('.wbot');
+  // ---- the frame: a card with a window cut through it, so her room shows round it and through it
+  const mw = mid.clientWidth, mh = mid.clientHeight, B = 13, R = 30, HR = 20;
+  // the words under the window are measured, so long names wrap instead of running into it
+  const measure = (fw, t1, t2) => { const m = document.createElement('div'); m.className = 'wcap'; m.style.cssText = `position:absolute;visibility:hidden;left:0;right:auto;width:${fw - 88}px`; m.innerHTML = `<b>${esc(t1)}</b>${t2 ? `<span>${esc(t2)}</span>` : ''}`; root.append(m); const h = m.offsetHeight; m.remove(); return h; };
+  const giftHead = `A little treat from ${meL}`, giftSub = w.note ? `“${w.note}”` : '';
+  let fw = Math.min(mw * 0.8, 350), capH, holeH;
+  for (let i = 0; i < 8; i++) {
+    capH = Math.max(measure(fw, head, `from ${meL}`), hasGift ? measure(fw, giftHead, giftSub) : 0) + 30;
+    // portrait 0.74 when there is room; on short screens the window gets a little squarer (up to 0.9) before the card gets narrower
+    holeH = Math.min((fw - 2 * B) / 0.74, mh - 20 - B - capH);
+    if ((fw - 2 * B) / holeH <= 0.9) break;
+    fw *= 0.94;
+  }
+  const fh = B + holeH + capH, fx = (mw - fw) / 2, fy = Math.max(6, (mh - fh) / 2);
+  const hw = fw - 2 * B;
+  const ring = `M${R} 0H${fw - R}A${R} ${R} 0 0 1 ${fw} ${R}V${fh - R}A${R} ${R} 0 0 1 ${fw - R} ${fh}H${R}A${R} ${R} 0 0 1 0 ${fh - R}V${R}A${R} ${R} 0 0 1 ${R} 0Z` +
+    `M${B + HR} ${B}H${B + hw - HR}A${HR} ${HR} 0 0 1 ${B + hw} ${B + HR}V${B + holeH - HR}A${HR} ${HR} 0 0 1 ${B + hw - HR} ${B + holeH}H${B + HR}A${HR} ${HR} 0 0 1 ${B} ${B + holeH - HR}V${B + HR}A${HR} ${HR} 0 0 1 ${B + HR} ${B}Z`;
+  const frame = document.createElement('div'); frame.className = 'wframe';
+  frame.style.cssText = `left:${fx}px;top:${fy}px;width:${fw}px;height:${fh}px`;
+  // the shadow is drawn outside the card only (an outer shadow never shows through the window)
+  frame.innerHTML = `<svg width="${fw}" height="${fh}" viewBox="0 0 ${fw} ${fh}" aria-hidden="true"><path d="${ring}" fill="${f.bg}" fill-rule="evenodd"/>${f.id === 'plain' ? '' : decoSlice(f, fw, fh)}</svg>
+<div class="whole" style="left:${B}px;top:${B}px;width:${hw}px;height:${holeH}px"><div class="wcv" style="position:absolute;inset:0"></div><div class="wrim"></div></div>
+<div class="wcap" style="top:${B + holeH}px;height:${capH}px;color:${f.sub}"><b>${esc(head)}</b><span>from ${esc(meL)}</span></div>`;
+  mid.append(frame);
+  frame.animate([{ opacity: 0, transform: 'translateY(16px) scale(.96)' }, { opacity: 1, transform: 'translateY(-3px) scale(1.005)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 620, easing: OUTW, fill: 'backwards' });
+  // ---- the live camera, full screen and sharp: the frame sits in her room
   try {
-    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
+    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
     if (!WV || WV.root !== root) { st.getTracks().forEach(t => t.stop()); return; }
-    WV.stream = st; q('.wbg').srcObject = st; q('.wlive').srcObject = st; q('.wbg').play().catch(() => {}); q('.wlive').play().catch(() => {});
+    WV.stream = st; q('.wcam').srcObject = st; q('.wcam').play().catch(() => {});
   } catch (err) { console.warn('window camera', err); }
   const close = () => { winKill(); buzz(8); if (S.mode === 'preview') show('prevend'); else show('landing'); };
   const [snd, x] = root.querySelectorAll('.wcirc');
   x.onclick = close;
   snd.onclick = () => { buzz(6); const m = e.win.setMuted(!e.win.muted); snd.style.opacity = m ? '.55' : ''; };
   snd.style.opacity = e.win.muted ? '.55' : '';
-  // the notice, only when we came here because the floor wasn't right
   if (reason === 'space') {
     const n = document.createElement('div'); n.className = 'wnote'; n.textContent = `Cosy space here. ${me === 'You' ? 'You pop' : me + '’s popping'} in instead.`;
-    n.style.cssText += `;top:${ct + wy + 18}px`; root.append(n);
-    n.animate([{ opacity: 0, transform: 'translate(-50%,-12px)' }, { opacity: 1, transform: 'translate(-50%,3px)', offset: .7 }, { opacity: 1, transform: 'translate(-50%,0)' }], { duration: 520, easing: OUTW, fill: 'forwards' });
+    n.style.top = (q('.wtop').clientHeight + fy + B + 14) + 'px'; n.style.maxWidth = (hw - 28) + 'px'; root.append(n);
+    n.animate([{ opacity: 0, transform: 'translate(-50%,-10px)' }, { opacity: 1, transform: 'translate(-50%,2px)', offset: .7 }, { opacity: 1, transform: 'translate(-50%,0)' }], { duration: 520, easing: OUTW, fill: 'forwards' });
     setTimeout(() => { if (n.isConnected) n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' }).onfinish = () => n.remove(); }, 4200);
   }
-  // the person
+  // ---- the person, in the window
   let done = false;
-  const started = await e.win.start({ host: q('.wcv'), w: ww, h: wh, onEnd: () => { if (!done) ready(); } });
+  const started = await e.win.start({ host: q('.wcv'), w: hw, h: holeH, onEnd: () => { if (!done) ended(); } });
   if (!started) { winKill(); toast('This phone can’t put them in your room, so here they are on screen.', 4000); setTimeout(watch, 800); return; }
-  // the envelope under the frame
-  const ew = 132, eh = ew * 170 / 260, ex = (Wd - ew) / 2, ey = ct + ch + 10;
-  let envBtn = null, tapLbl = null, back = null, front = null;
-  const lbl = t => { const l = document.createElement('div'); l.className = 'wtap'; l.textContent = t; return l; };
+  const cap = q('.wcap');
+  // ---- under the frame: the envelope (or, with nothing in it, Done)
+  const ew = 116, eh = ew * 170 / 260, ex = (mw - ew) / 2, ey = 8;
+  let envBtn = null, tapLbl = null;
+  const btn = (t, top) => { const b = document.createElement('button'); b.className = 'wbtn'; b.textContent = t; b.style.top = top + 'px'; bot.append(b); b.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'translateY(-2px)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 480, easing: OUTW, fill: 'backwards' }); return b; };
   if (hasGift) {
     envBtn = document.createElement('button'); envBtn.className = 'wenv'; envBtn.setAttribute('aria-label', 'Open your gift');
-    envBtn.style.cssText = `left:${ex}px;top:${ey}px;width:${ew}px;height:${eh}px;z-index:12;transform:rotate(-2deg)`;
-    envBtn.innerHTML = envSvg(ew, false).back; root.append(envBtn);
-    tapLbl = lbl('Tap the envelope to open your gift'); tapLbl.style.top = (ey + eh + 12) + 'px'; root.append(tapLbl);
-    envBtn.animate([{ opacity: 0, transform: 'translateY(18px) rotate(-2deg)' }, { opacity: 1, transform: 'translateY(-4px) rotate(-2deg)', offset: .7 }, { opacity: 1, transform: 'translateY(0) rotate(-2deg)' }], { duration: 650, easing: OUTW, fill: 'backwards' });
+    envBtn.style.cssText = `left:${ex}px;top:${ey}px;width:${ew}px;height:${eh}px`;
+    envBtn.innerHTML = envSvg(ew, false).back; bot.append(envBtn);
+    tapLbl = document.createElement('div'); tapLbl.className = 'wtap'; tapLbl.textContent = 'Tap to open your gift'; tapLbl.style.top = (ey + eh + 14) + 'px'; bot.append(tapLbl);
+    envBtn.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'translateY(-3px)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 650, delay: 250, easing: OUTW, fill: 'backwards' });
     envBtn.onclick = openIt;
   }
-  function ready() {
+  function ended() {
     done = true;
-    if (hasGift) { if (envBtn && !WV.opened) envBtn.animate([{ transform: 'rotate(-2deg) scale(1)' }, { transform: 'rotate(-2deg) scale(1.1)', offset: .4 }, { transform: 'rotate(-2deg) scale(1)' }], { duration: 560, easing: SPRW }); buzz([10, 50, 10]); return; }
-    const b = document.createElement('button'); b.className = 'wbtn'; b.textContent = 'Done'; b.style.top = (ct + ch + 24) + 'px'; root.append(b);
-    b.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 480, easing: OUTW, fill: 'backwards' });
-    b.onclick = () => { winKill2(); };
+    if (hasGift) { if (envBtn && !WV.opened) { envBtn.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)', offset: .4 }, { transform: 'scale(1)' }], { duration: 560, easing: SPRW }); buzz([10, 50, 10]); } return; }
+    const b = btn('Done', 16); b.onclick = () => finish();
+    const again = document.createElement('button'); again.className = 'wlink'; again.textContent = 'Watch again'; again.style.top = '80px'; bot.append(again);
+    again.onclick = () => { buzz(6); done = false; b.remove(); again.remove(); e.win.replay(); };
   }
-  const winKill2 = () => { const ee = E(); const r = WV && WV.root; if (r) { r.remove(); } if (WV && WV.stream) WV.stream.getTracks().forEach(t => t.stop()); WV = null; ee.win.thanks(); };
-  // tapping the envelope: the person steps back, the envelope opens, the gift card rises into the same window
+  const finish = () => { const r = WV && WV.root; if (WV && WV.stream) WV.stream.getTracks().forEach(t => t.stop()); if (r) r.remove(); WV = null; e.win.thanks(); };
+  // ---- tapping the envelope: the person steps back, the envelope opens, the gift card rises into the window
   function openIt() {
     if (WV.opened) return; WV.opened = true; buzz(10);
     e.video.pause(); done = true;
-    const cv = e.win.canvas; if (cv) cv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' });
-    q('.wwin').animate([{ filter: 'brightness(1)' }, { filter: 'brightness(.8)' }], { duration: 400, fill: 'forwards' });
-    tapLbl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' });
-    const o = envSvg(ew, true), cap = q('.wcap');
-    const small = 84, k = small / ew, sx = (Wd - small) / 2, sy = ct + ch + 6 + small * 88 / 260;
+    const cv = e.win.canvas; if (cv) cv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, fill: 'forwards' });
+    tapLbl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+    const o = envSvg(ew, true);
     envBtn.remove();
-    const mk = (html, z) => { const d = document.createElement('div'); d.style.cssText = `position:absolute;left:${ex}px;top:${ey}px;width:${ew}px;height:${eh}px;z-index:${z};transform-origin:0 0;pointer-events:none`; d.innerHTML = html; root.append(d); return d; };
-    back = mk(o.back, 10); front = mk(o.front, 14);
-    const gw = Math.min(ww * 0.84, 300), g = giftEl(gw); g.style.zIndex = 12; g.style.left = (Wd - gw) / 2 + 'px';
-    const gy1 = ct + wy + (wh - gw * 124 / 204) / 2, gy0 = ey + eh * 0.35;
-    g.style.top = gy1 + 'px'; root.append(g);
-    const dy = gy0 - gy1;
-    g.animate([{ transform: `translateY(${dy}px) scale(.52) rotate(-2deg)`, opacity: 0 }, { transform: `translateY(${dy}px) scale(.52) rotate(-2deg)`, opacity: 1, offset: .08 }, { transform: `translateY(-16px) scale(1.04) rotate(-2deg)`, offset: .82 }, { transform: 'translateY(0) scale(1) rotate(-2deg)' }], { duration: 1150, delay: 380, easing: OUTW, fill: 'both' });
-    const shrink = el => el.animate([{ transform: 'translate(0,0) scale(1)' }, { transform: `translate(${sx - ex}px,${sy - ey}px) scale(${k})` }], { duration: 700, delay: 500, easing: OUTW, fill: 'forwards' });
-    shrink(back); shrink(front);
+    const mk = (html, z) => { const d = document.createElement('div'); d.style.cssText = `position:absolute;left:${ex}px;top:${ey}px;width:${ew}px;height:${eh}px;z-index:${z};pointer-events:none`; d.innerHTML = html; bot.append(d); return d; };
+    const back = mk(o.back, 1), front = mk(o.front, 3);
+    // the card travels in screen space, from inside the envelope up into the middle of the window
+    const top0 = q('.wtop').clientHeight, gw = Math.min(hw * 0.86, 300), gh = gw * 124 / 204, g = giftEl(gw);
+    const gx = (mw - gw) / 2, gy1 = top0 + fy + B + (holeH - gh) / 2, gy0 = top0 + mh + ey + eh * 0.3;
+    g.style.left = gx + 'px'; g.style.top = gy1 + 'px'; g.style.zIndex = 25;
+    // starts tucked behind the envelope front, so it comes out of it
+    const clip = document.createElement('div'); clip.style.cssText = 'position:absolute;inset:0;z-index:25;pointer-events:none'; clip.append(g); root.append(clip);
+    bot.style.zIndex = 26; front.style.zIndex = 30;
+    const dy = gy0 - gy1, s0 = (ew - 20) / gw;
+    g.animate([{ transform: `translateY(${dy}px) scale(${s0})`, opacity: 0 }, { transform: `translateY(${dy}px) scale(${s0})`, opacity: 1, offset: .06 }, { transform: 'translateY(-14px) scale(1.03)', offset: .78 }, { transform: 'none', opacity: 1 }], { duration: 1200, delay: 300, easing: OUTW, fill: 'both' })
+      .onfinish = () => { bot.style.zIndex = ''; };
+    // once the card is out, the envelope steps away and the button takes its place
+    [back, front].forEach(n => n.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(16px) scale(.94)' }], { duration: 420, delay: 1250, easing: 'cubic-bezier(.3,0,.8,.15)', fill: 'forwards' }));
     cap.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: 300, fill: 'forwards' }).onfinish = () => {
-      cap.querySelector('b').textContent = `A little treat from ${me === 'You' ? 'you' : me}`; cap.querySelector('span').textContent = w.has ? `${w.amt} ${w.gw[0]}` : 'and a little note';
-      cap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, fill: 'forwards' });
+      cap.querySelector('b').textContent = giftHead; const sp = cap.querySelector('span'); if (giftSub) { sp.textContent = giftSub; sp.style.fontStyle = 'italic'; } else sp.remove();
+      cap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, fill: 'forwards' });
     };
-    const b = document.createElement('button'); b.className = 'wbtn'; b.textContent = 'See my gift'; b.style.top = (sy + small * 170 / 260 + 12) + 'px'; root.append(b);
-    b.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 480, delay: 1500, easing: OUTW, fill: 'backwards' });
-    b.onclick = () => { buzz(8); e.winGift(); [g, back, front, b, cap].forEach(n => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' })); const gp = document.createElement('div'); gp.className = 'wgp'; root.append(gp); const r = mount(gp, 'open'); fill(r); arCommon(r); r.style.pointerEvents = 'auto'; gp.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, fill: 'forwards' }); openGift(r); const sg = el(r, 'See my gift'); if (sg) sg.click(); };
+    const b = btn('See my gift', 30); b.getAnimations().forEach(a => { a.effect.updateTiming({ delay: 1550 }); });
+    b.onclick = () => seeGift(g, b);
+  }
+  // "See my gift": the card glides up to where the gift sheet keeps it, and the sheet rises under it
+  function seeGift(g, b) {
+    buzz(8); e.winGift(); b.disabled = true;
+    [frame, b, q('.wtop')].forEach(n => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' })); q('.wtop').style.pointerEvents = 'none';
+    const gp = document.createElement('div'); gp.className = 'wgp'; root.append(gp);
+    const r = mount(gp, 'open'); fill(r); arCommon(r); r.style.pointerEvents = 'auto';
+    const pc = r.querySelector('.wOpCard'), pin = pc && pc.firstElementChild;
+    let to = null;
+    if (pc) { pc.style.animation = 'none'; const rc = pin.getBoundingClientRect(); to = rc; pc.style.animation = ''; pc.style.visibility = 'hidden'; }
+    const env = r.querySelector('.wOpEnv'); if (env) env.style.visibility = 'hidden';
+    const cap2 = r.querySelector('.wOpCap'), btn2 = r.querySelector('.wOpBtn'); [cap2, btn2].forEach(n => n && (n.style.visibility = 'hidden'));
+    openGift(r); const sg = el(r, 'See my gift'); if (sg) sg.click();
+    if (to) {
+      const from = g.getBoundingClientRect(), k = to.width / from.width;
+      g.parentElement.style.zIndex = 45;
+      g.getAnimations().forEach(a => a.cancel());
+      g.style.transformOrigin = '0 0';
+      g.animate([{ transform: 'none' }, { transform: `translate(${to.left - from.left}px,${to.top - from.top}px) scale(${k})` }], { duration: 700, easing: OUTW, fill: 'forwards' });
+    }
   }
 }
 
