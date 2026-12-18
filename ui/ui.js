@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v114';
+const VER = 'v115';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -406,10 +406,37 @@ function openCamera() {
   CV = null; camState = 'ready';
   clearInterval(camTimer); camTimer = setInterval(camTick, 120); camTick();
 }
-function camReset() { clearInterval(camTimer); camui.innerHTML = ''; CV = null; }
+function camReset() { closeCountdown(); clearInterval(camTimer); camui.innerHTML = ''; CV = null; }
 UI.camClosed = () => { camReset(); show('who'); };
 let ideaPage = 0;
 const camKey = s => ({ rec: 'rec', ideas: 'ideas', cnt: 'count' })[s] || 'cam';
+// The timer: tap it and the choices open right above it (3 s, 5 s, 10 s) with the current one in white, as camera apps
+// do (Future Pro, Instagram, TikTok on Mobbin). Picking one says so on the button and the choices tuck away.
+let cdPop = null, cdT = 0;
+function closeCountdown() { clearTimeout(cdT); if (cdPop) { const p = cdPop; cdPop = null; p.style.opacity = '0'; p.style.transform = 'translateY(6px) scale(.96)'; setTimeout(() => p.remove(), 180); } const b = camui.querySelector('[data-cdbtn]'); if (b && b.firstElementChild) b.firstElementChild.style.boxShadow = ''; }
+function countdownPicker(btn) {
+  if (cdPop) { closeCountdown(); return; }
+  btn.setAttribute('data-cdbtn', '1');
+  if (btn.firstElementChild) btn.firstElementChild.style.boxShadow = '0 0 0 2px #fff';
+  const rc = btn.getBoundingClientRect(), seg = CV && CV.me && CV.me.parentElement ? CV.me.parentElement.getBoundingClientRect() : rc, top_ = Math.min(rc.top, seg.top);
+  const pop = document.createElement('div'); cdPop = pop;
+  pop.setAttribute('role', 'radiogroup'); pop.setAttribute('aria-label', 'Countdown before filming');
+  pop.style.cssText = `position:fixed;z-index:5;right:${Math.max(10, innerWidth - rc.right - 6)}px;bottom:${innerHeight - top_ + 10}px;pointer-events:auto;display:flex;flex-direction:column;gap:6px;padding:10px 10px 10px;border-radius:24px;background:rgba(31,22,38,.94);box-shadow:0 8px 28px rgba(0,0,0,.35);opacity:0;transform:translateY(8px) scale(.96);transform-origin:100% 100%;transition:opacity .18s ease,transform .3s cubic-bezier(.34,1.45,.64,1);font-family:'DM Sans',system-ui,sans-serif`;
+  const cap_ = document.createElement('div'); cap_.textContent = 'Countdown before filming'; cap_.style.cssText = 'font-size:13px;font-weight:700;color:rgba(255,255,255,.72);padding:0 4px';
+  const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:4px;padding:4px;border-radius:22px;background:rgba(255,255,255,.1)';
+  const paint = () => [...row.children].forEach(b => { const y = +b.dataset.v === (window.CNT || 3); b.setAttribute('aria-checked', y); b.style.background = y ? '#fff' : 'transparent'; b.style.color = y ? '#2B1A3A' : '#fff'; });
+  [3, 5, 10].forEach(v => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v; b.setAttribute('role', 'radio'); b.textContent = v + ' s';
+    b.style.cssText = 'flex:1;min-width:62px;height:44px;border:none;border-radius:18px;font:inherit;font-size:16px;font-weight:800;cursor:pointer;transition:background .15s,color .15s';
+    b.onclick = e => { e.stopPropagation(); window.CNT = v; buzz(8); paint(); syncCam(); clearTimeout(cdT); cdT = setTimeout(closeCountdown, 900); };
+    row.append(b);
+  });
+  paint(); pop.append(cap_, row); camui.append(pop);
+  requestAnimationFrame(() => requestAnimationFrame(() => { pop.style.opacity = '1'; pop.style.transform = 'none'; }));
+  cdT = setTimeout(closeCountdown, 3500);
+  const away = e => { if (cdPop && !pop.contains(e.target) && !btn.contains(e.target)) { closeCountdown(); document.removeEventListener('pointerdown', away, true); } };
+  document.addEventListener('pointerdown', away, true);
+}
 function buildCam() {
   // the canvas screen for the state we're in, drawn over the live camera
   const k = camKey(camState);
@@ -423,7 +450,7 @@ function buildCam() {
     const ideasB = tools.find(b => T(b) === 'Inspiration'), timerB = tools.find(b => /\d+ s$/.test(T(b)));
     CV.timer = timerB && timerB.lastElementChild;
     if (ideasB) ideasB.onclick = () => { buzz(6); camState = 'ideas'; buildCam(); };
-    if (timerB) timerB.onclick = () => { const o = [3, 5, 10]; window.CNT = o[(o.indexOf(window.CNT) + 1) % o.length]; buzz(6); syncCam(); };
+    if (timerB) timerB.onclick = e => { e.stopPropagation(); buzz(6); countdownPicker(timerB); };
     const [me, them] = qa(r, '[role=radiogroup] span');
     CV.me = me; CV.them = them;
     const mode = m => { if (E().filmMode === m) return; const b = $('cmode').querySelector(`[data-m="${m}"]`); if (b) b.click(); buzz(6); setTimeout(syncCam, 80); };
