@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#2D1838">
 <title>dottio. trial</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png?v=126">
+<link rel="apple-touch-icon" href="icon-192.png?v=126">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='28' fill='%232D1838'/%3E%3Cpath d='M32 104V58a28 28 0 0 1 56 0v46z' fill='%23FFB82E'/%3E%3Ccircle cx='60' cy='56' r='9' fill='%232D1838'/%3E%3Cpath d='M45 104V88a15 15 0 0 1 30 0v16z' fill='%232D1838'/%3E%3Ccircle cx='92' cy='26' r='6' fill='%23FF5A4E'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=DM+Sans:opsz,wght@9..40,400..700&display=swap" rel="stylesheet">
@@ -1142,7 +1142,7 @@ body.nui #edit{z-index:70}
     <button class="cta line wline" data-go="s-how">See how it works</button>
     <p class="wprice">Every dottio is £2.99. Add a gift for a little more.</p>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver" id="ver">Trial, Version 125 (dottio)</span>
+    <span class="ver" id="ver">Trial, Version 126 (dottio)</span>
   </div>
 </section>
 
@@ -1508,7 +1508,7 @@ body.nui #edit{z-index:70}
 // test builds only: if something breaks while loading, show what, so a blank page can be reported
 addEventListener('error', e => { if (!(e instanceof ErrorEvent) || document.getElementById('jserr')) return; const d = document.createElement('div'); d.id = 'jserr'; d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;padding:12px 14px;border-radius:16px;background:#2B1A3A;color:#fff;font:600 13px/1.4 system-ui,sans-serif'; d.textContent = 'Something went wrong: ' + (e.message || 'a file did not load') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''); document.body.append(d); }, true);
 </script>
-<script type="module" src="./app.js?v=125"></script>
-<script type="module" src="./ui/ui.js?v=125"></script>
+<script type="module" src="./app.js?v=126"></script>
+<script type="module" src="./ui/ui.js?v=126"></script>
 </body>
 </html>
