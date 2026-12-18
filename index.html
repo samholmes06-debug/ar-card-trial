@@ -1098,6 +1098,7 @@ body.nui #watch.uiw #wv{position:absolute;inset:0;width:100%;height:100%;object-
 #camui,#arui{position:absolute;background:transparent;pointer-events:none}
 #camui .art button,#camui .art a,#camui .art [role=radiogroup],#arui .art button,#arui .art a,#arui .uish,#arui .uish-bg,#camui .uiidea{pointer-events:auto}
 #watch .uihost{position:absolute;background:transparent}
+.art.w{width:390px}.art.w,.art.w *{box-sizing:border-box}.art.w a{color:inherit}.art.w button{font:inherit;color:inherit}
 .art{width:390px;height:844px;flex:none;transform-origin:center center;-webkit-tap-highlight-color:transparent}
 .art,.art *{box-sizing:content-box;min-width:auto}.art button{box-sizing:border-box}.art p{margin:revert}.art h1,.art h2{letter-spacing:normal;line-height:normal}.art a{color:#D22F4A}.art button{font:inherit;color:inherit}
 .art button,.art a{cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -1121,6 +1122,7 @@ body.nui #watch.uiw #wv{position:absolute;inset:0;width:100%;height:100%;object-
 .uiback svg{width:22px;height:22px;fill:none;stroke:#2B1A3A;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 @keyframes uiup{from{transform:translateY(100%)}}@keyframes uiin{from{opacity:0;transform:translateY(8px)}}
 </style>
+<link rel="stylesheet" href="ui/walk.css?v=104">
 </head>
 <body class="nui">
 
@@ -1137,7 +1139,7 @@ body.nui #watch.uiw #wv{position:absolute;inset:0;width:100%;height:100%;object-
     <button class="cta line wline" data-go="s-how">See how it works</button>
     <p class="wprice">Every dottio is £2.99. Add a gift for a little more.</p>
     <button class="glink wex" id="wEx" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>See an example</button>
-    <span class="ver" id="ver">Trial, Version 103 (dottio)</span>
+    <span class="ver" id="ver">Trial, Version 104 (dottio)</span>
   </div>
 </section>
 
@@ -1503,7 +1505,7 @@ body.nui #watch.uiw #wv{position:absolute;inset:0;width:100%;height:100%;object-
 // test builds only: if something breaks while loading, show what, so a blank page can be reported
 addEventListener('error', e => { if (!(e instanceof ErrorEvent) || document.getElementById('jserr')) return; const d = document.createElement('div'); d.id = 'jserr'; d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;padding:12px 14px;border-radius:16px;background:#2B1A3A;color:#fff;font:600 13px/1.4 system-ui,sans-serif'; d.textContent = 'Something went wrong: ' + (e.message || 'a file did not load') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''); document.body.append(d); }, true);
 </script>
-<script type="module" src="./app.js?v=103"></script>
-<script type="module" src="./ui/ui.js?v=103"></script>
+<script type="module" src="./app.js?v=104"></script>
+<script type="module" src="./ui/ui.js?v=104"></script>
 </body>
 </html>

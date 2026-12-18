@@ -302,7 +302,9 @@ async function bgStill(file) {
     if (bbOf(c)) { cutS2 = c; coverKey = ''; refreshCover(); }
   } catch (e) { console.warn('bgStill', e); } finally { URL.revokeObjectURL(v.src); }
 }
+let customCover = false;
 async function refreshCover() {
+  if (customCover) return;
   const key = [frameKey(), cardTitle(), cardFrom(), srcOriginal || srcFile ? twinJob : 0, trim.tin, cutS2 ? 2 : cutS ? 1 : 0].join('|');
   if (key === coverKey && coverURL) return; coverKey = key;
   await fontsP; const s = await grabStill(); if (key !== coverKey) return;
@@ -3525,7 +3527,7 @@ const APP_URL = location.origin + location.pathname;
 const API = (p, o) => fetch(CUTOUT_SERVER + p, o).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'server ' + r.status); return j; });
 const esc = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const whoName = () => $('who').value.trim() || (G.card && G.card.who) || '';
-const cardBody = () => ({ occ: st.occ, who: $('who').value.trim(), from: $('fname').value.trim(), frame: st.frame || '', gift: st.gift, note: $('gnote').value.trim(), phone: $('fphone').value.trim(), call: $('fcall').value.trim(), amt: st.amt });
+const cardBody = () => ({ occ: st.occ, who: $('who').value.trim(), from: $('fname').value.trim(), frame: st.fr || '', gift: st.gift, note: $('gnote').value.trim(), phone: $('fphone').value.trim(), call: $('fcall').value.trim(), amt: st.amt });
 const myPart = () => ({ name: $('fname').value.trim(), job: bg.id, height: st.height, tin: trim.tin, tout: trim.tout, dur: video ? video.dur : trim.tout, ...(st.lit ? { lit: st.lit } : {}) });
 let grpPoll = 0, grpTok = 0;
 
@@ -3831,7 +3833,7 @@ async function startJoin() {
   go('s-join'); $('dJoin').innerHTML = dSvg(DOTX.wave); $('jGo').disabled = true; $('jGo').textContent = 'Opening it…';
   try {
     const g = await API('/group/' + G.join); G.card = g; G.parts = g.parts;
-    if (g.occ && OCC[g.occ]) st.occ = g.occ; $('who').value = g.who || ''; if (g.frame) st.frame = g.frame; st.gift = 'none';
+    if (g.occ && OCC[g.occ]) st.occ = g.occ; $('who').value = g.who || ''; if (g.frame) st.fr = g.frame; st.gift = 'none';
     const from = g.from || 'Someone', who = g.who;
     fstop($('jT'), who ? `Join in for ${who}` : `Join in`);
     $('jS').textContent = `Record a short ${(FILM_W[st.occ] || '').trim() || ''} message${who ? ' for ' + who : ''}. You’ll all stand together in ${who ? who + '’s' : 'their'} room and take turns.`.replace('  ', ' ');
@@ -3897,7 +3899,7 @@ async function startRecv() {
   try {
     const g = await API('/group/' + G.recv); G.card = g;
     if (g.occ && OCC[g.occ]) st.occ = g.occ; $('who').value = g.who || ''; $('fname').value = g.from || ''; $('fphone').value = g.phone || ''; $('fcall').value = g.call || '';
-    st.gift = g.gift && GIFTS[g.gift] ? g.gift : 'none'; if (AMTS[g.amt]) st.amt = g.amt; $('gnote').value = g.note || '';
+    st.gift = g.gift && GIFTS[g.gift] ? g.gift : 'none'; if (AMTS[g.amt]) st.amt = g.amt; $('gnote').value = g.note || ''; st.fr = /^(plain|blossom|sunny|sky)$/.test(g.frame || '') ? g.frame : 'blossom';
     coverURL = g.cover || '';
     G.parts = g.parts; const done = g.parts.filter(p => p.status === 'done' && p.url);
     if (!done.length) throw new Error('not ready');
@@ -3914,7 +3916,7 @@ async function startRecv() {
 window.ENG = {
   st, G, QS, FREE, OCC, GIFTS, AMTS, GIFT_FOR, PRICE, GIFT_FEE, money, HEAD,
   get ready() { return ready; }, get trim() { return trim; }, get video() { return video; }, get stats() { return stats; },
-  get coverURL() { return coverURL; }, get giftCode() { return giftCode; }, get revBlob() { return revBlob; },
+  get coverURL() { return coverURL; }, setCover(u) { coverURL = u || ''; customCover = !!u; $('rtsImg').src = coverURL; }, get giftCode() { return giftCode; }, get revBlob() { return revBlob; },
   get filmMode() { return filmMode; }, get voiceOn() { return voiceOn; }, setVoice(b) { window.SOUND = b; voiceOn = b && filmMode === 'self'; },
   openFilm, closeCam, makeTwin: (b, d) => { bgPrep = true; return makeTwin(b, d); }, sendCard, refreshCover, setHeight, summary,
   untrim() { if (!video) return; trim = { tin: 0, tout: video.dur }; summary(); },

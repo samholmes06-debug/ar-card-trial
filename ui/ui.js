@@ -3,9 +3,10 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
+import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v95';
+const VER = 'v104';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -30,7 +31,7 @@ function fitArt(a) {
   const f = fitOf(); if (!f) { requestAnimationFrame(() => fitArt(a)); return; }
   // pages never shrink to fit: on a short phone the page scrolls (spacing spec). The camera
   // and AR layers always fill the screen, their controls pinned top and bottom.
-  const over = a.parentElement && a.parentElement.id !== 'stage', H = over ? f.H : Math.max(844, f.H);
+  const over = a.parentElement && a.parentElement.id !== 'stage', H = over ? f.H : Math.max(780, f.H);
   if (over) a.style.transform = `scale(${f.k})`; else { a.style.transform = 'none'; a.style.zoom = f.k; }
   a.style.height = H + 'px';
   const r = a.firstElementChild; if (r) r.style.height = H + 'px';
@@ -39,8 +40,22 @@ function fitAll() { document.querySelectorAll('.art').forEach(fitArt); }
 addEventListener('resize', fitAll);
 if (window.visualViewport) visualViewport.addEventListener('resize', fitAll);
 addEventListener('pageshow', fitAll);
+// the frame the sender picked (blossom is how the pages are drawn): colours and decoration follow it
+const frOf = id => FR.find(f => f.id === id) || FR[1];
+const decoSlice = (f, w, h) => `<svg x="0" y="0" width="${w}" height="${h / 2}" viewBox="0 0 290 226" preserveAspectRatio="xMidYMin slice" overflow="hidden">${f.deco}</svg><svg x="0" y="${h / 2}" width="${w}" height="${h / 2}" viewBox="0 226 290 226" preserveAspectRatio="xMidYMax slice" overflow="hidden">${f.deco}</svg>`;
+function skin(html, key) {
+  const f = frOf(S.fr), b = FR[1];
+  if (key === 'frame' || f === b) return html;
+  html = html.split(b.bg).join(f.bg).split(b.sub).join(f.sub);
+  return html.replace(/(<svg width="(\d+)" height="(\d+)" viewBox="0 0 \2 \3" style="position: absolute; left: 0; top: 0; pointer-events: none" aria-hidden="true">)([\s\S]*?)<\/svg>/g, (m, open, w, h, inner) => {
+    if (f.id === 'plain') return open + '</svg>';
+    if (f.id === 'sunny') return open + inner.split('#F6B9C9').join('#FDD36A').split('#FDB52F').join('#F2475F') + '</svg>';
+    return open + decoSlice(f, +w, +h) + '</svg>';
+  });
+}
 function mount(host, key) {
-  host.innerHTML = `<div class="art">${SCREENS[key]}</div>`;
+  const wk = WALK[key];
+  host.innerHTML = `<div class="art${wk ? ' w' : ''}">${wk ? skin(wk, key) : SCREENS[key]}</div>`;
   const art = host.firstElementChild, root = art.firstElementChild;
   root.dataset.key = key;
   fitArt(art);
@@ -91,9 +106,11 @@ function choose(oldB, newB) {
 const SHE = /^(mum|mummy|mam|mammy|mom|mommy|mother|nan|nana|nanna|nanny|gran|granny|grandma|nain|sis|sister|auntie|aunty|aunt|wife|daughter|girlfriend)$/i;
 const HE = /^(dad|daddy|father|grandad|granddad|grandpa|grampy|gramps|taid|brother|bro|uncle|husband|son|boyfriend)$/i;
 const pro = who => { const w = (who || '').trim().split(/\s+/)[0]; return SHE.test(w) ? 'she' : HE.test(w) ? 'he' : 'they'; };
-const HEADS = { mothersday: 'Happy Mother’s day', fathersday: 'Happy Father’s day', anniversary: 'Happy anniversary', getwell: 'Get well soon', bigbirthday: 'Happy birthday', treat: 'A little treat for you', toughweek: 'Thinking of you' };
-const GW = { coffee: ['coffee', 'coffee places', 'Coffee place', 'Coffee’s on me'], flowers: ['flowers', 'florists', 'Florist', 'Flowers are on me'], spa: ['spa day', 'spas', 'Spa', 'Spa day’s on me'], dinner: ['dinner', 'restaurants', 'Restaurant', 'Dinner’s on me'] };
-const OCC_BY_NAME = { 'Mother’s day': 'mothersday', 'Father’s day': 'fathersday', 'Birthday': 'birthday', 'Thank you': 'thanks', 'New baby': 'newbaby', 'Anniversary': 'anniversary', 'Get well soon': 'getwell', 'Wedding': 'wedding', 'Christmas': 'christmas', 'Big birthday': 'bigbirthday', 'New home': 'newhome', 'Just a treat': 'treat', 'Tough week': 'toughweek', 'Just because': 'justbecause' };
+const HEADS = { mothersday: 'Happy Mother’s Day', fathersday: 'Happy Father’s Day', anniversary: 'Happy anniversary', getwell: 'Get well soon', bigbirthday: 'Happy birthday', treat: 'A little treat for you', toughweek: 'Thinking of you' };
+const GW = { coffee: ['coffee', 'coffee places', 'Coffee place', 'Coffee’s on me', 'a coffee', 'coffee'], flowers: ['flowers', 'florists', 'Florist', 'Flowers are on me', 'flowers', 'flowers'], spa: ['spa day', 'spas', 'Spa', 'Spa day’s on me', 'a spa day', 'spa'], dinner: ['dinner', 'restaurants', 'Restaurant', 'Dinner’s on me', 'dinner', 'dinner-out'] };
+const GIMG = g => `ui/img/w/dottio-gift-${(GW[g] || GW.coffee)[5]}.svg`;
+const OCC_BY_NAME = { 'Mother’s Day': 'mothersday', 'Father’s Day': 'fathersday', 'Birthday': 'birthday', 'Thank you': 'thanks', 'New baby': 'newbaby', 'Anniversary': 'anniversary', 'Get well soon': 'getwell', 'Wedding': 'wedding', 'Christmas': 'christmas', 'Big birthday': 'bigbirthday', 'New home': 'newhome', 'Just a treat': 'treat', 'Tough week': 'toughweek', 'Just because': 'justbecause' };
+const OCC_NAME = Object.fromEntries(Object.entries(OCC_BY_NAME).map(([n, k]) => [k, n]));
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 function words() {
   const e = E(), st = e.st;
@@ -104,7 +121,7 @@ function words() {
   const tr = e.trim, dur = tr && e.video && e.ready ? tr.tout - tr.tin : (S.dur || 0);
   return {
     has, g, gw: GW[g], amtN, amt: '£' + amtN, who, me, W: who || 'them', M: me || 'Someone',
-    occ: (e.OCC[st.occ] && e.OCC[st.occ].name) || '', head: HEADS[st.occ] || e.HEAD[st.occ] || 'Hello',
+    occ: OCC_NAME[st.occ] || '', head: HEADS[st.occ] || e.HEAD[st.occ] || 'Hello',
     note: $('gnote').value.trim(), dur: dur ? mmss(dur) : '0:00',
   };
 }
@@ -114,56 +131,58 @@ function fill(root) {
   const w = words(), e = E(), p = pro(w.who);
   const total = w.has ? w.amtN + e.GIFT_FEE : e.PRICE;
   const time = new Date().toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(' ', '');
+  const key = root.dataset.key;
   const pairs = [
-    ['Happy Mother’s day Mum, open this somewhere with a bit of floor x', `${w.head} ${w.W}, open this somewhere with a bit of floor x`],
-    ['Sam, Jess and Dad have something', `${w.M} has something`], ['Sam, Jess and Dad sent', `${w.M} sent`], ['Sam, Jess and Dad', w.M],
-    ['Jess and Dad', 'Just you'], ['Sun 11 May, 8am', 'Not set'], ['Sam, 1 of 3', `${w.M}, ${w.occ}`],
-    ['For Mum, Mother’s day', [w.who ? 'For ' + w.who : '', w.occ].filter(Boolean).join(', ')],
-    ['Mother’s day, 8:14am', `${w.occ}, ${time}`], ['Sam, Mother’s day', `${w.M}, ${w.occ}`],
-    ['use by 11 Nov 2027', 'use by ' + useBy(true)], ['use by 11 Nov', 'use by ' + useBy(false)],
-    ['[PRICE]', w.has ? 'Included' : money(e.PRICE)], ['[FEE]', money(e.GIFT_FEE)], ['[TOTAL]', money(total)], ['[GIFT-CODE]', e.giftCode || 'DEMO-0000'],
-    ['Life size, 0:24', `Life size, ${w.dur}`],
+    ['Happy Mother’s Day Mum, open this', `${w.head} ${w.W}, open this`],
+    ['Happy Mother’s Day', w.head],
+    ['0:24, from Sam', `${w.dur}, from ${w.M}`], ['0:24', w.dur],
+    ['Today, 8:14am', `Today, ${time}`],
+    ['use by 11 Nov', 'use by ' + useBy(false)], ['DEMO-9GL2', e.giftCode || 'DEMO-0000'],
+    ['Remind me Sunday at 8am', ['mothersday', 'fathersday'].includes(e.st.occ) ? 'Remind me Sunday at 8am' : 'Remind me tomorrow at 8am'],
   ];
   if (w.has) pairs.push(
     ['Add the coffee for £12.99', `Add the ${w.gw[0]} for ${money(w.amtN + e.GIFT_FEE)}`],
-    ['£10 to spend', `${w.amt} to spend`], ['£10.00', money(w.amtN)],
-    ['£10 COFFEE FOR MUM', `${w.amt} ${w.gw[0]} for ${w.W}`.toUpperCase()],
+    ['£10 coffee tucked in for', `${w.amt} ${w.gw[0]} tucked in for`],
+    ['£10 for a coffee', `${w.amt} for ${w.gw[4]}`],
+    ['£10 coffee for Mum', `${w.amt} ${w.gw[0]} for ${w.W}`],
     ['£10 coffee', `${w.amt} ${w.gw[0]}`], ['To spend on coffee', e.GIFT_FOR[w.g] || 'To spend on ' + w.gw[0]],
-    ['lots of coffee places', 'lots of ' + w.gw[1]], ['Where your coffee works', `Where your ${w.gw[0]} works`],
-    ['Search coffee places', 'Search ' + w.gw[1]], ['Coffee place', w.gw[2]], ['Coffee’s on me', w.gw[3]],
+    ['£10 to spend + £2.99 gift fee', `${w.amt} to spend + ${money(e.GIFT_FEE)} gift fee`],
+    ['£10.00', money(w.amtN)], ['£12.99', money(total)], ['£2.99', money(e.GIFT_FEE)],
     [/£10(?![.\d])/g, w.amt]);
+  else pairs.push(['Pay £12.99', 'Pay ' + money(e.PRICE)], ['£12.99', money(e.PRICE)], ['Included', money(e.PRICE)]);
   // the occasion tiles on Who's it for? keep their own names
-  if (root.dataset.key !== 'q3fjy3') pairs.push(['Mother’s day', w.occ]);
+  if (key !== 'who' && key !== 'perm') pairs.push(['Mother’s Day', w.occ]);
   pairs.push([/\bMum\b/g, w.W], [/\bSam\b/g, w.M]);
   if (p === 'he') pairs.push([/\bShe\b/g, 'He'], [/\bshe\b/g, 'he'], [/\bher\b/g, 'his']);
   if (p === 'they') pairs.push([/\bshe knows\b/g, 'they know'], [/\bShe opens\b/g, 'They open'], [/\bshe opens\b/g, 'they open'], [/\bShe\b/g, 'They'], [/\bshe\b/g, 'they'], [/\bher\b/g, 'their']);
   swapText(root, pairs);
   // the sender's initial on the little round avatars
   qa(root, 'span,div').forEach(x => { if (x.childElementCount === 0 && x.textContent === 'S') x.textContent = (w.M[0] || 'S').toUpperCase(); });
-  if (w.has) qa(root, 'img[src="ui/img/g-coffee.svg"]').forEach(i => { i.src = `ui/img/g-${w.g}.svg`; });
+  qa(root, 'img[src*="dottio-gift-"]').forEach(i => { if (!i.closest('button')) i.src = GIMG(w.g); });
 }
 // photo slots in the mock-ups were stand-ins: the camera, the room or a still of the video
 function photos(root, how) {
   qa(root, 'img[data-photo]').forEach(i => {
-    if (how === 'still' && S.still) { i.src = S.still; i.style.objectPosition = '50% 35%'; i.removeAttribute('data-photo'); }
+    if (how === 'still' && S.still) { i.src = S.still; if (i.style.objectPosition) i.style.objectPosition = '50% 30%'; i.removeAttribute('data-photo'); }
     else i.remove();
   });
 }
 
 // ---------- state ----------
-const S = { key: '', mode: 'send', still: '', dur: 0, blob: null, mirror: false, prep: 'idle', prepErr: '', afterName: null, sent: false, watchNext: false, askedSize: false };
+const S = { fr: 'blossom', key: '', mode: 'send', still: '', dur: 0, blob: null, mirror: false, prep: 'idle', prepErr: '', afterName: null, sent: false, watchNext: false, askedSize: false };
 window.UI = {};
 
 function show(key) {
-  stopRevVideo();
-  if (key === 'BT05' || key === 'BT05b') key = words().has ? 'BT05' : 'BT05b';   // no gift has its own drawn state
+  stopRevVideo(); clearTimeout(S.savedT);
   S.key = key; stage.hidden = false;
   const root = mount(stage, key);
+  measureText(root);
   fill(root);
   photos(root, 'still');
+  fitText(root); fitPage(root); motion(root);
   stage.style.background = getComputedStyle(root).backgroundColor; barColour(stage.style.background);
   (WIRE[key] || (() => {}))(root);
-  if (key === 'qg1sva' || key === 'yl1v6k') verTag(root);
+  if (key === 'welcome' || key === 'launch') verTag(root);
   return root;
 }
 function verTag(root) {
@@ -230,41 +249,89 @@ function redraw() { if (S.key && stage.hidden === false) show(S.key); }
 
 // ---------- sender ----------
 const WIRE = {};
-WIRE.yl1v6k = () => {};
-WIRE.qg1sva = r => {
-  on(r, 'Let’s get started', () => show('q3fjy3'));
-  on(r, 'See how it works', () => show('c7ucrw'));
-  on(r, 'Sign in', () => toast('Signing in comes later. You don’t need it to test.'));
+// one-shot motion: the walkthrough loops its animations to show them, here each plays once and holds
+const HOLD = { wSegFill: 1, wBanner: 1, wSavedCard: 1, wSavedFade: 1, wSavedTick: 1, wSavedText: 1, wSavedUi: 1, wTkPress: 1, wTkFlapBack: 1, wTkFlapFront: 1, wTkCard: 1, wSheetUp: 1, wPop: 1, wDimIn: 1,
+  wTkStage: .9333, wTkShadow: .9333, wTkDot: .9167, wTkCap: .9333, wTkBot: .9333, wDrop: .92, wRise: .92, wBubble: .92, wWord0: .92, wWord1: .92, wWord2: .92, wWord3: .92, wWord4: .92, wWord5: .92 };
+const DEMO = ['wGridScroll', 'wTopFade', 'wTrack', 'wFDot0', 'wFDot1', 'wFDot2', 'wSwipe', 'wInFront', 'wInNext', 'wInDotA', 'wInDotB'];
+function motion(root, skipOpen) {
+  if (!root.getAnimations) return;
+  root.getAnimations({ subtree: true }).forEach(a => {
+    const n = a.animationName; if (!n) return;
+    if (/^wOp/.test(n)) return;
+    if (DEMO.includes(n)) { a.cancel(); return; }
+    if (HOLD[n]) a.effect.updateTiming({ iterations: HOLD[n], fill: 'forwards' });
+  });
+}
+// headlines shrink to fit their lines, so a long name never pushes the page into the buttons (the real app's rule):
+// every headline keeps the number of lines it has in the drawing, and giant words keep their height
+const oneLine = h => { const html = h.innerHTML; h.textContent = 'A'; const v = h.getBoundingClientRect().height; h.innerHTML = html; return v || 1; };
+const linesOf = h => Math.max(1, Math.round(h.getBoundingClientRect().height / oneLine(h)));
+function measureText(root) { qa(root, 'h1').forEach(h => { if (!h.dataset.lines && !h.classList.contains('wFit')) h.dataset.l0 = linesOf(h); }); }
+function fitText(root) {
+  qa(root, 'h1,.wFit').forEach(h => {
+    const maxL = +h.dataset.lines || (+h.dataset.l0 ? +h.dataset.l0 + 1 : 0), maxH = +h.dataset.maxh || 0;
+    if (!maxL && !maxH) return;
+    let fs = parseFloat(h.style.fontSize) || parseFloat(getComputedStyle(h).fontSize);
+    for (let i = 0; i < 40 && fs > 19; i++) {
+      const rc = h.getBoundingClientRect(), z = rc.width / (h.offsetWidth || 1) || 1;
+      if ((maxL && linesOf(h) > maxL) || (maxH && rc.height / z > maxH + 1)) { fs -= 1.5; h.style.fontSize = fs + 'px'; } else break;
+    }
+  });
+}
+// a headline on a second line pushes the page down: if that runs into the buttons pinned to the bottom, the page
+// shrinks a touch (everything together) so nothing is ever covered
+function fitPage(root) {
+  const pinned = [...root.children].filter(c => c.style && c.style.position === 'absolute' && c.style.bottom && !c.style.top);
+  if (!pinned.length) return;
+  const z = root.getBoundingClientRect().width / (root.offsetWidth || 390) || 1;
+  const pinTop = Math.min(...pinned.map(c => c.getBoundingClientRect().top));
+  let low = 0;
+  [...root.children].forEach(c => { if (pinned.includes(c) || getComputedStyle(c).position === 'absolute') return; const b = c.getBoundingClientRect().bottom; if (b > low) low = b; });
+  const over = (low + 8 * z - pinTop) / z;
+  if (over > 0) {
+    const H = root.offsetHeight, k = Math.max(0.8, (H - over) / H);
+    root.style.zoom = String(k); root.style.width = (390 / k) + 'px'; root.style.height = (H / k) + 'px';
+  }
+}
+WIRE.launch = () => {};
+WIRE.welcome = r => {
+  on(r, 'Let’s get started', () => show('who'));
+  on(r, 'See how it works', () => show('how'));
+  on(r, 'Sign in', () => { const l = sentList(); if (l.length) show('home'); else toast('Nothing sent from this phone yet. Make your first one.'); });
 };
-WIRE.c7ucrw = r => { on(r, 'Back', () => show('qg1sva')); on(r, 'Let’s make one', () => show('q3fjy3')); };
-WIRE.q3fjy3 = r => {
+WIRE.how = r => { on(r, 'Back', () => show('welcome')); on(r, 'Let’s get started', () => show('who')); };
+WIRE.who = r => {
   const e = E(), st = e.st;
   const inp = r.querySelector('input'); inp.value = $('who').value.trim() || 'Mum'; $('who').value = inp.value;
+  inp.maxLength = 30;
   inp.addEventListener('focus', () => inp.select());
-  const tip = txtHas(r, 'It sets the envelope');
-  inp.addEventListener('input', () => { $('who').value = inp.value; if (tip) tip.textContent = `It sets the envelope and card ${inp.value.trim() || 'they'} open${pro(inp.value) === 'they' ? '' : 's'}.`; });
-  inp.dispatchEvent(new Event('input'));
-  // Sam: no "Pick from contacts" (neither the link nor the round button); the name is just typed
-  { const h2 = qa(r, 'h2').find(x => /occasion/.test(T(x))), y0 = h2 ? h2.getBoundingClientRect().top : 0;
-    qa(r, 'button').filter(b => /Pick from contacts/.test(b.getAttribute('aria-label') || T(b))).forEach(b => b.remove());
-    // the occasion list sits at a fixed spot: move it up by what the heading moved, so the gap stays as drawn
-    const list = qa(r, 'div').find(x => x.style.position === 'absolute' && x.style.overflowY === 'auto');
-    if (h2 && list) { const rc = h2.getBoundingClientRect(), z = rc.height / (h2.offsetHeight || rc.height) || 1, dy = (y0 - rc.top) / z; if (dy > 0) list.style.top = (parseFloat(list.style.top) - dy) + 'px'; } }
+  inp.addEventListener('input', () => { $('who').value = inp.value; });
   // occasion tiles: the chosen one gets the coral edge and the tick
   const tiles = qa(r, 'button[aria-pressed]'), first = tiles.find(t => t.getAttribute('aria-pressed') === 'true');
   const tick = first && first.querySelector(':scope > div'), edge = first && first.style.borderColor;
   const sel = t => tiles.forEach(x => { const y = x === t; x.setAttribute('aria-pressed', y); x.style.borderColor = y ? edge : 'transparent'; if (y && tick) x.prepend(tick); });
-  if (!OCC_BY_NAME_KEY(st.occ)) st.occ = 'mothersday';
-  sel(tiles.find(t => OCC_BY_NAME[T(t)] === st.occ) || first);
+  if (!S.occSet || !OCC_NAME[st.occ]) { st.occ = 'mothersday'; S.occSet = true; }
+  const mine = tiles.find(t => OCC_BY_NAME[T(t)] === st.occ) || first;
+  sel(mine);
   tiles.forEach(t => on(r, t, () => { st.occ = OCC_BY_NAME[T(t)] || st.occ; sel(t); }));
-  on(r, 'Back', () => show('qg1sva'));
-  on(r, 'Next: record your message', () => { if (!inp.value.trim()) { inp.focus(); toast('Who’s it for? Add their name first.'); return; } $('who').value = inp.value.trim(); show('lckmo2'); });
+  // the list fades at the top once it has been scrolled, and the chosen tile is in view
+  const sc = r.querySelector('.wGridScroll') && r.querySelector('.wGridScroll').parentElement, fade = r.querySelector('.wTopFade');
+  if (sc) { sc.style.overscrollBehavior = 'contain'; if (fade) { fade.style.animation = 'none'; fade.style.opacity = '0'; fade.style.transition = 'opacity .25s'; sc.addEventListener('scroll', () => { fade.style.opacity = sc.scrollTop > 6 ? '1' : '0'; }, { passive: true }); }
+    if (mine && mine !== first) setTimeout(() => { sc.scrollTop = Math.max(0, mine.offsetTop - 110); }, 0); }
+  on(r, 'Back', () => show('welcome'));
+  on(r, 'Let’s record your message', () => {
+    if (!inp.value.trim()) { inp.focus(); toast('Who’s it for? Add their name first.'); return; }
+    $('who').value = inp.value.trim();
+    let ok = false; try { ok = !!localStorage.getItem('arcard-ok'); } catch {}
+    ok ? openCamera() : show('perm');
+  });
+  on(r, 'Upload a video instead', () => { $('who').value = inp.value.trim() || 'Mum'; $('uipick').click(); });
 };
-const OCC_BY_NAME_KEY = k => Object.values(OCC_BY_NAME).includes(k);
-WIRE.lckmo2 = r => {
-  on(r, 'Back', () => show('q3fjy3'));
-  on(r, 'Turn on camera and mic', () => openCamera());
-  on(r, 'Upload a video instead', () => $('uipick').click());
+WIRE.perm = r => {
+  WIRE.who(r);
+  const nm = r.querySelector('input'); if (nm) nm.disabled = true;
+  on(r, 'Sounds good', () => openCamera());
+  on(r, 'Not now', () => show('who'));
 };
 
 // ---------- camera: dottio's own camera screen (Sam chose this design, 17 Dec) ----------
@@ -317,9 +384,9 @@ function openCamera() {
   clearInterval(camTimer); camTimer = setInterval(camTick, 120); camTick();
 }
 function camReset() { clearInterval(camTimer); camui.innerHTML = ''; CV = null; }
-UI.camClosed = () => { camReset(); show('lckmo2'); };
+UI.camClosed = () => { camReset(); show('who'); };
 let ideaPage = 0;
-const camKey = s => ({ rec: 'BT03', ideas: 'BT02', cnt: 'BT01b' })[s] || 'BT01';
+const camKey = s => ({ rec: 'rec', ideas: 'ideas', cnt: 'count' })[s] || 'cam';
 function buildCam() {
   // the canvas screen for the state we're in, drawn over the live camera
   const k = camKey(camState);
@@ -328,9 +395,9 @@ function buildCam() {
   CV = { r, k };
   r.style.pointerEvents = 'none'; qa(r, 'button,[role=radiogroup] span').forEach(b => b.style.pointerEvents = 'auto');
   on(r, 'Close', () => $('cClose').click());
-  if (k === 'BT01') {
+  if (k === 'cam') {
     const tools = qa(r, 'button').filter(b => b.querySelector('span'));
-    const ideasB = tools.find(b => T(b) === 'Ideas'), timerB = tools.find(b => /\d+ s$/.test(T(b)));
+    const ideasB = tools.find(b => T(b) === 'Inspiration'), timerB = tools.find(b => /\d+ s$/.test(T(b)));
     CV.timer = timerB && timerB.lastElementChild;
     if (ideasB) ideasB.onclick = () => { buzz(6); camState = 'ideas'; buildCam(); };
     if (timerB) timerB.onclick = () => { const o = [3, 5, 10]; window.CNT = o[(o.indexOf(window.CNT) + 1) % o.length]; buzz(6); syncCam(); };
@@ -340,22 +407,36 @@ function buildCam() {
     if (me) me.onclick = () => mode('self'); if (them) them.onclick = () => mode('helper');
     on(r, 'Record', () => $('shut').click());
   }
-  if (k === 'BT01b') {
+  if (k === 'count') {
     // countdown: close, one big number, one line, Cancel
     CV.num = qa(r, 'span').find(x => x.style.fontSize === '160px');
     on(r, 'Cancel', () => $('shut').click());
   }
-  if (k === 'BT02') {
-    const L = ideaList(), cards = qa(r, 'button').filter(b => b.style.fontSize === '21px');
-    const draw = () => cards.forEach((c, i) => { c.textContent = L[(ideaPage * 3 + i) % L.length]; c.classList.remove('cv3-in'); void c.offsetWidth; c.classList.add('cv3-in'); });
-    const back = () => { buzz(6); camState = 'ready'; buildCam(); };
-    cards.forEach(c => c.onclick = back);
-    on(r, 'Shuffle ideas', () => { ideaPage++; buzz(6); draw(); });
-    const dim = r.children[1]; if (dim) { dim.style.pointerEvents = 'auto'; dim.onclick = back; }
-    const sheetEl = cards[0] && cards[0].parentElement; if (sheetEl) { sheetEl.style.pointerEvents = 'auto'; swipeDown(sheetEl, back); }
-    draw();
+  if (k === 'ideas') {
+    // three stacked cards: swipe the top one away for another (nothing to pick, nothing stays on the camera)
+    const L = ideaList();
+    const els = qa(r, 'div').filter(x => x.style.width === '310px' && x.style.height === '400px');   // back, next, front
+    const REST = els.map(x => x.getAttribute('style').match(/transform: ([^;]*)/)); const rest = [REST[0] ? REST[0][1] : 'none', REST[1] ? REST[1][1] : 'none', 'none'];
+    els.forEach(x => { x.style.animation = 'none'; x.style.touchAction = 'pan-y'; x.style.transition = 'transform .45s cubic-bezier(.34,1.3,.64,1), opacity .2s'; });
+    let roles = [2, 1, 0], n = ideaPage;   // roles[i] = which depth element i is at: 0 front, 1 next, 2 back
+    const txtOf = k2 => L[(n + k2) % L.length];
+    const draw = () => els.forEach((x, i) => { const d = roles[i]; x.style.zIndex = 3 - d; x.style.transform = rest[2 - d]; x.style.opacity = '1'; x.firstElementChild.textContent = txtOf(d); });
+    const dots = r.querySelector('span[class^="wInDot"]') && r.querySelector('span[class^="wInDot"]').parentElement;
+    const paintDots = () => { if (!dots) return; [...dots.children].forEach(d => d.style.animation = 'none'); while (dots.children.length > L.length) dots.lastElementChild.remove(); while (dots.children.length < L.length) dots.append(dots.children[1].cloneNode()); [...dots.children].forEach((d, i) => { const on_ = i === n % L.length; d.style.transition = 'width .3s cubic-bezier(.34,1.3,.64,1)'; d.style.width = on_ ? '20px' : '7px'; d.style.background = on_ ? '#FFFFFF' : 'rgba(255,255,255,.4)'; }); };
+    const next = () => { buzz(6); const fi = roles.indexOf(0); const f = els[fi]; f.style.transform = 'translateX(-440px) rotate(-18deg)'; f.style.opacity = '0'; setTimeout(() => { n++; roles = roles.map(d => (d + 2) % 3); f.style.transition = 'none'; draw(); void f.offsetWidth; f.style.transition = 'transform .45s cubic-bezier(.34,1.3,.64,1), opacity .2s'; paintDots(); ideaPage = n; }, 260); };
+    draw(); paintDots();
+    // drag the top card
+    let x0 = null, dx = 0;
+    const host = els[2] && els[2].parentElement; const frontEl = () => els[roles.indexOf(0)];
+    els.forEach(x => { x.style.pointerEvents = 'auto'; });
+    r.addEventListener('pointerdown', ev => { if (ev.target.closest('button')) return; x0 = ev.clientX; dx = 0; const f = frontEl(); f.style.transition = 'none'; try { f.setPointerCapture(ev.pointerId); } catch {} });
+    r.addEventListener('pointermove', ev => { if (x0 == null) return; dx = (ev.clientX - x0) / (r.getBoundingClientRect().width / 390); frontEl().style.transform = `translateX(${dx}px) rotate(${dx / 14}deg)`; });
+    const up = () => { if (x0 == null) return; x0 = null; const f = frontEl(); f.style.transition = 'transform .45s cubic-bezier(.34,1.3,.64,1), opacity .2s'; if (Math.abs(dx) > 70) next(); else { f.style.transform = 'none'; if (Math.abs(dx) < 4) next(); } };
+    r.addEventListener('pointerup', up); r.addEventListener('pointercancel', up);
+    on(r, 'Close', () => { buzz(6); camState = 'ready'; buildCam(); });
+    void host;
   }
-  if (k === 'BT03') {
+  if (k === 'rec') {
     on(r, 'Stop', () => $('shut').click());
     const pill = qa(r, 'span').find(x => /^\d+:\d\d$/.test(T(x)));
     CV.time = pill; CV.bar = qa(r, 'div').find(x => x.style.width === '40%');
@@ -365,7 +446,7 @@ function buildCam() {
     if (col) Object.assign(col.style, { flexDirection: 'column', gap: '10px' });
     camFlag(col || r);
   }
-  if (k === 'BT01') {
+  if (k === 'cam') {
     // before recording, only the chair tip shows here (same yellow pill, same place as while recording)
     const w = document.createElement('div');
     w.setAttribute('style', 'position: absolute; top: 112px; left: 16px; right: 16px; display: flex; justify-content: center; pointer-events: none');
@@ -390,7 +471,7 @@ function swipeDown(el, fn) {
   el.addEventListener('touchend', e => { if (y0 != null && e.changedTouches[0].clientY - y0 > 60) fn(); y0 = null; });
 }
 function syncCam() {
-  if (!CV || CV.k !== 'BT01') return;
+  if (!CV || CV.k !== 'cam') return;
   const helper = E().filmMode === 'helper';
   if (CV.me && CV.them) {
     const [on_, off] = helper ? [CV.them, CV.me] : [CV.me, CV.them];
@@ -418,12 +499,12 @@ function flagWords(t, helper) {
 function updateCam() {
   if (!CV) return;
   const helper = E().filmMode === 'helper';
-  if (CV.k === 'BT01b' && CV.num) {
+  if (CV.k === 'count' && CV.num) {
     const n = $('cnum').textContent || '';
     if (n && CV.num.dataset.n !== n) { CV.num.dataset.n = n; CV.num.textContent = n; CV.num.classList.remove('pop'); void CV.num.offsetWidth; CV.num.classList.add('pop'); }
     CV.num.style.visibility = n ? '' : 'hidden';
   }
-  if (CV.k === 'BT03') {
+  if (CV.k === 'rec') {
     const s = Math.min(30, (performance.now() - camT0) / 1000);
     if (CV.time) CV.time.lastChild.nodeValue = mmss(s);
     if (CV.bar) CV.bar.style.width = (s / 30 * 100) + '%';
@@ -431,12 +512,12 @@ function updateCam() {
   if (CV.flag) {
     let flag = cap.classList.contains('flag') ? flagWords($('cwarn').textContent, helper) : '';
     const sit = /stand up/i.test(flag);
-    if (CV.k === 'BT01' && !sit) flag = '';
+    if (CV.k === 'cam' && !sit) flag = '';
     const f = CV.flag;
     f.style.display = flag ? 'inline-flex' : 'none'; if (flag && CV.flagT.textContent !== flag) CV.flagT.textContent = flag;
     f.dataset.sit = sit ? '1' : ''; f.style.pointerEvents = sit ? 'auto' : 'none'; f.style.cursor = sit ? 'pointer' : '';
     f.style.padding = sit ? '8px 20px' : '0 18px 0 14px'; f.style.borderRadius = sit ? '24px' : '22px';
-    CV.flagWc.style.display = sit ? 'block' : 'none'; CV.flagIco.style.display = sit ? 'none' : '';
+    CV.flagWc.style.display = sit ? 'block' : 'none'; CV.flagIco.style.display = 'none';
   }
 }
 
@@ -445,24 +526,25 @@ let revV = null;
 function stopRevVideo() { if (revV) { revV.pause(); revV = null; } }
 UI.review = (blob, dur, mirror) => {
   camReset();
-  S.blob = blob; S.dur = dur || 0; S.mirror = !!mirror; S.prep = 'busy'; S.prepErr = ''; S.still = ''; S.askedSize = false;
+  S.blob = blob; S.dur = dur || 0; S.mirror = !!mirror; S.prep = 'busy'; S.prepErr = ''; S.still = ''; S.askedSize = false; S.cover = ''; S.sent = false;
+  E().setCover('');
   E().makeTwin(blob, dur);
   if (S.url) URL.revokeObjectURL(S.url);
   S.url = URL.createObjectURL(blob);
   grabStill(S.url, mirror);
-  show('BT04');
+  show('review');
 };
 function grabStill(url, mirror) {
   const v = document.createElement('video'); Object.assign(v, { src: url, muted: true, playsInline: true });
   v.onloadeddata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 3); };
   v.onseeked = () => {
-    const c = document.createElement('canvas'), k = Math.min(1, 480 / v.videoHeight); c.width = v.videoWidth * k; c.height = v.videoHeight * k;
+    const c = document.createElement('canvas'), k = Math.min(1, 640 / v.videoHeight); c.width = v.videoWidth * k; c.height = v.videoHeight * k;
     const x = c.getContext('2d'); if (mirror) { x.translate(c.width, 0); x.scale(-1, 1); } x.drawImage(v, 0, 0, c.width, c.height);
-    S.still = c.toDataURL('image/jpeg', 0.8); if (!S.dur && isFinite(v.duration)) S.dur = v.duration;
-    if (['BT05', 'BT05b', 'oz27y0'].includes(S.key)) redraw();
+    S.still = c.toDataURL('image/jpeg', 0.85); if (!S.dur && isFinite(v.duration)) S.dur = v.duration;
+    if (['ready', 'saved', 'frame', 'signin', 'pay', 'sent', 'prevopen', 'prevend'].includes(S.key)) redraw();
   };
 }
-WIRE.BT04 = r => {
+WIRE.review = r => {
   // full screen: the video plays once, "Watch again" when it ends, tap anywhere to pause
   const box = r.children[0], again = el(r, 'Watch again');
   if (box && S.url) {
@@ -482,28 +564,29 @@ WIRE.BT04 = r => {
     v.onloadedmetadata = () => { if (dur && isFinite(v.duration)) dur.textContent = mmss(v.duration); };
     play(); sync();
   } else if (again) again.style.visibility = 'hidden';
-  // the size line follows the measuring, which can finish a moment after the clip is ready
-  const sub = txtHas(r, 'Sized automatically');
-  const sizeWords = () => { const st = E().st; if (!sub || !sub.isConnected) return true; sub.textContent = st.hAuto ? `Sized automatically, so ${words().W} sees you life size.` : st.askH ? `We couldn’t measure this one, so ${words().W} sees you at average height.` : 'Sizing you up…'; return !!(st.hAuto || st.askH); };
-  if (!sizeWords()) { const t = setInterval(() => { if (sizeWords()) clearInterval(t); }, 400); }
   on(r, 'Back', () => openCamera());
   on(r, 'Retake', () => openCamera());
-  on(r, 'Use this one', () => { stopRevVideo(); show(E().st.gift === 'none' ? 'BT05' : 'mhi5sw'); });
+  on(r, 'Love it, use this', () => { stopRevVideo(); show('saved'); });
 };
 UI.prepDone = (ok, err) => {
   S.prep = ok ? 'done' : 'fail'; S.prepErr = err || '';
-  if (!ok) { if (!['q5vrb8'].includes(S.key) && S.key !== 'BT04') toast('Your video needs another go'); if (S.key === 'BT04' || S.key === 'q5vrb8') { if (S.key === 'q5vrb8') show('BT04'); errSheet(S.prepErr); } return; }
-  if (S.key === 'q5vrb8') magicDone();
+  const making = S.key === 'making' || S.key === 'making0';
+  if (!ok) { if (!making && S.key !== 'review') toast('Your video needs another go'); if (S.key === 'review' || making) { if (making) show('review'); errSheet(S.prepErr); } return; }
+  if (making) magicDone();
   if (S.waitPreview) { S.waitPreview = false; preview(); }
 };
 function preview() {
   if (S.prep === 'fail') { errSheet(S.prepErr); return; }
   if (!E().ready) { S.waitPreview = true; toast('Getting it ready. One moment…', 4000); return; }
-  S.mode = 'preview'; S.back = S.key; stopRevVideo(); E().preview();
+  S.mode = 'preview'; S.back = 'ready'; stopRevVideo(); E().preview();
 }
+WIRE.saved = r => {
+  on(r, 'Back', () => { clearTimeout(S.savedT); show('review'); });
+  clearTimeout(S.savedT); S.savedT = setTimeout(() => { if (S.key === 'saved') show('gift'); }, 3200);
+};
 
 // ---------- pick a treat ----------
-WIRE.mhi5sw = r => {
+WIRE.gift = r => {
   const e = E(), st = e.st;
   if (st.gift === 'none' || !GW[st.gift]) st.gift = 'coffee';
   if (!e.AMTS[st.amt]) st.amt = 10;
@@ -514,12 +597,12 @@ WIRE.mhi5sw = r => {
   const setA = i => { choose(amts[ai], amts[i]); ai = i; amts.forEach(b => b && (b.style.position = 'relative')); };   // keeps the Most picked tag on £10
   setG(['coffee', 'flowers', 'spa', 'dinner'].indexOf(st.gift)); setA([5, 10, 20].indexOf(+st.amt));
   // the card and the button follow the choice
-  const big = r.querySelector('img[src^="ui/img/g-"]');
-  const amtEl = qa(r, 'span').find(x => x.style.fontSize === '54px'), forEl = amtEl && amtEl.nextElementSibling;
+  const big = r.querySelector('img[src*="dottio-gift-"]');
+  const amtEl = qa(r, 'span').find(x => /^£\d+$/.test(T(x))), forEl = amtEl && amtEl.nextElementSibling;
   const fee = txtHas(r, 'to spend + '), add = el(r, 'Add the ');
   const upd = () => {
     const w = words();
-    if (big) big.src = `ui/img/g-${w.g}.svg`;
+    if (big) big.src = GIMG(w.g);
     if (amtEl) amtEl.textContent = w.amt; if (forEl) forEl.textContent = e.GIFT_FOR[w.g];
     if (fee) fee.textContent = `${w.amt} to spend + ${money(e.GIFT_FEE)} gift fee`;
     if (add) add.lastChild.nodeValue = `Add the ${w.gw[0]} for ${money(w.amtN + e.GIFT_FEE)}`;
@@ -527,196 +610,317 @@ WIRE.mhi5sw = r => {
   ['coffee', 'flowers', 'spa', 'dinner'].forEach((g, i) => on(r, gifts[i], () => { st.gift = g; setG(i); upd(); }));
   [5, 10, 20].forEach((a, i) => on(r, amts[i], () => { st.amt = a; setA(i); upd(); }));
   on(r, 'More', () => toast('More treats come with the gift card partner.'));
-  on(r, 'Back', () => show('BT04'));
-  on(r, 'No gift this time', () => { st.gift = 'none'; show('BT05'); });
-  on(r, add, () => show('0xrcvy'));
+  on(r, 'Back', () => show('review'));
+  on(r, 'No gift this time', () => { st.gift = 'none'; toFrame(); });
+  on(r, add, () => show('tuck'));
   upd();
 };
-WIRE['0xrcvy'] = r => {
-  const n = txtHas(r, 'Go and treat yourself x'), cnt = txt(r, '48 / 120');
+WIRE.tuck = r => {
+  const n = txtHas(r, 'Go and treat yourself x');
   if (n) {
-    const w = words();
-    if (!$('gnote').value) $('gnote').value = `${w.head}, ${w.W}. Go and treat yourself x`;
+    if (!S.noteSet) { $('gnote').value = 'Go and treat yourself x'; S.noteSet = true; }
     n.textContent = $('gnote').value; n.contentEditable = 'plaintext-only'; n.spellcheck = true; n.style.outline = 'none'; n.style.minHeight = '1.4em';
-    const c = () => { if (n.textContent.length > 120) n.textContent = n.textContent.slice(0, 120); $('gnote').value = n.textContent; if (cnt) cnt.textContent = `${n.textContent.length} / 120`; };
+    const c = () => { if (n.textContent.length > 120) n.textContent = n.textContent.slice(0, 120); $('gnote').value = n.textContent; };
     n.addEventListener('input', c); c();
-    const box = n.parentElement; if (box) box.onclick = () => n.focus();
-    qa(r, 'button').filter(b => /on me|Treat yourself/.test(T(b))).forEach(b => on(r, b, () => { n.textContent = (n.textContent.trim() ? n.textContent.trim() + ' ' : '') + T(b); c(); }));
+    n.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); n.blur(); } });
   }
-  on(r, 'Back', () => show('mhi5sw'));
-  on(r, 'Change the gift', () => show('mhi5sw'));
-  on(r, 'Next: anyone joining in?', () => show('BT05'));
+  on(r, 'Back', () => show('gift'));
+  on(r, 'Swap the gift', () => show('gift'));
+  on(r, 'Choose ', () => { if (n) n.blur(); toFrame(); });
+};
+
+// ---------- the frame ----------
+// the card says who it is from, so the name is asked once here (the real app knows it from sign in)
+function toFrame() { if ($('fname').value.trim()) show('frame'); else nameSheet(() => show('frame')); }
+const CARD = { w: 290, h: 420, photo: [12, 12, 266, 328], cap: 80 };
+function decoMarkup(f, w, h) {
+  if (f.id === 'plain') return '';
+  if (f.id === 'blossom') { const m = WALK.landing.match(/<svg width="290" height="420"[^>]*>([\s\S]*?)<\/svg>/); return m ? m[1] : ''; }
+  if (f.id === 'sunny') { const m = WALK.landing.match(/<svg width="290" height="420"[^>]*>([\s\S]*?)<\/svg>/); return m ? m[1].split('#F6B9C9').join('#FDD36A').split('#FDB52F').join('#F2475F') : ''; }
+  return decoSlice(f, w, h);
+}
+const loadImg = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+// the card as a picture (what shows in the chat and on Mum's first screen)
+async function makeCoverCard() {
+  const f = frOf(S.fr), w = words(), K = 2, W = CARD.w * K, H = CARD.h * K;
+  try { await Promise.all([document.fonts.load("800 38px 'Bricolage Grotesque'"), document.fonts.load("500 28px 'DM Sans'")]); } catch {}
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.fillStyle = '#FFFCF8'; x.fillRect(0, 0, W, H);
+  const rr = (X, Y, A, B, R) => { x.beginPath(); x.roundRect(X * K, Y * K, A * K, B * K, R * K); };
+  rr(0, 0, CARD.w, CARD.h, 28); x.fillStyle = f.bg; x.fill(); x.save(); rr(0, 0, CARD.w, CARD.h, 28); x.clip();
+  const deco = decoMarkup(f, CARD.w, CARD.h);
+  if (deco) { const im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${CARD.w} ${CARD.h}">${deco}</svg>`)); if (im) x.drawImage(im, 0, 0, W, H); }
+  x.restore();
+  const [px, py, pw, ph] = CARD.photo; rr(px, py, pw, ph, 18); x.fillStyle = '#2B1A3A'; x.fill();
+  const still = S.still && await loadImg(S.still);
+  if (still) { x.save(); rr(px, py, pw, ph, 18); x.clip(); const s = Math.max(pw * K / still.width, ph * K / still.height), dx = (pw * K - still.width * s) * 0.5, dy = (ph * K - still.height * s) * 0.3; x.drawImage(still, px * K + dx, py * K + dy, still.width * s, still.height * s); x.restore(); }
+  x.beginPath(); x.arc((px + pw / 2) * K, (py + ph / 2) * K, 29 * K, 0, 7); x.fillStyle = 'rgba(255,255,255,.92)'; x.fill();
+  x.beginPath(); const cx = (px + pw / 2) * K + 2 * K, cy = (py + ph / 2) * K; x.moveTo(cx - 7 * K, cy - 10 * K); x.lineTo(cx + 10 * K, cy); x.lineTo(cx - 7 * K, cy + 10 * K); x.closePath(); x.fillStyle = '#2B1A3A'; x.fill();
+  const capY = (py + ph) * K, title = S.head || `${w.head}, ${w.W}`;
+  x.fillStyle = '#2B1A3A'; x.textBaseline = 'alphabetic';
+  let fs = 19 * K; x.font = `800 ${fs}px 'Bricolage Grotesque', sans-serif`;
+  const maxw = (CARD.w - 24 - 16) * K; while (x.measureText(title).width > maxw && fs > 12 * K) { fs -= K; x.font = `800 ${fs}px 'Bricolage Grotesque', sans-serif`; }
+  const mid = capY + (CARD.cap * K) / 2; x.fillText(title, (px + 8) * K, mid - 2 * K);
+  x.font = `500 ${14 * K}px 'DM Sans', sans-serif`; x.fillStyle = f.sub; x.fillText(`from ${w.M}`, (px + 8) * K, mid + 18 * K);
+  const url = c.toDataURL('image/jpeg', 0.88); S.cover = url; E().setCover(url); return url;
+}
+WIRE.frame = r => {
+  const e = E(), track = r.querySelector('.wTrack'); if (!track) return;
+  track.style.animation = 'none';
+  const cards = [...track.children]; cards.slice(4).forEach(c => c.remove()); cards.length = 4;
+  const STEP = 304; cards.forEach((c, i) => { c.style.left = (i * STEP) + 'px'; });
+  const dotsBox = track.nextElementSibling, dots = [...dotsBox.children];
+  dots.forEach(d => { d.style.animation = 'none'; d.style.transition = 'width .35s cubic-bezier(.32,.72,0,1), background .35s'; });
+  let idx = Math.max(0, FR.findIndex(f => f.id === S.fr));
+  const paint = animate => {
+    track.style.transition = animate ? 'transform .5s cubic-bezier(.32,.72,0,1)' : 'none'; track.style.transform = `translateX(${-idx * STEP}px)`;
+    dots.forEach((d, i) => { d.style.width = i === idx ? '20px' : '7px'; d.style.background = i === idx ? '#2B1A3A' : '#D9D2DE'; });
+  };
+  paint(false);
+  const hit = document.createElement('div'); hit.setAttribute('style', 'position:absolute;left:0;right:0;top:186px;height:452px;touch-action:pan-y;cursor:grab');
+  r.append(hit);
+  let x0 = null, t0 = 0, dx = 0, moved = false;
+  const rect = () => r.getBoundingClientRect(), sc = () => rect().width / 390;
+  hit.addEventListener('pointerdown', ev => { x0 = ev.clientX; t0 = performance.now(); dx = 0; moved = false; hit.setPointerCapture(ev.pointerId); track.style.transition = 'none'; });
+  hit.addEventListener('pointermove', ev => { if (x0 == null) return; dx = (ev.clientX - x0) / sc(); if (Math.abs(dx) > 6) moved = true; const edge = (idx === 0 && dx > 0) || (idx === 3 && dx < 0) ? 0.35 : 1; track.style.transform = `translateX(${-idx * STEP + dx * edge}px)`; });
+  const end = ev => {
+    if (x0 == null) return; const v = dx / Math.max(1, performance.now() - t0);
+    if (!moved) { const rx = (ev.clientX - rect().left) / sc(); if (rx < 50 && idx > 0) idx--; else if (rx > 340 && idx < 3) idx++; else if (ev.target && 0) {} }
+    else if ((dx < -60 || v < -0.4) && idx < 3) idx++; else if ((dx > 60 || v > 0.4) && idx > 0) idx--;
+    x0 = null; buzz(5); paint(true);
+  };
+  hit.addEventListener('pointerup', end); hit.addEventListener('pointercancel', end);
+  // the words on the card can be changed with the pencil
+  cards.forEach((c, i) => {
+    const pen = c.querySelector('[aria-label="Edit the words"]'), t = pen && pen.previousElementSibling && pen.previousElementSibling.firstElementChild;
+    if (!pen || !t) return;
+    pen.style.cursor = 'pointer'; pen.style.pointerEvents = 'auto';
+    pen.addEventListener('pointerup', ev => { ev.stopPropagation(); if (i !== idx) return; t.contentEditable = 'plaintext-only'; t.style.outline = 'none'; t.focus(); const g = getSelection(), rg = document.createRange(); rg.selectNodeContents(t); g.removeAllRanges(); g.addRange(rg); hit.style.pointerEvents = 'none'; });
+    const done = () => { t.contentEditable = 'false'; hit.style.pointerEvents = ''; const v = t.textContent.trim().slice(0, 60); S.head = v && v !== `${words().head}, ${words().W}` ? v : null; cards.forEach(o => { const ot = o.querySelector('[aria-label="Edit the words"]').previousElementSibling.firstElementChild; if (ot !== t) ot.textContent = v || `${words().head}, ${words().W}`; }); };
+    t.addEventListener('blur', done); t.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); t.blur(); } });
+  });
+  on(r, 'Back', () => show(words().has ? 'tuck' : 'gift'));
+  on(r, 'This one’s perfect', async b => { S.fr = FR[idx].id; e.st.fr = S.fr; b.disabled = true; await makeCoverCard(); show('ready'); });
 };
 
 // ---------- ready ----------
-WIRE.BT05 = r => {
+WIRE.ready = r => {
   const w = words(), e = E();
-  on(r, 'Back', () => show(w.has ? '0xrcvy' : 'mhi5sw'));
-  on(r, 'See it in my room', () => preview());
-  const row = txtHas(r, `${w.amt} ${w.gw[0]} for`) || txtHas(r, 'coffee for');
-  const box = row && row.parentElement;
-  if (box) {
-    if (!w.has) { const im = box.querySelector('img'); if (im) im.src = 'ui/img/g-coffee.svg'; row.textContent = `Add a treat for ${w.W}`; const ch = txt(box, 'Change'); if (ch) ch.textContent = 'Add'; }
-    box.style.cursor = 'pointer'; box.onclick = () => { if (!w.has) { e.st.gift = 'coffee'; e.st.amt = 10; } show('mhi5sw'); };
+  on(r, 'Back', () => show('frame'));
+  on(r, 'Change frame', () => show('frame'));
+  on(r, 'Preview it first', () => show('prevopen'));
+  const q = txtHas(r, '“Go and treat yourself x”'); if (q) q.textContent = w.note ? `“${w.note}”` : 'No note added';
+  const pay = el(r, 'Pay ');
+  if (pay) on(r, pay, () => toPay());
+  const blk = qa(r, 'div').find(x => x.style.top === '422px');
+  if (blk && w.has) {
+    on(r, 'Change gift', () => show('gift'));
+    on(r, 'Edit note', () => show('tuck'));
+  } else if (blk) {
+    const a = el(r, 'Change gift'), st = a && a.getAttribute('style');
+    blk.innerHTML = `<div style="display:flex;align-items:center;gap:14px"><div style="flex:1;display:flex;flex-direction:column;gap:4px"><span style="font-family:'Bricolage Grotesque','Figtree',sans-serif;font-size:18px;font-weight:800;color:#2B1A3A">Add a treat for ${w.W}</span><span style="font-size:15px;color:#2B1A3A;line-height:1.3">Optional. Coffee, flowers and more.</span></div></div><div style="display:flex;gap:8px;margin-top:12px"><a href="#" style="${st}">Add a gift</a></div>`;
+    on(r, 'Add a gift', () => { e.st.gift = 'coffee'; e.st.amt = e.st.amt || 10; show('gift'); });
   }
-  const pay = el(r, 'Pay ');
-  if (pay) { pay.lastChild.nodeValue = `Pay ${money(w.has ? w.amtN + e.GIFT_FEE : e.PRICE)}`; on(r, pay, () => toPay()); }
-  const note = txtHas(r, 'Your dottio is included'); if (note && !w.has) note.textContent = 'Sent straight away.';
 };
-WIRE.BT05b = r => {
-  const w = words(), e = E();
-  on(r, 'Back', () => show('mhi5sw'));
-  on(r, 'See it in my room', () => preview());
-  const row = txtHas(r, 'Add a treat for');
-  const box = row && row.parentElement;
-  if (box) { box.style.cursor = 'pointer'; box.onclick = () => { buzz(6); e.st.gift = 'coffee'; e.st.amt = 10; show('mhi5sw'); }; }
-  const pay = el(r, 'Pay ');
-  if (pay) { pay.lastChild.nodeValue = `Pay ${money(e.PRICE)}`; on(r, pay, () => toPay()); }
+function toPay() { if (!S.signed) show('signin'); else show('pay'); }
+// the sheets that slide over Ready: tap the dimmed page above to go back
+function overSheet(r) {
+  const sheetEl = r.querySelector('.wSheetUp'), dim = r.querySelector('.wDimIn');
+  if (dim) { dim.style.cursor = 'pointer'; dim.onclick = () => show('ready'); }
+  if (sheetEl) swipeDown(sheetEl, () => show('ready'));
+}
+WIRE.signin = r => {
+  overSheet(r);
+  // test stand-in: the real app signs in with Apple, Google or an email link
+  ['Continue with Apple', 'Continue with Google', 'Email me a link'].forEach(t => on(r, t, () => { S.signed = true; show('pay'); }));
 };
-function toPay() { if (!$('fname').value.trim()) { nameSheet(() => show('fq1l4v')); return; } show('fq1l4v'); }
-WIRE.fq1l4v = r => {
+WIRE.pay = r => {
+  overSheet(r);
   const w = words();
   if (!w.has) {
-    [txtHas(r, `${w.amt} ${w.gw[0]} for`) || txtHas(r, 'coffee for'), txt(r, 'Gift service')].forEach(x => { const row = x && x.closest('div'); if (row) row.style.display = 'none'; });
-    const t = txtHas(r, 'The gift is bought when you pay'); if (t) t.textContent = 'Prices to be confirmed.';
+    ['Gift fee'].forEach(t => { const x = txt(r, t), row = x && x.parentElement; if (row) row.style.display = 'none'; });
+    const g = txtHas(r, 'coffee for') || txtHas(r, 'for ' + w.W); const row = g && g.parentElement; if (row && /£/.test(row.textContent) && !/Total|Your dottio/.test(row.textContent)) row.style.display = 'none';
+    const t = txtHas(r, 'The gift is bought'); if (t) t.textContent = 'One payment.';
   }
-  const pay = el(r, 'Pay with Apple Pay');
-  if (pay && android) pay.lastChild.nodeValue = 'Pay with Google Pay';
-  const sub = txtHas(r, 'Google Pay on Android'); if (sub) sub.textContent = 'Test only. Nothing is charged.';
-  on(r, pay, () => { buzz([10, 40, 10]); show('q5vrb8'); });
-  // tapping above the sheet goes back
-  const back = r.firstElementChild; if (back) back.onclick = e => { if (e.target === back) show('BT05'); };
-  const av = qa(r, 'span,div').find(x => x.childElementCount === 0 && x.textContent.length === 1 && x.textContent === (w.M[0] || '').toUpperCase());
-  void av;
+  const pay = el(r, 'Pay with ');
+  if (pay && !android) pay.lastChild.nodeValue = 'Pay with Apple Pay';
+  on(r, pay, () => { buzz([10, 40, 10]); show(w.has ? 'making' : 'making0'); });
 };
 let magicT = 0;
-WIRE.q5vrb8 = r => {
-  const w = words();
-  if (!w.has) { const im = r.querySelector('img[src$="loader.webp"]'); if (im) im.src = 'ui/img/loader-nogift.webp'; const g = txt(r, '✓ Gift'); if (g) g.style.display = 'none'; }
+WIRE.making = r => {
   clearTimeout(magicT); S.magicAt = performance.now();
   magicT = setTimeout(() => { if (S.prep === 'done') magicDone(); }, 2600);
 };
-function magicDone() { if (S.key !== 'q5vrb8') return; if (performance.now() - S.magicAt < 2500) return; show('oz27y0'); }
-WIRE.oz27y0 = r => {
+WIRE.making0 = WIRE.making;
+function magicDone() { if (S.key !== 'making' && S.key !== 'making0') return; if (performance.now() - S.magicAt < 2500) return; show('sent'); }
+const sentList = () => { try { return JSON.parse(localStorage.getItem('arcard-sent') || '[]'); } catch { return []; } };
+function saveSent() {
+  const w = words(), e = E(); let l = sentList();
+  l = l.filter(x => x.code !== (e.giftCode || '') || !x.code);
+  l.unshift({ who: w.who || 'Them', occ: e.st.occ, gift: w.has ? w.g : '', amt: w.has ? w.amtN : 0, t: Date.now(), code: e.giftCode || '' });
+  try { localStorage.setItem('arcard-sent', JSON.stringify(l.slice(0, 20))); } catch {}
+}
+WIRE.sent = r => {
   const send = el(r, 'Send to ');
   on(r, send, async () => { S.sent = false; await E().sendCard(); });
   if (S.sent && send) send.lastChild.nodeValue = 'Send it again';
   on(r, 'Remind me', () => toast('Reminders come later.'));
-  on(r, 'Close', () => show('BT05'));
+  on(r, 'Close', () => show('home'));
 };
-UI.sent = () => { S.sent = true; if (S.key === 'oz27y0') redraw(); toast(`Sent. We’ll tell you when ${words().W} opens it.`, 3500); };
+UI.sent = () => { if (!S.sent) saveSent(); S.sent = true; if (S.key === 'sent') redraw(); toast(`Sent. We’ll tell you when ${words().W} opens it.`, 3500); };
+function newSend(who, occ) {
+  const e = E(); S.prep = 'idle'; S.sent = false; S.head = null; S.noteSet = false; S.cover = ''; S.still = ''; S.fr = 'blossom'; e.st.fr = 'blossom'; $('gnote').value = '';
+  e.st.gift = 'coffee'; e.st.amt = 10; if (who) $('who').value = who; if (occ) { e.st.occ = occ; S.occSet = true; }
+  show('who');
+}
+const MASCOT = { mothersday: 'm-mothers-day', fathersday: 'm-fatehrs-day', birthday: 'm-birthday', bigbirthday: 'm-birthday', thanks: 'm-heart', treat: 'm-gift-card', anniversary: 'm-heart', wedding: 'm-celebrate', newbaby: 'm-happy', christmas: 'm-celebrate', getwell: 'm-heart', toughweek: 'm-heart', newhome: 'm-happy', justbecause: 'm-wave', congrats: 'm-celebrate' };
+WIRE.home = r => {
+  const l = sentList(), cur = l[0], rest = l.slice(1);
+  const when = t => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const clock = t => new Date(t).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(' ', '');
+  const gl = x => x.gift ? `£${x.amt} ${GW[x.gift][0]}` : 'No gift';
+  const card = qa(r, 'div').find(x => x.style.margin === '12px 20px 0px' || /^12px 20px 0/.test(x.style.margin || ''));
+  if (card && cur) {
+    const rows = [...card.children];
+    const hdr = rows[0], r1 = rows[1], r2 = rows[2], r3 = rows[3], btn = rows[4];
+    const img = hdr.querySelector('img'); if (img) img.src = `ui/img/w/${MASCOT[cur.occ] || 'm-wave'}.svg`;
+    const col = hdr.children[1], t1 = col && col.children[0], t2 = col && col.children[1]; if (t1) t1.textContent = `${cur.who}, ${OCC_NAME[cur.occ] || ''}`; if (t2) t2.textContent = gl(cur);
+    const s1 = r1.querySelectorAll('span'); s1[0].textContent = 'Sent'; s1[1].textContent = `${when(cur.t)} ${clock(cur.t)}`;
+    const s3 = r3.querySelectorAll('span'); s3[1].textContent = `Waiting for ${cur.who} to open it`; s3[2].textContent = '';
+    r2.remove(); btn.remove();
+    const again = document.createElement('button'); again.type = 'button'; again.className = 'wAgain';
+    again.setAttribute('style', 'height:48px;border-radius:24px;border:none;background:#FDB52F;color:#2B1A3A;font:700 16px "DM Sans",system-ui,sans-serif;margin-top:8px'); again.textContent = 'Send another';
+    again.onclick = () => { buzz(); newSend(cur.who, cur.occ); }; card.append(again);
+  } else if (card) card.remove();
+  // earlier ones
+  const earlyHead = qa(r, 'h2').find(h => T(h) === 'Earlier'), list = earlyHead && earlyHead.parentElement.nextElementSibling;
+  if (list) {
+    const tpl = list.children[0];
+    [...list.children].slice(1).forEach(c => c.remove());
+    if (!rest.length) { earlyHead.parentElement.remove(); list.remove(); }
+    else rest.forEach((x, i) => {
+      const row = i ? tpl.cloneNode(true) : tpl; if (i) list.append(row);
+      const im = row.querySelector('img'); if (im) im.src = `ui/img/w/${MASCOT[x.occ] || 'm-wave'}.svg`;
+      const sp = row.querySelectorAll('span'); sp[0].textContent = `${x.who}, ${OCC_NAME[x.occ] || ''}`; sp[1].textContent = `Sent ${when(x.t)}`;
+      const b = row.querySelector('button'); if (b) b.onclick = () => { buzz(); newSend(x.who, x.occ); };
+    });
+  }
+  on(r, 'Notifications', () => toast('Nothing new yet.'));
+  on(r, 'Your account', () => toast('Accounts come with the real app.'));
+  on(r, 'Make a new dottio', () => newSend());
+  on(r, 'Received', () => toast('Messages sent to you will show up here.'));
+};
 
 // upload a video instead of recording
 const up = Object.assign(document.createElement('input'), { type: 'file', accept: 'video/*', id: 'uipick', hidden: true });
 document.body.append(up);
 up.onchange = () => { const f = up.files[0]; up.value = ''; if (f) UI.review(f, 0, false); };
 
+// ---------- the preview of what Mum sees ----------
+WIRE.prevopen = r => {
+  on(r, 'Open my message', () => preview());
+  on(r, 'Watch without the camera', () => { if (S.prep === 'fail') return errSheet(S.prepErr); if (!E().ready) return toast('Getting it ready. One moment…', 3000); S.mode = 'preview'; S.back = 'ready'; watch(); });
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'uiback'; x.setAttribute('aria-label', 'Back'); x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
+  x.style.top = '112px'; x.onclick = () => { S.mode = 'send'; show('ready'); }; r.append(x);
+};
+WIRE.prevend = r => {
+  on(r, 'Looks good, back to send', () => { S.mode = 'send'; show('ready'); });
+  on(r, 'Record it again', () => { S.mode = 'send'; openCamera(); });
+  on(r, 'Close', () => { S.mode = 'send'; show('ready'); });
+  const snd = el(r, 'Sound'); if (snd) snd.remove();
+};
+
 // ---------- receiving ----------
-WIRE.fbpm56 = r => {
-  // one sender: one avatar
-  const av = qa(r, 'span,div').filter(x => x.childElementCount === 0 && /^[A-Z]$/.test(x.textContent));
-  av.slice(1).forEach(x => x.remove());
-  const w = words();
-  if (!w.who) { const f = txtHas(r, 'For '); if (f && !f.textContent.trim()) f.remove(); }
-  const go = el(r, 'Turn on camera');
+WIRE.landing = r => {
+  // Mum's first screen: the card the sender chose, as a picture
+  const card = qa(r, 'div').find(x => x.style.width === '290px' && x.style.height === '420px');
+  const cv = E().coverURL;
+  if (card && cv && S.mode === 'recv') { card.innerHTML = ''; card.style.padding = '0'; card.style.background = 'transparent'; card.style.display = 'block'; const im = new Image(); im.src = cv; im.alt = ''; im.style.cssText = 'width:100%;height:100%;display:block;border-radius:28px'; card.append(im); }
+  const go = el(r, 'Open my message');
   if (S.recvLoading) { go.disabled = true; go.lastChild.nodeValue = S.recvMsg || 'Getting it ready…'; go.style.opacity = '.6'; }
   on(r, go, () => { if (S.recvLoading) { if (S.recvMsg) location.reload(); return; } stage.hidden = true; E().open(); });
   on(r, 'Watch without the camera', () => watch());
-  if (S.mode === 'preview') {
-    const x = document.createElement('button'); x.type = 'button'; x.className = 'uiback'; x.setAttribute('aria-label', 'Back'); x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
-    x.onclick = () => { S.mode = 'send'; show(S.back || 'BT05'); }; r.append(x);
-  }
 };
-UI.recvOpen = () => { S.recvLoading = false; if (S.mode === 'preview') { stage.hidden = true; E().open(); return; } show('fbpm56'); };
+UI.recvOpen = () => { S.recvLoading = false; if (S.mode === 'preview') { stage.hidden = true; E().open(); return; } S.fr = E().st.fr || 'blossom'; show('landing'); };
 UI.noAR = () => { toast('This phone can’t put them in your room, so here they are on screen.', 4000); setTimeout(watch, 800); };
-UI.arEnded = () => { arStop(); if (S.watchNext) { S.watchNext = false; watch(); return; } if (S.mode === 'preview') { S.mode = 'send'; if (S.again) { S.again = false; openCamera(); } else show(S.back || 'BT05'); return; } show('fbpm56'); };
-UI.thanks = () => { arStop(); const wv = $('watch'); wv.hidden = true; show('g6sajz'); };
-WIRE.g6sajz = r => {
+UI.arEnded = () => { arStop(); if (S.watchNext) { S.watchNext = false; watch(); return; } if (S.mode === 'preview') { show('prevend'); return; } show('landing'); };
+UI.thanks = () => { arStop(); clearInterval(S.wt); const wv = $('watch'); wv.hidden = true; wv.querySelectorAll('.uihost').forEach(h => h.remove()); if (S.mode === 'preview') show('prevend'); else show('thanks'); };
+WIRE.thanks = r => {
   const w = words(), e = E();
-  if (!w.has) { const g = txtHas(r, 'coffee gift') || txtHas(r, ' gift'); const card = g && g.closest('div[style*="border-radius"]'); if (card) card.style.display = 'none'; }
+  if (!w.has) {
+    const c = el(r, 'Copy'); let n = c; while (n && n.parentElement && !(n.style.borderRadius && n.querySelector('button') && n.offsetHeight > 120)) n = n.parentElement;
+    const card = c && c.closest('div[style*="border-radius"]'); const up = card && card.parentElement && /border-radius/.test(card.parentElement.getAttribute('style') || '') ? card.parentElement : card; if (up) up.style.display = 'none';
+    ['Add to wallet', 'Where to use it'].forEach(t => { const b = el(r, t); if (b) b.style.display = 'none'; });
+  }
   on(r, 'Copy', () => { navigator.clipboard && navigator.clipboard.writeText(e.giftCode || ''); toast('Code copied'); });
   on(r, 'Add to wallet', () => toast('Adding to your wallet comes later.'));
-  on(r, 'Where to use it', () => { S.whereBack = 'g6sajz'; show('qigfmg'); });
-  on(r, 'Say thank you', async () => { const t = `Thank you ${w.M}! I loved my dottio x`; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); } } catch {} });
+  on(r, 'Where to use it', () => { S.whereBack = 'thanks'; show('qigfmg'); });
+  on(r, 'Say thank you', () => show('saythanks'));
   on(r, 'Save the video', () => { const b = $('tSave'); if (b && !b.hidden) b.click(); else { const src = e.video && e.video.src; if (!src) return toast('Nothing to save yet.'); const a = Object.assign(document.createElement('a'), { href: src, download: 'dottio.webm' }); a.click(); } });
   on(r, 'Watch again', () => watch());
-  on(r, 'Send one back', () => { location.href = location.pathname + '?v=96' + (FREE ? '&free=1' : ''); });
-  on(r, 'Close', () => { if (S.mode === 'preview') { S.mode = 'send'; show(S.back || 'BT05'); } else show('fbpm56'); });
+  on(r, 'Send one back', () => { location.href = location.pathname + '?v=104' + (FREE ? '&free=1' : ''); });
+  on(r, 'Close', () => show('landing'));
+};
+WIRE.saythanks = r => {
+  const w = words();
+  on(r, 'Close', () => show('thanks'));
+  const share = async t => { try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); } } catch {} };
+  qa(r, 'div').filter(x => x.childElementCount === 0 && ['Love it', 'Thank you!'].includes(T(x))).forEach(p => { p.style.cursor = 'pointer'; p.onclick = () => { buzz(); share(T(p) === 'Love it' ? `Love it ${w.M}! Thank you x` : `Thank you ${w.M}! I loved my dottio x`); }; });
+  const rec = qa(r, 'span').find(x => x.style.width === '84px'); if (rec) { rec.style.cursor = 'pointer'; rec.onclick = () => toast('Thank-you videos come later. The quick replies work now.'); }
 };
 WIRE.qigfmg = r => {
-  const back = () => S.whereBack === 'ar' ? arShow('h2bd78') : show(S.whereBack || 'g6sajz');
+  const back = () => S.whereBack === 'ar' ? arShow('open') : show(S.whereBack || 'thanks');
   on(r, 'Back', back); on(r, 'Back to my gift', back);
   const [a, b] = [el(r, 'Near me'), el(r, 'A to Z')];
   on(r, a, () => choose(b, a)); on(r, b, () => choose(a, b));
   const inp = r.querySelector('input'); if (inp) inp.readOnly = true;
 };
 
-// watch without the camera: the person plays on screen with the in-room controls
+// watch without the camera: the person plays on screen (the walkthrough's preview chrome: close, sound, progress)
 function watch() {
   stage.hidden = true; E().watch();
   const wv = $('watch'); wv.classList.add('uiw');
   wv.querySelectorAll('.art').forEach(x => x.remove());
   const host = document.createElement('div'); host.className = 'uihost'; wv.append(host);
-  const r = mount(host, 'bjcb2b'); r.style.background = 'transparent'; photos(r); fill(r); arCommon(r, true); oneLine(r);
+  const r = mount(host, 'prev'); r.style.background = 'transparent'; photos(r); fill(r);
   const v = $('wv');
-  on(r, 'Play again', () => { v.currentTime = 0; v.play().catch(() => {}); });
-  on(r, 'Pause', () => { if (v.paused) v.play().catch(() => {}); else v.pause(); });
-  on(r, 'Close', () => { v.pause(); wv.hidden = true; host.remove(); if (S.mode === 'preview') { S.mode = 'send'; show(S.back || 'BT05'); } else show('fbpm56'); });
-  on(r, 'More', () => toast('Moving and resizing work in the room.'));
-  clearInterval(S.wt); S.wt = setInterval(() => { if (wv.hidden) { clearInterval(S.wt); host.remove(); return; } progress(r, v); }, 200);
+  const bar = r.querySelector('div[style*="width: 55%"]');
+  const snd = qa(r, 'button').find(b => /^Sound/.test(b.getAttribute('aria-label') || ''));
+  if (snd) snd.onclick = () => { buzz(6); v.muted = !v.muted; snd.style.opacity = v.muted ? '.5' : ''; };
+  const end = () => { clearInterval(S.wt); v.pause(); wv.hidden = true; host.remove(); if (S.mode === 'preview') show('prevend'); else show('landing'); };
+  on(r, 'Close', end);
+  clearInterval(S.wt); S.wt = setInterval(() => { if (wv.hidden) { clearInterval(S.wt); host.remove(); return; } if (bar && v.duration) bar.style.width = Math.min(100, v.currentTime / v.duration * 100) + '%'; }, 200);
 }
 
 // ---------- in the room (inside the AR overlay, so it shows over the camera) ----------
 const ov = $('ov'), arui = $('arui');
 let arKey = '', arTimer = 0, arSub = '', hideProblemUntil = 0;
 function arStop() { clearInterval(arTimer); arTimer = 0; arKey = ''; arui.innerHTML = ''; }
-function arCommon(r, watching) {
+function arCommon(r) {
   if (r.dataset.key !== 'qigfmg') r.style.background = 'transparent';
   photos(r);
-  const q = txtHas(r, '“'); if (q && q.closest('span')) q.closest('span').style.display = 'none';   // no captions yet
-  on(r, 'Captions', () => toast('Captions come later.'));
-  if (!watching) {
-    on(r, 'Close', () => E().exitAR());
-    on(r, 'Play again', () => { unmute(); $('bAgain').click(); });
-    on(r, 'Pause', () => { unmute(); E().pause(); });
-    on(r, 'More', () => moreSheet());
-    on(r, 'Watch without the camera', () => { S.watchNext = true; E().exitAR(); });
-    on(r, 'Watch without camera', () => { S.watchNext = true; E().exitAR(); });
-  }
+  const sound = qa(r, 'button').find(b => /^Sound/.test(b.getAttribute('aria-label') || ''));
+  if (sound) sound.onclick = () => { buzz(6); if (!$('bUnmute').hidden) $('bUnmute').click(); else $('bSound').click(); };
+  on(r, 'Close', () => E().exitAR());
+  const grad = r.children[0]; if (grad && !grad.querySelector('button')) grad.style.pointerEvents = 'none';
 }
 const unmute = () => { const b = $('bUnmute'); if (b && !b.hidden) b.click(); };
-function progress(r, v) {
-  if (!v) return;
-  const segs = r.querySelector('.uisegs'); if (!segs) return;
-  const tr = E().trim, a = v === $('wv') ? 0 : (tr ? tr.tin : 0), b = v === $('wv') ? (v.duration || 1) : (tr ? tr.tout : v.duration || 1);
-  segs.firstElementChild.firstElementChild.style.width = Math.max(0, Math.min(100, (v.currentTime - a) / (b - a) * 100)) + '%';
-}
-// one person: one progress line instead of three
-function oneLine(r) {
-  const segs = qa(r, 'div').find(x => x.childElementCount === 3 && [...x.children].every(c => c.childElementCount === 1 && !T(c)));
-  if (segs) { segs.classList.add('uisegs'); [...segs.children].slice(1).forEach(c => c.remove()); segs.firstElementChild.firstElementChild.style.width = '0%'; }
+function arProgress(r) {
+  const bar = r.querySelector('div[style*="width: 55%"]'); if (!bar) return;
+  const v = E().video, tr = E().trim; if (!v) return;
+  const a = tr ? tr.tin : 0, b = tr ? tr.tout : (v.duration || 1);
+  bar.style.width = Math.max(0, Math.min(100, (v.currentTime - a) / Math.max(0.1, b - a) * 100)) + '%';
 }
 function arShow(key) {
   arKey = key; const r = mount(arui, key); fill(r); arCommon(r);
-  if (key === 'bjcb2b') oneLine(r);
-  if (key === 'rlx1uc') {
-    // the real envelope is on the floor in 3D, so the drawn one and its label go
-    qa(r, 'div').filter(x => /perspective/.test(x.style.transform) || (x.style.top === '616px')).forEach(x => x.remove());
+  if (key === 'waiting') {
+    // the real envelope is on the floor in 3D, so the drawn one and its ring go
+    qa(r, '.wEnvBob, .wRing').forEach(x => x.remove());
   }
-  if (key === 'h2bd78') {
-    const w = words(), n = txtHas(r, 'Go and treat yourself x');
-    if (n) { if (w.note) n.textContent = w.note; else (n.closest('div[style*="border-radius"]') || n).style.display = 'none'; }
-    on(r, 'Copy', () => { $('gCopy').click(); toast('Code copied'); });
-    on(r, 'Show at the till', b => { const till = b.dataset.till !== '1'; b.dataset.till = till ? '1' : ''; b.lastChild.nodeValue = till ? 'Done' : 'Show at the till'; const c = txt(r, E().giftCode || 'DEMO-0000'); if (c) c.style.fontSize = till ? '30px' : ''; });
-    on(r, 'Add to wallet', () => toast('Adding to your wallet comes later.'));
-    const sw = txt(r, 'See where'); if (sw) on(r, sw, () => { S.whereBack = 'ar'; arShow('qigfmg'); });
-    on(r, 'Back to the room', () => { $('gClose').click(); arKey = ''; });
-    on(r, 'Close', () => { $('gClose').click(); arKey = ''; });
-    if (!w.has) { const card = txtHas(r, 'To spend'); void card; }
-  }
+  if (key === 'open') openGift(r);
   if (key === 'qigfmg') WIRE.qigfmg(r);
-  if (key === 'h2bd78' || key === 'qigfmg') r.style.pointerEvents = 'auto';   // full panels
-  if (key === 'BT07' || key === 'BT07b') {
+  if (key === 'open' || key === 'qigfmg') r.style.pointerEvents = 'auto';   // full panels
+  if (key === 'find' || key === 'BT07b') {
     // no taps, no buttons: the words follow what the room needs, then they just appear
     const me = S.mode === 'preview' ? 'You' : words().M;
     const h = qa(r, 'span').find(x => x.style.fontSize === '24px'), sub = qa(r, 'span').find(x => x.style.fontSize === '15px');
@@ -726,16 +930,45 @@ function arShow(key) {
     if (h) h.textContent = pr ? pr[1] : 'Hold your phone up, like taking a photo';
     if (sub) sub.textContent = pr ? pr[2].replace(/\bSam\b/g, me === 'You' ? 'you' : me).replace(/ A clear patch.*$/, '') : `${me} ${me === 'You' ? 'appear' : 'appears'} in a moment. No tapping needed.`;
   }
-  if (key === 'BT06' || key === 'BT08') {
-    const snd = qa(r, 'button').find(b => /^Sound/.test(b.getAttribute('aria-label') || ''));
-    if (snd) snd.onclick = () => { buzz(6); if (!$('bUnmute').hidden) $('bUnmute').click(); else $('bSound').click(); };
-    const grad = r.children[0]; if (grad && !grad.querySelector('button')) grad.style.pointerEvents = 'none';
+  if (key === 'play' || key === 'playrec') {
+    const rec = qa(r, 'span').find(x => /^(Record|Stop)$/.test(T(x))), box = rec && rec.parentElement;
+    if (box) {
+      if ($('bRec').hidden && !ov.classList.contains('rec')) box.style.display = 'none';
+      else { box.style.cursor = 'pointer'; box.style.pointerEvents = 'auto'; box.onclick = () => { buzz(8); $('bRec').click(); }; }
+    }
+    CV_AR.time = qa(r, 'span').find(x => /^\d+:\d\d$/.test(T(x)));
   }
-  if (key === 'BT06') {
-    on(r, 'Looks good, back to send', () => E().exitAR());
-    on(r, 'Record it again', () => { S.again = true; E().exitAR(); });
-  }
+  if (key === 'prev') arProgress(r);
   return r;
+}
+const CV_AR = {};
+// the gift: the envelope opens, the card floats, "See my gift", then the sheet rises (12 s journey, user paced)
+function openGift(r) {
+  const w = words();
+  if (!w.has) { arCommon(r); }
+  const nt = txtHas(r, 'Go and treat yourself x'); if (nt) { if (w.note) nt.textContent = w.note; else nt.style.display = 'none'; }
+  const anims = r.getAnimations({ subtree: true }).filter(a => /^wOp/.test(a.animationName || ''));
+  anims.forEach(a => { a.effect.updateTiming({ iterations: 1, fill: 'forwards' }); a.pause(); a.currentTime = 0; });
+  const set = t => anims.forEach(a => { a.currentTime = t; });
+  const HOLD1 = 5900, GO = 6050, END = 10950;
+  let t = 0, last = performance.now(), phase = 'a', raf = 0;
+  const tick = now => {
+    if (!r.isConnected) return;
+    const dt = now - last; last = now;
+    if (phase === 'a') { t = Math.min(HOLD1, t + dt); set(t); if (t >= HOLD1) phase = 'wait'; }
+    else if (phase === 'b') { t = Math.min(END, t + dt); set(t); if (t >= END) phase = 'done'; }
+    if (phase !== 'done') raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+  const see = el(r, 'See my gift');
+  on(r, see, () => { if (phase === 'wait' || phase === 'a') { phase = 'b'; t = Math.max(t, GO); last = performance.now(); } });
+  const code = e => { navigator.clipboard && navigator.clipboard.writeText(E().giftCode || ''); toast('Code copied'); };
+  on(r, 'Copy', () => { $('gCopy').click(); toast('Code copied'); });
+  const wal = qa(r, 'button').find(b => /Wallet/.test(T(b)));
+  if (wal) { if (android) wal.lastChild.nodeValue = 'Add to Google Wallet'; on(r, wal, () => toast('Adding to your wallet comes later.')); }
+  on(r, 'Email it to me', () => toast('Emailing the gift comes later.'));
+  on(r, 'Done', () => { cancelAnimationFrame(raf); $('gClose').click(); arKey = ''; });
+  void code;
 }
 // what the room needs, in the mock-up's words
 function problem() {
@@ -753,33 +986,23 @@ function problem() {
   if (!$('bAnyway').hidden) return [t, t.split('.')[0], 'We’re not sure this is the floor. Put Sam here anyway, or move your phone slowly to show us more.'];
   return null;
 }
-function arWords(r) {
-  const h = r.querySelector('h2'), p = h && h.nextElementSibling, me = words().M;
-  if (arKey === 'ubxmuq') {
-    const pr = problem() || [, 'Tilt your phone down a little', 'We need to see a bit of floor so Sam can stand on it. A clear patch about two steps away is perfect.'];
-    arSub = pr[0];
-    if (h) h.textContent = pr[1]; if (p) p.textContent = pr[2].replace(/\bSam\b/g, me);
-    const again = el(r, 'Try again') || el(r, 'Put them here anyway');
-    const any = !$('bAnyway').hidden;
-    if (again) { again.textContent = any ? `Put ${me} here anyway` : 'Try again'; on(r, again, () => { if (!$('bAnyway').hidden) $('bAnyway').click(); else { hideProblemUntil = performance.now() + 4000; arKey = ''; } }); }
-  } else {
-    const t = $('tip').textContent.trim(); arSub = t;
-    if (h && t && t !== SAY.look) { h.textContent = t.replace(/\.$/, ''); if (p) p.textContent = t === SAY.ok || t === SAY.find || t === SAY.edge ? `${me} is on the way. They’ll appear on the floor by themselves in a moment.` : ''; }
-  }
-}
 function arTick() {
   if (ov.style.display !== 'block' && !document.querySelector('#ov.finding, #ov.playing, #ov.nudging')) return;
   stage.hidden = true;
   const gift = $('gcard').classList.contains('on');
+  const pre = S.mode === 'preview';
   let k;
   if (arKey === 'qigfmg' && gift) k = 'qigfmg';
-  else if (gift) k = 'h2bd78';
-  else if (ov.classList.contains('nudging') && !ov.classList.contains('playing')) k = 'rlx1uc';
-  else if (ov.classList.contains('playing')) k = S.mode === 'preview' ? 'BT06' : 'BT08';
-  else if (ov.classList.contains('finding')) k = problem() ? 'BT07b' : 'BT07';
-  else k = ov.classList.contains('nudging') ? 'rlx1uc' : S.mode === 'preview' ? 'BT06' : 'BT08';
+  else if (gift) k = 'open';
+  else if (ov.classList.contains('nudging') && !ov.classList.contains('playing')) k = 'waiting';
+  else if (ov.classList.contains('playing')) k = pre ? 'prev' : (ov.classList.contains('rec') ? 'playrec' : 'play');
+  else if (ov.classList.contains('finding')) k = problem() ? 'BT07b' : 'find';
+  else k = ov.classList.contains('nudging') ? 'waiting' : pre ? 'prev' : 'play';
   if (k !== arKey) arShow(k);
-  else if ((k === 'BT07' || k === 'BT07b') && ($('tip').textContent.trim() !== arSub)) arShow(k);
+  else if ((k === 'find' || k === 'BT07b') && ($('tip').textContent.trim() !== arSub)) arShow(k);
+  const cur = arui.querySelector('.art > div');
+  if (cur && k === 'prev') arProgress(cur);
+  if (cur && k === 'playrec' && CV_AR.time) { const m = /(\d+:\d\d)/.exec($('bRecT').textContent); if (m) CV_AR.time.lastChild.nodeValue = m[1]; }
 }
 UI.gift = () => { arTick(); };
 function moreSheet() {
@@ -802,12 +1025,12 @@ if (!window.ENG) {
 const G = E().G;
 if (G.join) document.body.classList.remove('nui');
 else if (G.recv) {
-  S.mode = 'recv'; S.recvLoading = true; show('yl1v6k');
+  S.mode = 'recv'; S.recvLoading = true; show('launch');
   // the engine reports a failed load on its old button
   new MutationObserver(() => { const t = $('oOpen').textContent; if (S.recvLoading && /Try again|expired|Not quite/i.test(t)) { S.recvMsg = t; toast(t === 'Try again' ? 'We couldn’t open it just now. Tap to try again.' : t, 8000); stage.onclick = () => location.reload(); } }).observe($('oOpen'), { childList: true, characterData: true, subtree: true });
 } else {
-  show('yl1v6k');
-  setTimeout(() => { if (S.key === 'yl1v6k') show('qg1sva'); }, 1400);
+  show('launch');
+  setTimeout(() => { if (S.key === 'launch') show('welcome'); }, 1400);
 }
 // for the automated checks
-window.__ui = { show, S, words, arShow, sizeSheet, nameSheet, toast };
+window.__ui = { arShow, makeCoverCard, show, S, words, arShow, sizeSheet, nameSheet, toast, WALK };
