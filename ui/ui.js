@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v122';
+const VER = 'v123';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -246,6 +246,15 @@ function nameSheet(then) {
   const i = c.querySelector('input'); i.value = $('fname').value;
   sheet(stage, { title: 'What’s your name', q: true, body: `So ${$('who').value.trim() || 'they'} know${pro($('who').value) === 'they' ? '' : 's'} it’s from you.`, content: c, yes: 'Continue', no: 'Not now', onYes: () => { const v = i.value.trim(); if (!v) { i.focus(); return false; } $('fname').value = v; then && setTimeout(then, 50); } });
   setTimeout(() => i.focus(), 300);
+}
+// Edit note: a pop-up with the note in a text box, right over the Ready screen. Save updates the note there, nothing replays.
+function noteSheet(onSave) {
+  const MAX = 120, c = document.createElement('div');
+  c.innerHTML = `<textarea maxlength="${MAX}" aria-label="Your note" placeholder="Write a little note"></textarea><div class="uicount"></div>`;
+  const t = c.querySelector('textarea'), n = c.querySelector('.uicount');
+  t.value = $('gnote').value; const cnt = () => { n.textContent = `${t.value.length} / ${MAX}`; n.classList.toggle('over', t.value.length >= MAX); }; cnt(); t.addEventListener('input', cnt);
+  sheet(stage, { title: 'Edit your note', content: c, yes: 'Save', no: 'Cancel', onYes: () => { $('gnote').value = t.value.trim(); S.noteSet = true; onSave && onSave(); } });
+  setTimeout(() => { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }, 300);
 }
 function redraw() { if (S.key && stage.hidden === false) show(S.key); }
 
@@ -886,7 +895,7 @@ WIRE.ready = r => {
   const blk = qa(r, 'div').find(x => x.style.top === '422px');
   if (blk && w.has) {
     on(r, 'Change gift', () => show('gift'));
-    on(r, 'Edit note', () => show('tuck'));
+    on(r, 'Edit note', () => noteSheet(() => { const v = $('gnote').value.trim(); if (q) q.textContent = v ? `“${v}”` : 'No note added'; }));
   } else if (blk) {
     const a = el(r, 'Change gift'), st = a && a.getAttribute('style');
     blk.innerHTML = `<div style="display:flex;align-items:center;gap:14px"><div style="flex:1;display:flex;flex-direction:column;gap:4px"><span style="font-family:'Bricolage Grotesque','Figtree',sans-serif;font-size:18px;font-weight:800;color:#2B1A3A">Add a treat for ${w.W}</span><span style="font-size:15px;color:#2B1A3A;line-height:1.3">Optional. Coffee, flowers and more.</span></div></div><div style="display:flex;gap:8px;margin-top:12px"><a href="#" style="${st}">Add a gift</a></div>`;
