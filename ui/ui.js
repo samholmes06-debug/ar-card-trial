@@ -31,10 +31,12 @@ function fitArt(a) {
   const f = fitOf(); if (!f) { requestAnimationFrame(() => fitArt(a)); return; }
   // pages never shrink to fit: on a short phone the page scrolls (spacing spec). The camera
   // and AR layers always fill the screen, their controls pinned top and bottom.
-  const over = a.parentElement && a.parentElement.id !== 'stage', H = over ? f.H : Math.max(780, f.H);
+  const over = a.parentElement && a.parentElement.id !== 'stage'; let H = over ? f.H : Math.max(780, f.H);
   if (over) a.style.transform = `scale(${f.k})`; else { a.style.transform = 'none'; a.style.zoom = f.k; }
+  if (!over) H = Math.floor(H * 2) / 2 - (H <= f.H ? 1 : 0);   // never a hair taller than the screen
   a.style.height = H + 'px';
   const r = a.firstElementChild; if (r) r.style.height = H + 'px';
+  if (!over) stage.style.overflowY = H * f.k <= innerHeight + 1 ? 'hidden' : 'auto';
 }
 function fitAll() { document.querySelectorAll('.art').forEach(fitArt); }
 addEventListener('resize', fitAll);
