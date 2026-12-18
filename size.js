@@ -68,3 +68,22 @@ export function estimateHeight({ personPx, faces, faceLen, standing }) {
   const out = kid ? child : h;
   return { ok: true, height: Math.round(out * 100) / 100, adult: Math.round(h * 100) / 100, child, kid, ipd: p, n: big.length, group };
 }
+
+// Sitting on a chair (or sofa, stool, bed edge)? Body-tracking points b (MediaPipe pose, 0..1
+// picture coords, vw x vh pixels). True when both knees are bent, the thighs are nearly flat
+// and the hips are well up off the floor: more than 0.7 of a torso (shoulders to hips) above
+// the ankles. Sitting or kneeling on the floor keeps the hips low, so that's left alone:
+// they're on the same floor Mum's room has. A wheelchair looks the same as a chair here, so
+// the app never blocks: it asks once and lets people say they use a wheelchair.
+export function onChair(b, vw, vh, vis = p => (p.visibility ?? 1) > 0.5) {
+  if (![11, 12, 23, 24, 25, 26, 27, 28].every(i => b[i] && vis(b[i]))) return false;
+  const ang = (a, k, c) => { const v1 = [(a.x - k.x) * vw, (a.y - k.y) * vh], v2 = [(c.x - k.x) * vw, (c.y - k.y) * vh], d = Math.hypot(...v1) * Math.hypot(...v2); return d ? Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / d))) * 180 / Math.PI : 180; };
+  const flat = (h, k, a) => Math.abs(h.y - k.y) < 0.6 * Math.abs(a.y - k.y);
+  const hy = (b[23].y + b[24].y) / 2, ay = (b[27].y + b[28].y) / 2, sy = (b[11].y + b[12].y) / 2;
+  const ky = (b[25].y + b[26].y) / 2, torso = hy - sy;
+  const up = (ay - hy) > 0.7 * torso;           // hips well up off the floor
+  const squat = (hy - ky) > 0.12 * torso;        // knees clearly above the hips: crouching, not seated
+  // knees bent: seen from the side by the angle, from the front by a foreshortened thigh
+  const bent = (h, k, a) => ang(h, k, a) < 125 || Math.abs(h.y - k.y) < 0.35 * Math.abs(a.y - k.y);
+  return up && !squat && bent(b[23], b[25], b[27]) && bent(b[24], b[26], b[28]) && flat(b[23], b[25], b[27]) && flat(b[24], b[26], b[28]);
+}

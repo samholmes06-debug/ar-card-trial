@@ -82,4 +82,22 @@ const FY = (9.5 + PLANT.on / 255) / rows;   // where a sole drawn from row 10 is
   const ys = findSoles(a), fy = FY, pl = plan(ys, fy, H, PLANT, { W: 1.7, tops: findTops(a) });
   assert.equal(pl.seg.length, 1, 'waving is not a second person');
 }
+{ // sitting or kneeling on the floor (that's fine, no stand-up ask): still one person, every bit on the floor touching it
+  const cols = PLANT.cols, H6 = 6.0, pic = () => new Uint8Array(cols * PLANT.rows);
+  const box = (a, c0, c1, r0, r1) => { for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) a[r * cols + c] = 255; };
+  const poses = {
+    floor_legs_out: a => { box(a, 18, 46, 10, 18); box(a, 26, 38, 18, 52); box(a, 29, 35, 52, 60); },
+    cross_legged: a => { box(a, 16, 48, 10, 17); box(a, 26, 38, 17, 50); box(a, 29, 35, 50, 58); },
+    knees_up: a => { box(a, 22, 42, 10, 14); box(a, 24, 40, 14, 40); box(a, 27, 37, 40, 62); box(a, 29, 35, 62, 70); },
+    kneeling: a => { box(a, 25, 30, 10, 30); box(a, 34, 39, 10, 30); box(a, 25, 39, 30, 75); box(a, 29, 35, 75, 84); },
+    one_knee: a => { box(a, 24, 29, 12, 34); box(a, 34, 40, 8, 30); box(a, 34, 40, 30, 40); box(a, 24, 40, 34, 78); box(a, 29, 35, 78, 86); },
+  };
+  for (const [n, f] of Object.entries(poses)) {
+    const a = pic(); f(a);
+    const ys = findSoles(a), fy = Math.min(...[...ys].filter(x => x >= 0)), pl = plan(ys, fy, H6), C = senderCamera(H6, fy);
+    assert.equal(pl.seg.length, 1, n + ': one person');
+    assert.ok(Math.max(...pl.lift) < 1e-6, n + ': not pushed back');
+    for (const p of footPoints(ys, pl, fy, H6, 1.2, 0, C)) assert.ok(Math.abs(p[1]) < 0.01, n + ': touching the floor');
+  }
+}
 console.log('plant tests passed');

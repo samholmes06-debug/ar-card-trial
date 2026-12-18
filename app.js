@@ -6,7 +6,7 @@ import { TextGeometry } from './vendor/TextGeometry.js';
 import { DOT, DOTX, DOTG, GIC } from './dot.js?v=95';
 import { judgeSpot, bodyPoints, inPoly, SAY, chooseSpot, floorFrom } from './place.js?v=95';
 import { FRAMES, drawFrame, drawPhoto, drawBackdropPerson, frameLayout } from './frames.js?v=95';
-import { estimateHeight } from './size.js?v=95';
+import { estimateHeight, onChair } from './size.js?v=101';
 import { cleanVoice, prefetchClean } from './clean.js?v=95';
 import { meterBox, meterAvg, meterLight, sideLight, lightModel, roomSH, viewerLight, senderLight, shIrr, senderFix, senderFixAll, noiseSigma, grainFor, voiceGain } from './real.js?v=98';
 const SENDER = senderLight();
@@ -1251,7 +1251,9 @@ function drawGuide() {
 // you head to toe, big enough, and not cut off at the sides. The cut-out measures you
 // afterwards, so a phone propped at a slight angle still works.
 let lastSaid = '', saidAt = 0, voiceOn = true, tilt = null;
+// No spoken guidance (Sam: no guidance voice). Kept as a no-op so callers stay simple.
 function say(t) {
+  return;
   if (!voiceOn || !('speechSynthesis' in window) || t === lastSaid || performance.now() - saidAt < 2500) return;
   lastSaid = t; saidAt = performance.now();
   const u = new SpeechSynthesisUtterance(t); u.lang = 'en-GB'; u.rate = 1;
@@ -1296,6 +1298,7 @@ function blobs(m) {
 }
 // every other check: where everyone's head, hands and feet are, in the part of the picture on screen
 let poseL = null, poseN = 0, poseLast = null, poseSeen = false;
+const wheelchair = () => { try { return localStorage.getItem('arcard-wc') === '1'; } catch { return false; } };
 function poseFlag(crop) {
   if (!poseL) { getPose().then(p => { poseL = p; }).catch(() => { poseL = false; }); return null; }
   if (poseL === false) return null;
@@ -1307,16 +1310,16 @@ function poseFlag(crop) {
   for (const b of ps) {
     if (!vis(b[23]) && !vis(b[24])) continue;   // no hips seen: not enough of them to judge
     judged = true;
-    if ([27, 28, 29, 30, 31, 32].some(i => Y(b[i]) > 0.985) || (![27, 28].some(i => vis(b[i])))) return 'feet';
+    if ([27, 28, 29, 30, 31, 32].some(i => Y(b[i]) > 0.985)) return 'feet';
+    // no ankles seen: cut off, or tucked behind the knees when kneeling. The outline decides.
+    if (![27, 28].some(i => vis(b[i]))) return 'feet?';
     if ([0, 7, 8].some(i => Y(b[i]) < 0.03) || !vis(b[0])) return 'head';
     if (b.some((p, i) => i < 29 && vis(p) && (X(p) < 0.01 || X(p) > 0.99))) return 'edge';
-    // sitting: both knees bent and the thighs nearly flat. Only they come through, not the seat,
-    // so a gentle tip (never blocking: a wheelchair user isn't asked to stand)
-    if ([23, 24, 25, 26, 27, 28].every(i => vis(b[i]))) {
-      const ang = (a, k, c) => { const v1 = [(a.x - k.x) * vw, (a.y - k.y) * vh], v2 = [(c.x - k.x) * vw, (c.y - k.y) * vh], d = Math.hypot(...v1) * Math.hypot(...v2); return d ? Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / d))) * 180 / Math.PI : 180; };
-      const flat = (h, k, a) => Math.abs(h.y - k.y) < 0.6 * Math.abs(a.y - k.y);
-      if (ang(b[23], b[25], b[27]) < 125 && ang(b[24], b[26], b[28]) < 125 && flat(b[23], b[25], b[27]) && flat(b[24], b[26], b[28])) return 'sit';
-    }
+    // sitting on a chair: both knees bent, thighs nearly flat, and the hips well up off the floor
+    // (more than 0.6 of a torso above the ankles). Sitting or kneeling on the floor is fine:
+    // they're on the same floor as Mum's. Only the seat would vanish, so ask them to stand,
+    // never blocking, and once someone says they use a wheelchair we stop asking.
+    if (!wheelchair() && onChair(b, vw, vh, vis)) return 'sit';
   }
   return judged ? '' : null;
 }
@@ -1360,8 +1363,10 @@ function check(seg) {
     let f = '';
     // body tracking finds heads and feet directly, so a dark floor or a sofa can't fool it;
     // the cut-out outline is the backup while it loads or if it finds no one
-    const pf = poseFlag(crop);
-    if (pf != null) { if (pf) f = them ? { feet: 'Feet out of shot. Step back or tilt down', head: 'Head out of shot. Step back or tilt up', edge: 'Someone\'s at the edge of the shot', sit: 'Sitting? Only they come through, not their seat' }[pf] : { feet: 'Your feet are out of shot. Step back', head: 'Your head is out of shot. Step back', edge: 'You\'re at the edge of the shot', sit: 'Sitting? Only you come through, not your seat' }[pf]; }
+    let pf = poseFlag(crop);
+    // feet not seen by body tracking: only "out of shot" if the outline really runs off the bottom
+    if (pf === 'feet?') pf = n >= 200 && (bot + 1) / MS < 0.97 ? '' : 'feet';
+    if (pf != null) { if (pf) f = them ? { feet: 'Feet out of shot. Step back or tilt down', head: 'Head out of shot. Step back or tilt up', edge: 'Someone\'s at the edge of the shot', sit: 'Ask them to stand up for this one' }[pf] : { feet: 'Your feet are out of shot. Step back', head: 'Your head is out of shot. Step back', edge: 'You\'re at the edge of the shot', sit: 'Please stand up for this one' }[pf]; }
     else if (n >= 200) {
       if ((bot + 1) / MS > 0.985) f = them ? 'Feet out of shot. Step back or tilt down' : 'Your feet are out of shot. Step back';
       else if (top / MS < 0.01) f = them ? 'Head out of shot. Step back or tilt up' : 'Your head is out of shot. Step back';
@@ -1385,7 +1390,7 @@ function check(seg) {
 
 // Tapping record gives you 10 seconds to walk into place. When we can already see you
 // standing still, a short 3-2-1 is enough.
-function speak(t) { if (voiceOn && 'speechSynthesis' in window) { speechSynthesis.cancel(); speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(t), { lang: 'en-GB' })); } }
+function speak(t) { return; if (voiceOn && 'speechSynthesis' in window) { speechSynthesis.cancel(); speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(t), { lang: 'en-GB' })); } }
 function chime() {
   if (!voiceOn) return;
   try { const ac = new (window.AudioContext || window.webkitAudioContext)(), t = ac.currentTime;
@@ -2699,8 +2704,6 @@ async function startAR() {
   ov.style.display = 'block'; tip.parentElement.style.display = ''; { const n = $('fname').value.trim(); tip.textContent = SAY.look; }
   floorLast = null; floorSteady = 0; autoPlace = true; bRecShown = null; $('bRec').hidden = true; $('recOk').hidden = true;
   $('tilt').hidden = false; $('bAnyway').hidden = true; $('more').hidden = true; $('bMore').setAttribute('aria-expanded', false); $('bUnmute').hidden = true; ov.classList.add('finding'); ov.classList.remove('playing', 'rec'); searchT = 0;
-  // say it out loud too, for people who won't read the screen
-  if ('speechSynthesis' in window) { speechSynthesis.cancel(); speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance('Hold your phone up and look where you\'d like them'), { lang: 'en-GB' })); }
   renderer.xr.setReferenceSpaceType('local');
   await renderer.xr.setSession(session);
   const viewer = await session.requestReferenceSpace('viewer');

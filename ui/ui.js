@@ -362,12 +362,26 @@ function buildCam() {
     // only if someone steps out of shot: BT03b's yellow pill, under the timer
     const col = pill && pill.parentElement;
     if (col) Object.assign(col.style, { flexDirection: 'column', gap: '10px' });
-    const f = document.createElement('span');
-    f.setAttribute('style', 'height: 44px; padding: 0 18px 0 14px; border-radius: 22px; background: #FDB52F; color: #2B1A3A; display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; box-shadow: 0 8px 20px rgba(0,0,0,.2)');
-    f.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg><b style="font-weight:800"></b>';
-    CV.flag = f; CV.flagT = f.lastChild; f.style.display = 'none'; f.classList.add('cv3-in'); (col || r).append(f);
+    camFlag(col || r);
+  }
+  if (k === 'BT01') {
+    // before recording, only the chair tip shows here (same yellow pill, same place as while recording)
+    const w = document.createElement('div');
+    w.setAttribute('style', 'position: absolute; top: 112px; left: 16px; right: 16px; display: flex; justify-content: center; pointer-events: none');
+    r.append(w); camFlag(w);
   }
   syncCam();
+}
+// BT03b's yellow pill. Sitting on a chair asks them to stand, with a way out for wheelchair users
+// (tap once and we never ask again on this phone).
+function camFlag(host) {
+  const f = document.createElement('span');
+  f.setAttribute('style', 'min-height: 44px; box-sizing: border-box; padding: 0 18px 0 14px; border-radius: 22px; background: #FDB52F; color: #2B1A3A; display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; box-shadow: 0 8px 20px rgba(0,0,0,.2); text-align: center');
+  f.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span style="display:flex;flex-direction:column;align-items:center"><b style="font-weight:800;white-space:nowrap"></b><small style="display:none;font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:2px;margin-top:2px">Using a wheelchair? Tap here</small></span>';
+  const [ico, txt] = f.children;
+  CV.flag = f; CV.flagT = txt.firstChild; CV.flagWc = txt.lastChild; CV.flagIco = ico;
+  f.onclick = () => { if (f.dataset.sit !== '1') return; try { localStorage.setItem('arcard-wc', '1'); } catch {} buzz(6); f.style.display = 'none'; };
+  f.style.display = 'none'; f.classList.add('cv3-in'); host.append(f);
 }
 function swipeDown(el, fn) {
   let y0 = null;
@@ -412,8 +426,16 @@ function updateCam() {
     const s = Math.min(30, (performance.now() - camT0) / 1000);
     if (CV.time) CV.time.lastChild.nodeValue = mmss(s);
     if (CV.bar) CV.bar.style.width = (s / 30 * 100) + '%';
-    const flag = cap.classList.contains('flag') ? flagWords($('cwarn').textContent, helper) : '';
-    CV.flag.style.display = flag ? 'inline-flex' : 'none'; if (flag && CV.flagT.textContent !== flag) CV.flagT.textContent = flag;
+  }
+  if (CV.flag) {
+    let flag = cap.classList.contains('flag') ? flagWords($('cwarn').textContent, helper) : '';
+    const sit = /stand up/i.test(flag);
+    if (CV.k === 'BT01' && !sit) flag = '';
+    const f = CV.flag;
+    f.style.display = flag ? 'inline-flex' : 'none'; if (flag && CV.flagT.textContent !== flag) CV.flagT.textContent = flag;
+    f.dataset.sit = sit ? '1' : ''; f.style.pointerEvents = sit ? 'auto' : 'none'; f.style.cursor = sit ? 'pointer' : '';
+    f.style.padding = sit ? '8px 20px' : '0 18px 0 14px'; f.style.borderRadius = sit ? '24px' : '22px';
+    CV.flagWc.style.display = sit ? 'block' : 'none'; CV.flagIco.style.display = sit ? 'none' : '';
   }
 }
 
