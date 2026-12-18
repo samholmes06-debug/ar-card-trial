@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v131';
+const VER = 'v132';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -185,8 +185,32 @@ function show(key) {
   stage.style.background = getComputedStyle(root).backgroundColor; barColour(stage.style.background);
   (WIRE[key] || (() => {}))(root);
   playBadges(root, key);
+  tidy(root, key);
   if (key === 'welcome' || key === 'launch') verTag(root);
   return root;
+}
+
+// One look everywhere (UI sweep, Dec 18): every pill button's words in the same weight and size,
+// every text link the same, and the page headlines one size.
+const STEP_HEADS = ['how', 'who', 'gift', 'frame', 'ready', 'sent', 'home'];
+function tidy(root, key) {
+  qa(root, 'button, a').forEach(b => {
+    if (b.closest('[role=radiogroup]')) return;
+    const s = getComputedStyle(b), h = b.offsetHeight, bg = s.backgroundColor, filled = bg !== 'rgba(0, 0, 0, 0)' || parseFloat(s.borderWidth) > 0 || /inset/.test(s.boxShadow);
+    if (h >= 50 && parseFloat(s.borderRadius) >= 24) { b.style.fontWeight = '700'; b.style.fontSize = '17px'; }
+    else if (h >= 30 && filled && parseFloat(s.borderRadius) >= 15) { b.style.fontWeight = '700'; }
+    else if (!filled && /underline/.test(s.textDecorationLine + getComputedStyle(b.querySelector('*') || b).textDecorationLine)) { b.style.fontSize = '15px'; b.style.fontWeight = '700'; }
+  });
+  // titles break evenly ("Record yourself, / head to toe"), never leaving a word or two alone
+  qa(root, 'span, div, h1, h2, b').forEach(x => { if (x.childElementCount < 2 && /Bricolage/.test(getComputedStyle(x).fontFamily) && parseFloat(getComputedStyle(x).fontSize) >= 17) x.style.textWrap = 'balance'; });
+  if (STEP_HEADS.includes(key)) {
+    const h = qa(root, 'h1, h2, div, span').find(x => /Bricolage/.test(getComputedStyle(x).fontFamily) && parseFloat(getComputedStyle(x).fontSize) >= 27 && x.getBoundingClientRect().top < 260 / (parseFloat(getComputedStyle(root.parentElement).zoom) || 1) && x.textContent.trim().length > 4);
+    if (h) { h.style.fontSize = '30px'; h.style.lineHeight = '1.08'; }
+  }
+  if (key === 'signin' || key === 'pay') {
+    const h = qa(root, '.uish *, h1, h2, div, span').filter(x => /Bricolage/.test(getComputedStyle(x).fontFamily) && parseFloat(getComputedStyle(x).fontSize) >= 28 && x.getBoundingClientRect().top > 300).pop();
+    if (h) h.style.fontSize = '28px';
+  }
 }
 
 // the round play button on a video card: where the video is the message itself (Enola's opening screens) it is dropped, because "Open my message" is what plays it;
@@ -1051,6 +1075,15 @@ WIRE.home = r => {
     again.setAttribute('style', 'height:48px;border-radius:24px;border:none;background:#FDB52F;color:#2B1A3A;font:700 16px "DM Sans",system-ui,sans-serif;margin-top:8px'); again.textContent = 'Send another';
     again.onclick = () => { buzz(); newSend(cur.who, cur.occ); }; card.append(again);
   } else if (card) card.remove();
+  if (!l.length) {
+    // nothing sent yet: say so, and one clear way to start (empty states on Mobbin: one picture, one line, one button)
+    const box = document.createElement('div');
+    box.setAttribute('style', 'position:absolute;left:24px;right:24px;top:50%;transform:translateY(-58%);display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px');
+    box.innerHTML = `<img src="ui/img/w/m-wave.svg" alt="" style="width:112px;height:112px;object-fit:contain;margin-bottom:6px"><span style="font:800 22px/1.15 'Bricolage Grotesque',system-ui,sans-serif;color:#2B1A3A">Nothing sent yet<span style="color:#F2475F">.</span></span><span style="font:500 15px/1.4 'DM Sans',system-ui,sans-serif;color:#5E5268;max-width:260px">Your dottios show up here, with a note the moment they’re opened.</span>`;
+    const go = document.createElement('button'); go.type = 'button'; go.textContent = 'Send your first dottio';
+    go.setAttribute('style', 'margin-top:12px;height:56px;padding:0 28px;border-radius:28px;border:none;background:#FDB52F;color:#2B1A3A;font:700 17px "DM Sans",system-ui,sans-serif');
+    go.onclick = () => { buzz(); newSend('', 'mothersday'); }; box.append(go); r.append(box);
+  }
   // earlier ones
   const earlyHead = qa(r, 'h2').find(h => T(h) === 'Earlier'), list = earlyHead && earlyHead.parentElement.nextElementSibling;
   if (list) {
@@ -1112,13 +1145,19 @@ WIRE.thanks = r => {
     const card = c && c.closest('div[style*="border-radius"]'); const up = card && card.parentElement && /border-radius/.test(card.parentElement.getAttribute('style') || '') ? card.parentElement : card; if (up) up.style.display = 'none';
     ['Add to wallet', 'Where to use it'].forEach(t => { const b = el(r, t); if (b) b.style.display = 'none'; });
   }
+  if (w.has) {
+    // same two actions as the gift sheet (Wallet + Email), never "show at the till"
+    const line = qa(r, 'span, div').find(x => x.childElementCount === 0 && /^Show this at the till/.test(T(x))); if (line) line.textContent = `Works at lots of ${w.gw[1]}`;
+    const wal = el(r, 'Add to wallet'); if (wal && wal.lastChild) wal.lastChild.nodeValue = android ? 'Add to Google Wallet' : 'Add to Apple Wallet'; [wal, el(r, 'Where to use it')].forEach(b => { if (b) { b.style.flex = '1 1 auto'; b.style.padding = '0 12px'; b.style.whiteSpace = 'nowrap'; b.style.gap = '6px'; } });
+    // the gift sheet's Email button has no icon either, so this one doesn't
+    const wh = el(r, 'Where to use it'); if (wh) { const ic = wh.querySelector('svg'); if (ic) ic.remove(); wh.lastChild.nodeValue = 'Email it to me'; wh.setAttribute('aria-label', 'Email it to me'); wh.onclick = () => { buzz(); toast('Emailing the gift comes later.'); }; }
+    if (wal) wal.onclick = () => { buzz(); toast('Adding to your wallet comes later.'); };
+  }
   on(r, 'Copy', () => { navigator.clipboard && navigator.clipboard.writeText(e.giftCode || ''); toast('Code copied'); });
-  on(r, 'Add to wallet', () => toast('Adding to your wallet comes later.'));
-  on(r, 'Where to use it', () => { S.whereBack = 'thanks'; show('qigfmg'); });
   on(r, 'Say thank you', () => show('saythanks'));
   on(r, 'Save the video', () => { const b = $('tSave'); if (b && !b.hidden) b.click(); else { const src = e.video && e.video.src; if (!src) return toast('Nothing to save yet.'); const a = Object.assign(document.createElement('a'), { href: src, download: 'dottio.webm' }); a.click(); } });
   on(r, 'Watch again', () => watch());
-  on(r, 'Send one back', () => { location.href = location.pathname + '?v=104' + (FREE ? '&free=1' : ''); });
+  on(r, 'Send one back', () => { location.href = location.pathname + '?v=' + VER.slice(1) + (FREE ? '&free=1' : ''); });
   on(r, 'Close', () => show('landing'));
 };
 WIRE.saythanks = r => {
@@ -1322,7 +1361,7 @@ const WIN_CSS = `
 .uiwin .wlink{position:absolute;left:0;right:0;border:0;background:none;color:#fff;font:700 15px 'DM Sans',system-ui,sans-serif;text-shadow:0 1px 6px rgba(0,0,0,.6);height:40px;cursor:pointer}
 .uiwin .wtap{position:absolute;left:0;right:0;text-align:center;color:#fff;font:700 15px 'DM Sans',system-ui,sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 14px rgba(0,0,0,.45);pointer-events:none}
 .uiwin .wenv{position:absolute;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.uiwin .wgp{position:absolute;inset:0;z-index:40;background:transparent}
+.uiwin .wgp{position:absolute;inset:0;z-index:40;background:transparent;display:flex;align-items:center;justify-content:center;overflow:hidden}
 `;
 async function winView(reason) {
   winKill();
