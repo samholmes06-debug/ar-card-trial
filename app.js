@@ -2898,7 +2898,10 @@ function roomEstimate() {
   if (!e.sh) {
     // no light reading from the phone: an ordinary room, as bright as the camera picture says,
     // with the main light on whichever side of them is brighter
+    // with the room's own colour (from the camera, round them), so a warm room lights them warm,
+    // not grey (the brightest bits' colour was tried for the main light: worse under a lamp)
     e.sh = roomSH(1, 0.33);
+    if (meter.ok) { const c = [meter.col.x, meter.col.y, meter.col.z], cl = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] || 1; e.sh = e.sh.map(v => v.map((x, i) => x * c[i] / cl)); }
     if (meter.ok && meter.sa > 0.15) { e.dir = [meter.sx, 0.5, 0.6]; e.dirI = 3 * meter.sa; e.local = true; }
   }
   return e;
