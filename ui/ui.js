@@ -322,8 +322,7 @@ WIRE.who = r => {
   on(r, 'Let’s record your message', () => {
     if (!inp.value.trim()) { inp.focus(); toast('Who’s it for? Add their name first.'); return; }
     $('who').value = inp.value.trim();
-    let ok = false; try { ok = !!localStorage.getItem('arcard-ok'); } catch {}
-    ok ? openCamera() : show('perm');
+    show('perm');   // the light pop-up every time, as drawn
   });
   on(r, 'Upload a video instead', () => { $('who').value = inp.value.trim() || 'Mum'; $('uipick').click(); });
 };
