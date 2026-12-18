@@ -3899,7 +3899,7 @@ async function startRecv() {
   try {
     const g = await API('/group/' + G.recv); G.card = g;
     if (g.occ && OCC[g.occ]) st.occ = g.occ; $('who').value = g.who || ''; $('fname').value = g.from || ''; $('fphone').value = g.phone || ''; $('fcall').value = g.call || '';
-    st.gift = g.gift && GIFTS[g.gift] ? g.gift : 'none'; if (AMTS[g.amt]) st.amt = g.amt; $('gnote').value = g.note || ''; st.fr = /^(plain|blossom|sunny|sky)$/.test(g.frame || '') ? g.frame : 'blossom';
+    st.gift = g.gift && GIFTS[g.gift] ? g.gift : 'none'; if (Number.isInteger(+g.amt) && +g.amt >= 5 && +g.amt <= 100) st.amt = +g.amt; $('gnote').value = g.note || ''; st.fr = /^(plain|blossom|sunny|sky)$/.test(g.frame || '') ? g.frame : 'blossom';
     coverURL = g.cover || '';
     G.parts = g.parts; const done = g.parts.filter(p => p.status === 'done' && p.url);
     if (!done.length) throw new Error('not ready');

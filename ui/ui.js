@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v112';
+const VER = 'v113';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -617,13 +617,36 @@ WIRE.saved = r => {
 WIRE.gift = r => {
   const e = E(), st = e.st;
   if (st.gift === 'none' || !GW[st.gift]) st.gift = 'coffee';
-  if (!e.AMTS[st.amt]) st.amt = 10;
+  if (!(Number.isInteger(+st.amt) && +st.amt >= 5 && +st.amt <= 100)) st.amt = 10;
   const gifts = ['Coffee', 'Flowers', 'Spa', 'Dinner'].map(n => el(r, n));
   const amts = ['£5', '£10', '£20'].map(n => el(r, n));
-  let gi = 0, ai = 1;
+  // amounts: three quick picks, plus Other for anything from £5 to £100 (typed inside the segment, as on Mobbin's gift card screens)
+  const MIN = 5, MAX = 100, valid = n => Number.isInteger(n) && n >= MIN && n <= MAX;
+  const onS = amts[1].getAttribute('style'), offS = amts[0].getAttribute('style');
+  const other = document.createElement('div');
+  other.setAttribute('role', 'radio'); other.setAttribute('aria-checked', 'false'); other.tabIndex = 0;
+  amts[2].after(other);
+  let gi = 0, otherOn = false, lastOk = valid(+st.amt) ? +st.amt : 10;
   const setG = i => { choose(gifts[gi], gifts[i]); gi = i; };
-  const setA = i => { choose(amts[ai], amts[i]); ai = i; amts.forEach(b => b && (b.style.position = 'relative')); };   // keeps the Most picked tag on £10
-  setG(['coffee', 'flowers', 'spa', 'dinner'].indexOf(st.gift)); setA([5, 10, 20].indexOf(+st.amt));
+  const quick = [5, 10, 20];
+  const paint = () => {
+    amts.forEach((b, i) => { const y = !otherOn && +st.amt === quick[i]; b.setAttribute('style', (y ? onS : offS).replace(/position:[^;]*;?/, '') + ';position:relative'); b.setAttribute('aria-checked', y); });
+    other.setAttribute('style', (otherOn ? onS : offS).replace(/position:[^;]*;?/, '') + ';display:flex;align-items:center;justify-content:center;gap:1px;cursor:pointer;padding:0;position:relative');
+    other.setAttribute('aria-checked', otherOn);
+  };
+  const inp = document.createElement('input');
+  inp.inputMode = 'numeric'; inp.maxLength = 3; inp.setAttribute('aria-label', 'Amount in pounds');
+  inp.style.cssText = "width:3ch;border:none;outline:none;background:transparent;padding:0;font:inherit;color:inherit;text-align:left;min-width:0";
+  const pre = document.createElement('span'); pre.textContent = '£';
+  const setOther = on_ => {
+    otherOn = on_;
+    other.textContent = '';
+    if (on_) { inp.value = String(lastOk); other.append(pre, inp); } else other.textContent = quick.includes(+st.amt) || !valid(+st.amt) ? 'Other' : '£' + st.amt;
+    paint();
+  };
+  const setA = i => { st.amt = quick[i]; lastOk = quick[i]; setOther(false); };
+  setG(['coffee', 'flowers', 'spa', 'dinner'].indexOf(st.gift));
+  if (quick.includes(+st.amt)) setA(quick.indexOf(+st.amt)); else if (valid(+st.amt)) { lastOk = +st.amt; setOther(true); } else setA(1);
   // the card and the button follow the choice
   const big = r.querySelector('img[src*="dottio-gift-"]');
   const amtEl = qa(r, 'span').find(x => /^£\d+$/.test(T(x))), forEl = amtEl && amtEl.nextElementSibling;
@@ -634,13 +657,36 @@ WIRE.gift = r => {
     if (amtEl) amtEl.textContent = w.amt; if (forEl) forEl.textContent = e.GIFT_FOR[w.g];
     if (fee) fee.textContent = `${w.amt} to spend + ${money(e.GIFT_FEE)} gift fee`;
     if (add) add.lastChild.nodeValue = `Add the ${w.gw[0]} for ${money(w.amtN + e.GIFT_FEE)}`;
+    badAmt(false);
   };
+  // an amount outside £5 to £100 is flagged in the fee line (coral), and the button waits
+  const feeCol = fee && fee.style.color, addOp = add && add.style.opacity;
+  const badAmt = bad => {
+    if (fee) { if (bad) { fee.textContent = `Choose an amount from £${MIN} to £${MAX}.`; fee.style.color = '#E5384F'; fee.style.fontWeight = '700'; } else { fee.style.color = feeCol || ''; fee.style.fontWeight = ''; } }
+    if (add) add.style.opacity = bad ? '.45' : addOp || '';
+    other.style.boxShadow = otherOn && bad ? 'inset 0 0 0 2px #E5384F, 0 2px 8px rgba(43,26,58,.12)' : '';
+    S.badAmt = bad;
+  };
+  const typed = () => {
+    inp.value = inp.value.replace(/\D/g, '').slice(0, 3);
+    const n = +inp.value;
+    if (inp.value && valid(n)) { st.amt = n; lastOk = n; upd(); } else { badAmt(true); }
+  };
+  inp.addEventListener('input', typed);
+  inp.addEventListener('keydown', k => { if (k.key === 'Enter') inp.blur(); });
+  inp.addEventListener('focus', () => inp.select());
+  inp.addEventListener('blur', () => {
+    if (!(inp.value && valid(+inp.value))) { st.amt = lastOk; inp.value = String(lastOk); }
+    if (quick.includes(+st.amt)) setA(quick.indexOf(+st.amt)); else paint();
+    upd();
+  });
+  on(r, other, () => { if (otherOn) { inp.focus(); return; } setOther(true); upd(); inp.focus(); });
   ['coffee', 'flowers', 'spa', 'dinner'].forEach((g, i) => on(r, gifts[i], () => { st.gift = g; setG(i); upd(); }));
-  [5, 10, 20].forEach((a, i) => on(r, amts[i], () => { st.amt = a; setA(i); upd(); }));
+  [5, 10, 20].forEach((a, i) => on(r, amts[i], () => { setA(i); upd(); }));
   on(r, 'More', () => toast('More treats come with the gift card partner.'));
   on(r, 'Back', () => show('review'));
   on(r, 'No gift this time', () => { st.gift = 'none'; toFrame(); });
-  on(r, add, () => show('tuck'));
+  on(r, add, () => { if (S.badAmt) { inp.focus(); return; } show('tuck'); });
   upd();
 };
 WIRE.tuck = r => {
