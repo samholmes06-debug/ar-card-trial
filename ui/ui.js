@@ -2,7 +2,7 @@
 // (ui/screens.js, made by ui/gen/build.py). This file only puts in the real names, numbers
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
-import { SCREENS } from './screens.js?v=95';
+import { SCREENS } from './screens.js?v=103';
 import { SAY } from '../place.js?v=95';
 
 const VER = 'v95';
@@ -117,15 +117,15 @@ function fill(root) {
   const pairs = [
     ['Happy Mother’s day Mum, open this somewhere with a bit of floor x', `${w.head} ${w.W}, open this somewhere with a bit of floor x`],
     ['Sam, Jess and Dad have something', `${w.M} has something`], ['Sam, Jess and Dad sent', `${w.M} sent`], ['Sam, Jess and Dad', w.M],
-    ['Jess and Dad', 'Just you'], ['Sun 11 May, 8am', 'Not set'], ['Sam · 1 of 3', `${w.M} · ${w.occ}`],
-    ['For Mum · Mother’s day', [w.who ? 'For ' + w.who : '', w.occ].filter(Boolean).join(' · ')],
-    ['Mother’s day · 8:14am', `${w.occ} · ${time}`], ['Sam · Mother’s day', `${w.M} · ${w.occ}`],
+    ['Jess and Dad', 'Just you'], ['Sun 11 May, 8am', 'Not set'], ['Sam, 1 of 3', `${w.M}, ${w.occ}`],
+    ['For Mum, Mother’s day', [w.who ? 'For ' + w.who : '', w.occ].filter(Boolean).join(', ')],
+    ['Mother’s day, 8:14am', `${w.occ}, ${time}`], ['Sam, Mother’s day', `${w.M}, ${w.occ}`],
     ['use by 11 Nov 2027', 'use by ' + useBy(true)], ['use by 11 Nov', 'use by ' + useBy(false)],
     ['[PRICE]', w.has ? 'Included' : money(e.PRICE)], ['[FEE]', money(e.GIFT_FEE)], ['[TOTAL]', money(total)], ['[GIFT-CODE]', e.giftCode || 'DEMO-0000'],
-    ['Life size · 0:24', `Life size · ${w.dur}`],
+    ['Life size, 0:24', `Life size, ${w.dur}`],
   ];
   if (w.has) pairs.push(
-    ['Add the coffee · £12.99', `Add the ${w.gw[0]} · ${money(w.amtN + e.GIFT_FEE)}`],
+    ['Add the coffee for £12.99', `Add the ${w.gw[0]} for ${money(w.amtN + e.GIFT_FEE)}`],
     ['£10 to spend', `${w.amt} to spend`], ['£10.00', money(w.amtN)],
     ['£10 COFFEE FOR MUM', `${w.amt} ${w.gw[0]} for ${w.W}`.toUpperCase()],
     ['£10 coffee', `${w.amt} ${w.gw[0]}`], ['To spend on coffee', e.GIFT_FOR[w.g] || 'To spend on ' + w.gw[0]],
@@ -168,7 +168,7 @@ function show(key) {
 }
 function verTag(root) {
   const v = document.createElement('div'); v.className = 'uiver';
-  v.textContent = VER + (FREE ? ' · free test mode' : '');
+  v.textContent = VER + (FREE ? ', free test mode' : '');
   root.append(v);
 }
 
@@ -210,7 +210,7 @@ function sizeSheet(host, inAR) {
   const kid = !inAR && st.hAuto && st.hAuto.child;
   c.innerHTML = `${kid ? `<p class="uikq">Is this a child?</p><div class="uirow"><button type="button" data-k="1">Yes, a child</button><button type="button" data-k="0">No, a grown-up</button></div>` : ''}<b class="uicm"></b><input type="range" min="60" max="210" step="1" aria-label="Height in centimetres">`;
   const r = c.querySelector('input'), b = c.querySelector('.uicm');
-  const show_ = () => { const cm = +r.value, tin = Math.round(cm / 2.54); b.textContent = `${cm} cm · ${Math.floor(tin / 12)} ft ${tin % 12} in`; };
+  const show_ = () => { const cm = +r.value, tin = Math.round(cm / 2.54); b.textContent = `${cm} cm (${Math.floor(tin / 12)} ft ${tin % 12} in)`; };
   r.value = Math.round(st.height * 100); show_();
   const drive = cm => { const s = $(inAR ? 'zslide' : 'hslide'); s.value = cm; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); if (!inAR) e.setHeight(cm / 100); };
   r.oninput = () => { show_(); drive(+r.value); };
@@ -244,11 +244,12 @@ WIRE.q3fjy3 = r => {
   const tip = txtHas(r, 'It sets the envelope');
   inp.addEventListener('input', () => { $('who').value = inp.value; if (tip) tip.textContent = `It sets the envelope and card ${inp.value.trim() || 'they'} open${pro(inp.value) === 'they' ? '' : 's'}.`; });
   inp.dispatchEvent(new Event('input'));
-  const pick = async () => {
-    if (!('contacts' in navigator) || !navigator.contacts.select) { toast('This phone doesn’t let websites open your contacts. Type their name instead.'); return; }
-    try { const [c] = await navigator.contacts.select(['name'], { multiple: false }); const n = c && c.name && c.name[0]; if (n) { inp.value = n.split(/\s+/)[0]; inp.dispatchEvent(new Event('input')); } } catch {}
-  };
-  qa(r, 'button').filter(b => /Pick from contacts/.test(b.getAttribute('aria-label') || T(b))).forEach(b => on(r, b, pick));
+  // Sam: no "Pick from contacts" (neither the link nor the round button); the name is just typed
+  { const h2 = qa(r, 'h2').find(x => /occasion/.test(T(x))), y0 = h2 ? h2.getBoundingClientRect().top : 0;
+    qa(r, 'button').filter(b => /Pick from contacts/.test(b.getAttribute('aria-label') || T(b))).forEach(b => b.remove());
+    // the occasion list sits at a fixed spot: move it up by what the heading moved, so the gap stays as drawn
+    const list = qa(r, 'div').find(x => x.style.position === 'absolute' && x.style.overflowY === 'auto');
+    if (h2 && list) { const rc = h2.getBoundingClientRect(), z = rc.height / (h2.offsetHeight || rc.height) || 1, dy = (y0 - rc.top) / z; if (dy > 0) list.style.top = (parseFloat(list.style.top) - dy) + 'px'; } }
   // occasion tiles: the chosen one gets the coral edge and the tick
   const tiles = qa(r, 'button[aria-pressed]'), first = tiles.find(t => t.getAttribute('aria-pressed') === 'true');
   const tick = first && first.querySelector(':scope > div'), edge = first && first.style.borderColor;
@@ -521,7 +522,7 @@ WIRE.mhi5sw = r => {
     if (big) big.src = `ui/img/g-${w.g}.svg`;
     if (amtEl) amtEl.textContent = w.amt; if (forEl) forEl.textContent = e.GIFT_FOR[w.g];
     if (fee) fee.textContent = `${w.amt} to spend + ${money(e.GIFT_FEE)} gift fee`;
-    if (add) add.lastChild.nodeValue = `Add the ${w.gw[0]} · ${money(w.amtN + e.GIFT_FEE)}`;
+    if (add) add.lastChild.nodeValue = `Add the ${w.gw[0]} for ${money(w.amtN + e.GIFT_FEE)}`;
   };
   ['coffee', 'flowers', 'spa', 'dinner'].forEach((g, i) => on(r, gifts[i], () => { st.gift = g; setG(i); upd(); }));
   [5, 10, 20].forEach((a, i) => on(r, amts[i], () => { st.amt = a; setA(i); upd(); }));

@@ -89,7 +89,7 @@ chips($('occ'), OCC, k => st.occ === k, k => { st.occ = k; });
     const b = $('gVal'); b.textContent = amtT(); b.className = ''; if (dir) { void b.offsetWidth; b.className = dir; }
     $('gAmts').innerHTML = STEPS.map(n => `<button role="radio" data-a="${n}" aria-checked="${n === st.amt}">${AMTS[n]}</button>`).join('');
     const g = GIFTS[st.gift] ? st.gift : 'coffee';
-    $('gnext').textContent = editFromGo && ready ? `Done · ${money(st.amt + GIFT_FEE)}` : `Add the ${GIFTS[g].name.toLowerCase()} · ${money(st.amt + GIFT_FEE)}`;
+    $('gnext').textContent = editFromGo && ready ? `Done, ${money(st.amt + GIFT_FEE)}` : `Add the ${GIFTS[g].name.toLowerCase()} for ${money(st.amt + GIFT_FEE)}`;
     $('gFee').textContent = `${amtT()} to spend + ${money(GIFT_FEE)} gift fee`;
   };
   const drawG = () => {
@@ -174,7 +174,7 @@ function tuckGift(then) {
   const who = $('who').value.trim();
   fstop($('tkT'), `${amtT()} ${GIFTS[st.gift].name.toLowerCase()} tucked in${who ? ' for ' + who : ''}`);
   $('tkGo').textContent = 'Next'; $('tkS').textContent = '';
-  $('gnoteL').innerHTML = `Add a note${who ? ' for ' + who : ''} <small>· optional</small>`; noteCount();
+  $('gnoteL').innerHTML = `Add a note${who ? ' for ' + who : ''} <small>(optional)</small>`; noteCount();
   tuckThen = then;
   $('tkDot').innerHTML = dSvg(DOTX.aww);
   ['tkVeil', 'tkStage', 'tkEnv', 'tkFlap', 'tkCard', 'tkDot', 'tkCap', 'tkSh', 'tkBot'].forEach(id => $(id).getAnimations().forEach(a => a.cancel()));
@@ -359,7 +359,7 @@ function summary() {
   const d = Math.max(0, trim.tout - trim.tin), dur = `${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, '0')}`;
   $('gFrom').textContent = `from ${me || 'you'}`;
   $('cFrame').textContent = FRAMES[frameKey()].name;
-  $('cTrim').textContent = dur; $('gLen').textContent = `Life size · ${dur}`;
+  $('cTrim').textContent = dur; $('gLen').textContent = `Life size, ${dur}`;
   refreshCover();
   fstop($('goH'), who ? `Ready for ${who}` : 'Ready to send');
   const gift = st.gift !== 'none' && GIFTS[st.gift];
@@ -1511,7 +1511,7 @@ function openEnvelopeScreen() {
   fstop($('oT'), me ? (who ? `${who}, ${me} has something for you` : `${me} has something for you`) : (who ? `${who}, there's something for you` : 'There\'s something for you'));
   $('ocam').textContent = `Next, we'll ask to use your camera to put ${me || 'them'} in your room. Nothing is recorded, and we'll never ask for card details.`;
   const from = G.on ? groupNames() : me; $('oAv').textContent = (from || '').trim()[0] || ''; $('oAv').hidden = !from;
-  $('oFor').textContent = [who ? 'For ' + who : '', (OCC[st.occ] && OCC[st.occ].name) || ''].filter(Boolean).join(' · ');
+  $('oFor').textContent = [who ? 'For ' + who : '', (OCC[st.occ] && OCC[st.occ].name) || ''].filter(Boolean).join(', ');
   $('ecard').style.backgroundImage = coverURL ? `url(${coverURL})` : '';
   opening = false;
   ['envl', 'ebody', 'ecard', 'eflap', 'ohd', 'opill', 'oOpen', 'obloom', 'oglow', 'eshadow'].forEach(id => { const el = $(id); el.getAnimations().forEach(x => x.cancel()); });
