@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v136';
+const VER = 'v137';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -44,6 +44,13 @@ if (window.visualViewport) visualViewport.addEventListener('resize', fitAll);
 addEventListener('pageshow', fitAll);
 // the frame the sender picked (blossom is how the pages are drawn): colours and decoration follow it
 const frOf = id => FR.find(f => f.id === id) || FR[1];
+// one piece of a frame's decoration, drawn bigger, for the pieces that float off the frame
+const popMotif = f => {
+  if (!f || !f.deco) return '';
+  if (f.id === 'sky') return '<svg viewBox="-12 -12 50 34" width="100%" height="100%"><g fill="#fff"><circle cx="13" cy="8" r="11"/><circle cx="25" cy="11" r="8"/><circle cx="3" cy="11" r="7"/></g></svg>';
+  const c = f.deco.match(/<circle[^>]*>/g); if (!c || c.length < 6) return '';
+  return `<svg viewBox="5.5 5.6 23 23" width="100%" height="100%">${c.slice(0, 6).join('')}</svg>`;
+};
 const decoSlice = (f, w, h) => `<svg x="0" y="0" width="${w}" height="${h / 2}" viewBox="0 0 290 226" preserveAspectRatio="xMidYMin slice" overflow="hidden">${f.deco}</svg><svg x="0" y="${h / 2}" width="${w}" height="${h / 2}" viewBox="0 226 290 226" preserveAspectRatio="xMidYMax slice" overflow="hidden">${f.deco}</svg>`;
 function skin(html, key) {
   const f = frOf(S.fr), b = FR[1];
@@ -1362,7 +1369,7 @@ const WIN_CSS = `
 .uiwin .wframe>svg{position:absolute;left:0;top:0;pointer-events:none}
 .uiwin .whole{position:absolute;overflow:hidden;border-radius:20px}
 .uiwin .wdim{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 45%,rgba(24,14,34,.16) 0%,rgba(24,14,34,.30) 100%);pointer-events:none}
-.uiwin .wrim{position:absolute;inset:0;border-radius:20px;box-shadow:inset 0 2px 7px rgba(0,0,0,.32),inset 0 0 0 1px rgba(0,0,0,.08);pointer-events:none;z-index:3}
+.uiwin .wrim{position:absolute;inset:0;border-radius:20px;pointer-events:none;z-index:3}
 .uiwin .wcap{position:absolute;left:44px;right:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:3px}
 .uiwin .wcap b{font:800 20px/1.15 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:-.01em;color:#2B1A3A;text-wrap:balance}
 .uiwin .wcap span{font:500 14px/1.35 'DM Sans',system-ui,sans-serif;text-wrap:balance}
@@ -1397,7 +1404,7 @@ async function winView(reason) {
   const giftHead = `A little treat from ${meL}`, giftSub = w.note ? `“${w.note}”` : '';
   let fw = Math.min(mw * 0.8, 350), capH, holeH;
   for (let i = 0; i < 8; i++) {
-    capH = Math.max(measure(fw, head, `from ${meL}`), hasGift ? measure(fw, giftHead, giftSub) : 0) + 30;
+    capH = Math.max(measure(fw, head, ''), hasGift ? measure(fw, giftHead, giftSub) : 0) + 56;
     // portrait 0.74 when there is room; on short screens the window gets a little squarer (up to 0.9) before the card gets narrower
     holeH = Math.min((fw - 2 * B) / 0.74, mh - 36 - B - capH);
     if ((fw - 2 * B) / holeH <= 0.9) break;
@@ -1410,11 +1417,49 @@ async function winView(reason) {
   const frame = document.createElement('div'); frame.className = 'wframe';
   frame.style.cssText = `left:${fx}px;top:${fy}px;width:${fw}px;height:${fh}px`;
   // the shadow is drawn outside the card only (an outer shadow never shows through the window)
-  frame.innerHTML = `<svg width="${fw}" height="${fh}" viewBox="0 0 ${fw} ${fh}" aria-hidden="true"><defs><clipPath id="wclip"><rect width="${fw}" height="${fh}" rx="${R}"/></clipPath></defs><g clip-path="url(#wclip)"><path d="${ring}" fill="${f.bg}" fill-rule="evenodd"/>${f.id === 'plain' ? '' : decoSlice(f, fw, fh)}</g></svg>
+  frame.innerHTML = `<svg width="${fw}" height="${fh}" viewBox="0 0 ${fw} ${fh}" aria-hidden="true"><defs><clipPath id="wclip"><rect width="${fw}" height="${fh}" rx="${R}"/></clipPath></defs><g clip-path="url(#wclip)"><path d="${ring}" fill="${f.bg}" fill-rule="evenodd"/></g></svg>
 <div class="whole" style="left:${B}px;top:${B}px;width:${hw}px;height:${holeH}px"><div class="wdim"></div><div class="wcv" style="position:absolute;inset:0"></div><div class="wrim"></div></div>
-<div class="wcap" style="top:${B + holeH}px;height:${capH}px;color:${f.sub}"><b>${esc(head)}</b><span>from ${esc(meL)}</span></div>`;
+${f.id === 'plain' ? '' : `<svg width="${fw}" height="${fh}" viewBox="0 0 ${fw} ${fh}" aria-hidden="true" style="z-index:4"><g clip-path="url(#wclip)">${decoSlice(f, fw, fh)}</g></svg>`}
+<div class="wcap" style="top:${B + holeH}px;height:${capH}px;color:${f.sub}"><b>${esc(head)}</b></div>`;
   mid.append(frame);
   frame.animate([{ opacity: 0, transform: 'translateY(16px) scale(.96)' }, { opacity: 1, transform: 'translateY(-3px) scale(1.005)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 620, easing: OUTW, fill: 'backwards' });
+  // a few of the frame's own flowers (or clouds) float off it at different depths: the near ones are
+  // big and soft-focus, the ones at the frame cast a small shadow on it, one far one sits behind
+  const pop = document.createElement('div'); pop.className = 'wpop'; pop.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:4';
+  const motif = popMotif(f);
+  if (motif) {
+    const P = [
+      // [x, y, size, blur, depth: 0 behind the frame, 1 at the frame, 2 near the viewer, turn]
+      [fx + 10, fy + 16, 50, 0, 1, -12],
+      [fx + fw - 2, fy + fh * 0.30, 30, 0, 1, 18],
+      [fx - 4, fy + fh * 0.60, 62, 2.6, 2, 8],
+      [fx + fw - 36, fy - 12, 24, 1.4, 0, -20],
+      [fx + fw - 8, fy + fh - 10, 36, 0, 1, 30],
+    ];
+    P.forEach(([x, y, sz, bl, dp, rot], i) => {
+      const d = document.createElement('div'); d.className = 'wpop';
+      const tint = f.id === 'sky' ? '30,70,110' : '60,30,30', sh = dp === 2 ? `drop-shadow(6px 12px 9px rgba(${tint},.22))` : dp === 1 ? `drop-shadow(2px 4px 3px rgba(${tint},${f.id === 'sky' ? .2 : .3}))` : '';
+      d.style.cssText = `position:absolute;left:${x - sz / 2}px;top:${y - sz / 2}px;width:${sz}px;height:${sz}px;transform:rotate(${rot}deg);filter:${bl ? `blur(${bl}px) ` : ''}${dp === 0 ? 'saturate(.85) brightness(.97)' : sh || 'none'};z-index:${dp === 0 ? 1 : 4}`;
+      d.innerHTML = motif; d.dataset.k = dp === 2 ? 1 : dp === 1 ? 0.32 : -0.55;
+      (dp === 0 ? mid : pop).append(d);
+      if (dp === 0) frame.before(d);
+      d.animate([{ opacity: 0, transform: `rotate(${rot - 25}deg) scale(.4)` }, { opacity: 1, transform: `rotate(${rot + 4}deg) scale(1.08)`, offset: .7 }, { opacity: 1, transform: `rotate(${rot}deg) scale(1)` }], { duration: 560, delay: 260 + i * 70, easing: SPRW, fill: 'backwards' });
+    });
+    mid.append(pop);
+    // parallax: tilting the phone (or moving the pointer on a computer) slides each piece by its depth,
+    // so the near blurred ones travel most, the ones on the frame a little, the far ones the other way
+    const pcs = [...mid.querySelectorAll('.wpop')].filter(n => n.dataset.k), tgt = { x: 0, y: 0 }, cur = { x: 0, y: 0 }; let base = null, raf = 0;
+    const onTilt = ev => { if (ev.gamma == null) return; if (!base) base = { g: ev.gamma, b: ev.beta }; tgt.x = Math.max(-1, Math.min(1, (ev.gamma - base.g) / 18)); tgt.y = Math.max(-1, Math.min(1, (ev.beta - base.b) / 18)); };
+    const onPtr = ev => { if (ev.pointerType === 'touch') return; tgt.x = ev.clientX / innerWidth * 2 - 1; tgt.y = ev.clientY / innerHeight * 2 - 1; };
+    const step = () => {
+      if (!root.isConnected) { removeEventListener('deviceorientation', onTilt); removeEventListener('pointermove', onPtr); return; }
+      cur.x += (tgt.x - cur.x) * 0.1; cur.y += (tgt.y - cur.y) * 0.1;
+      for (const n of pcs) { const k = +n.dataset.k; n.style.translate = `${(cur.x * 16 * k).toFixed(2)}px ${(cur.y * 11 * k).toFixed(2)}px`; }
+      raf = requestAnimationFrame(step);
+    };
+    addEventListener('deviceorientation', onTilt); addEventListener('pointermove', onPtr); raf = requestAnimationFrame(step);
+    window.__winTilt = (x, y) => { tgt.x = x; tgt.y = y; };
+  }
   // ---- the live camera, full screen and sharp: the frame sits in her room
   try {
     const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
@@ -1480,7 +1525,7 @@ async function winView(reason) {
     // once the card is out, the envelope steps away and the button takes its place
     [back, front].forEach(n => n.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(16px) scale(.94)' }], { duration: 420, delay: 1250, easing: 'cubic-bezier(.3,0,.8,.15)', fill: 'forwards' }));
     cap.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: 300, fill: 'forwards' }).onfinish = () => {
-      cap.querySelector('b').textContent = giftHead; const sp = cap.querySelector('span'); if (giftSub) { sp.textContent = giftSub; sp.style.fontStyle = 'italic'; } else sp.remove();
+      cap.querySelector('b').textContent = giftHead; if (giftSub) { const sp = document.createElement('span'); sp.textContent = giftSub; sp.style.fontStyle = 'italic'; cap.append(sp); }
       cap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, fill: 'forwards' });
     };
     const b = btn('See my gift', 30); b.getAnimations().forEach(a => { a.effect.updateTiming({ delay: 1550 }); });
@@ -1489,7 +1534,7 @@ async function winView(reason) {
   // "See my gift": the card glides up to where the gift sheet keeps it, and the sheet rises under it
   function seeGift(g, b) {
     buzz(8); e.winGift(); b.disabled = true;
-    [frame, b, q('.wtop')].forEach(n => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' })); q('.wtop').style.pointerEvents = 'none';
+    [frame, b, q('.wtop'), ...mid.querySelectorAll('.wpop')].forEach(n => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' })); q('.wtop').style.pointerEvents = 'none';
     const gp = document.createElement('div'); gp.className = 'wgp'; root.append(gp);
     const r = mount(gp, 'open'); fill(r); arCommon(r); r.style.pointerEvents = 'auto';
     const pc = r.querySelector('.wOpCard'), pin = pc && pc.firstElementChild;
