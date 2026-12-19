@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v137';
+const VER = 'v138';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -1469,8 +1469,11 @@ ${f.id === 'plain' ? '' : `<svg width="${fw}" height="${fh}" viewBox="0 0 ${fw} 
   const close = () => { winKill(); buzz(8); if (S.mode === 'preview') show('prevend'); else show('landing'); };
   const [snd, x] = root.querySelectorAll('.wcirc');
   x.onclick = close;
-  snd.onclick = () => { buzz(6); const m = e.win.setMuted(!e.win.muted); snd.style.opacity = m ? '.55' : ''; };
+  snd.onclick = () => { buzz(6); e.win.unlock(); const m = e.win.setMuted(!e.win.muted); snd.style.opacity = m ? '.55' : ''; };
   snd.style.opacity = e.win.muted ? '.55' : '';
+  // any tap in the window wakes the sound (phones hold it back until you touch the screen)
+  root.addEventListener('pointerdown', () => { const r0 = e.win.unlock(); if (r0 && !r0.muted) snd.style.opacity = ''; }, { passive: true });
+  e.win.unlock();
   if (reason === 'space') {
     const n = document.createElement('div'); n.className = 'wnote'; n.textContent = `Cosy space here. ${me === 'You' ? 'You pop' : me + '’s popping'} in instead.`;
     n.style.top = (q('.wtop').clientHeight + fy + B + 14) + 'px'; n.style.maxWidth = (hw - 28) + 'px'; root.append(n);

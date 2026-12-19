@@ -2754,7 +2754,7 @@ async function startAR() {
 // For when there is no floor space, a dark room, or a phone that can't do floor AR (iPhone in a
 // browser). Same cut-out person and the same engine, drawn on a transparent canvas inside the
 // card's window, cut off at the waist, with the room's own camera picture behind.
-const WIN = { on: false, onEnd: null };
+const WIN = { on: false, onEnd: null, auto: false };   // auto: the phone held the sound back until a touch
 async function startWindow(o) {
   if (G.on || !video) return false;
   if (!renderer) initThree();
@@ -2774,7 +2774,7 @@ async function startWindow(o) {
   try { audioCtx = audioCtx || new AudioContext(); audioCtx.resume(); } catch {}
   placed = true; giftOpen = false;
   phase = 'msg'; video.muted = userMuted; video.currentTime = trim.tin;
-  video.play().catch(() => { video.muted = userMuted = true; video.play().catch(() => {}); });
+  video.play().catch(() => { video.muted = true; WIN.auto = true; video.play().catch(() => {}); });
   renderer.setAnimationLoop(render);
   return true;
 }
@@ -3265,6 +3265,19 @@ function aiRoomTick(frame, view) {
 const spatial = { on: QS.get('spatial') !== '0', p: null, ok: false };
 function spatialTick(xc) {
   if (!spatial.on || !audioCtx || !video || G.on) return;
+  // in the window there is nothing to place in the room: the voice goes straight to the speaker,
+  // at the same comfortable level, so it can never be lost in the spatial chain
+  if (WIN.on) {
+    try {
+      const src = mediaSrc.get(video);
+      if (src && !spatial.direct) {
+        src.disconnect(); const lv = audioCtx.createGain(); lv.gain.value = voiceLv; spatial.lv = lv; src.connect(lv); lv.connect(audioCtx.destination);
+        spatial.direct = true; spatial.ok = false;
+      }
+    } catch (e) { try { mediaSrc.get(video).connect(audioCtx.destination); } catch {} }
+    return;
+  }
+  if (spatial.direct) { spatial.direct = false; spatial.ok = false; try { mediaSrc.get(video).disconnect(); } catch {} }
   try {
     if (spatial.v !== video) spatial.ok = false;
     if (!spatial.ok) {
@@ -3289,7 +3302,7 @@ function spatialTick(xc) {
     xc.getWorldPosition(cp); fw.applyQuaternion(xc.quaternion); up.applyQuaternion(xc.quaternion);
     if (L.positionX) { L.positionX.value = cp.x; L.positionY.value = cp.y; L.positionZ.value = cp.z; L.forwardX.value = fw.x; L.forwardY.value = fw.y; L.forwardZ.value = fw.z; L.upX.value = up.x; L.upY.value = up.y; L.upZ.value = up.z; }
     else { L.setPosition(cp.x, cp.y, cp.z); L.setOrientation(fw.x, fw.y, fw.z, up.x, up.y, up.z); }
-  } catch (e) { spatial.on = false; console.warn('spatial sound off', e); }
+  } catch (e) { spatial.on = false; console.warn('spatial sound off', e); try { const s0 = mediaSrc.get(video); if (s0) { s0.disconnect(); s0.connect(audioCtx.destination); } } catch {} }
 }
 const _sp = { m: new THREE.Vector3(), c: new THREE.Vector3(), f: new THREE.Vector3(), u: new THREE.Vector3() };
 // grain: phone cameras get noisier in dim rooms, so the person should too, or they look too clean
@@ -3978,7 +3991,7 @@ window.ENG = {
   open() { openEnvelope(); },
   watch() { $('oWatch').click(); },
   exitAR() { if (session) session.end(); },
-  win: { start: startWindow, get canvas() { return WIN.on ? renderer.domElement : null; }, stop: stopWindow, get on() { return WIN.on; }, get can() { return !G.on && !!video; }, thanks() { stopWindow(); showThanks(); }, setMuted(m) { userMuted = m; if (video) video.muted = m; return m; }, get muted() { return userMuted; }, replay() { if (!WIN.on) return; phase = 'msg'; try { audioCtx && audioCtx.resume(); } catch {} video.muted = userMuted; video.currentTime = trim.tin; video.play().catch(() => { video.muted = userMuted = true; video.play().catch(() => {}); }); } },
+  win: { start: startWindow, get canvas() { return WIN.on ? renderer.domElement : null; }, stop: stopWindow, get on() { return WIN.on; }, get can() { return !G.on && !!video; }, thanks() { stopWindow(); showThanks(); }, setMuted(m) { WIN.auto = false; userMuted = m; if (video) video.muted = m; return m; }, get muted() { return userMuted || WIN.auto; }, unlock() { if (!WIN.on) return; try { audioCtx && audioCtx.resume(); } catch {} WIN.auto = false; if (video) { video.muted = userMuted; if (video.paused && phase === 'msg') video.play().catch(() => {}); } return { muted: userMuted, ctx: audioCtx && audioCtx.state }; }, replay() { if (!WIN.on) return; phase = 'msg'; try { audioCtx && audioCtx.resume(); } catch {} video.muted = userMuted; video.currentTime = trim.tin; video.play().catch(() => { video.muted = true; WIN.auto = true; video.play().catch(() => {}); }); } },
   winGift,
   fallToWindow() { if (!session) return false; WINNEXT = true; session.end(); return true; },
   pause() { if (!video) return; if (video.paused) video.play().catch(() => {}); else video.pause(); },
