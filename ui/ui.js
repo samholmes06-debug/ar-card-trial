@@ -3,12 +3,12 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=141';
-import { WALK2 } from './walk2.js?v=141';
-import { openStage } from './stage.js?v=141';
+import { WALK, FR } from './walk.js?v=142';
+import { WALK2 } from './walk2.js?v=142';
+import { openStage } from './stage.js?v=142';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v141';
+const VER = 'v142';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -1195,7 +1195,7 @@ function recvStage(cam, mode = S.mode === 'preview' ? 'preview' : 'recv') {
     });
   })();
 }
-UI.recvOpen = () => { S.recvLoading = false; if (S.mode === 'preview') { recvStage(false, 'preview'); return; } /* the sender's preview: the walkthrough's fixed room, never the sender's own camera */ S.fr = E().st.fr || 'blossom'; show('landing'); };
+UI.recvOpen = () => { S.recvLoading = false; if (S.mode === 'preview') { recvStage(true, 'preview'); return; } /* the sender's preview: the sender's own camera, like Mum's (the walkthrough's room photo is only a stand-in) */ S.fr = E().st.fr || 'blossom'; show('landing'); };
 UI.noAR = () => { recvStage(lastCam); };
 UI.noSpace = () => { recvStage(lastCam); };
 UI.arEnded = () => { winKill(); arStop(); if (S.watchNext) { S.watchNext = false; watch(); return; } if (S.mode === 'preview') { show('prevend'); return; } show('landing'); };
