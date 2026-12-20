@@ -3,12 +3,12 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=154';
-import { WALK2 } from './walk2.js?v=154';
-import { openStage } from './stage.js?v=154';
+import { WALK, FR } from './walk.js?v=155';
+import { WALK2 } from './walk2.js?v=155';
+import { openStage } from './stage.js?v=155';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v154';
+const VER = 'v155';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -75,8 +75,17 @@ function mount(host, key) {
   // some screens start with their own <style>: the page is the first real element after it
   const art = host.firstElementChild, root = [...art.children].find(x => x.tagName !== 'STYLE') || art.firstElementChild;
   root.dataset.key = key;
+  if (WALK2[key]) standIns(art);
   fitArt(art);
   return root;
+}
+// RULE (Sam, Dec 20): every person and photo in the walkthrough is a stand-in. In the app they never show: each one starts
+// hidden, and only the user's own picture or video (camera, video still, cut-out, standard picture) is put in its place.
+const STAND = /room_portrait3|room_wide|sender-cut|dan-cam|dan-cut|tom-cut|group-cam|group-cut|group3-cut|framed\.jpg|framed-group|framed-glass|glass-backdrop-stock/;
+function standIns(art) {
+  qa(art, 'img').forEach(i => { if (STAND.test(i.getAttribute('src') || '')) { i.dataset.standin = '1'; i.style.visibility = 'hidden'; } });
+  qa(art, '[style*="url("]').forEach(x => { if (STAND.test(x.getAttribute('style'))) x.style.backgroundImage = 'none'; });
+  qa(art, 'style').forEach(st => { if (STAND.test(st.textContent)) st.textContent = st.textContent.replace(/url\((["']?)[^)"']*(?:room_portrait3|room_wide|sender-cut|dan-cam|group-cam)[^)"']*\1\)/g, 'none'); });
 }
 // the phone's own top and bottom bars take the page's colour, so they blend in
 const themeMeta = document.querySelector('meta[name="theme-color"]');
@@ -186,7 +195,7 @@ function photos(root, how) {
   });
   // the walkthrough's stand-in woman: wherever it sits behind the sender's own video, show the sender's real picture instead
   if (/^(saved|edit|retakecap|e_retake1)$/.test(S.key)) qa(root, 'img[src*="room_portrait"]').forEach(i => {
-    if (S.still) { i.src = S.still; i.style.objectFit = 'cover'; i.style.objectPosition = '50% 30%'; } else i.style.visibility = 'hidden';
+    if (S.still) { i.src = S.still; i.style.objectFit = 'cover'; i.style.objectPosition = '50% 30%'; i.style.visibility = ''; } else i.style.visibility = 'hidden';
   });
 }
 
@@ -551,6 +560,8 @@ function buildCam() {
   const k = camKey(camState);
   const r = mount(camui, k); fill(r); photos(r);
   r.style.background = 'transparent'; const bg = r.firstElementChild; if (bg) bg.style.background = 'transparent';
+  qa(r, 'img[data-standin]').forEach(i => { i.remove(); });   // the live camera sits behind: never a stand-in photo
+  qa(r, 'div').forEach(d => { if (/#3B2B4A/i.test(d.style.background || '') || d.style.backgroundColor === 'rgb(59, 43, 74)') d.style.background = 'transparent'; });
   CV = { r, k };
   r.style.pointerEvents = 'none'; qa(r, 'button,[role=radiogroup] span').forEach(b => b.style.pointerEvents = 'auto');
   on(r, 'Close', () => $('cClose').click());
@@ -1171,7 +1182,7 @@ WIRE.prevend = r => {
 function stdPic(root) {
   const ims = qa(root, 'img[src*="framed-glass.jpg"]'); if (!ims.length) return;   // the frame carousel has one on every card
   const u = S.mode === 'recv' ? E().coverURL : (S.std || E().coverURL);
-  ims.forEach(im => { if (u) im.src = u; else im.style.visibility = 'hidden'; });   // never show the stand-in person while the real picture is still being made
+  ims.forEach(im => { if (u) { im.src = u; im.style.visibility = ''; } else im.style.visibility = 'hidden'; });   // never show the stand-in person while the real picture is still being made
 }
 async function makeStandard() {
   const e = E(), W = 660, H = 857;
@@ -2090,4 +2101,5 @@ else if (G.recv) {
   setTimeout(() => { if (S.key === 'launch') show('welcome'); }, 1400);
 }
 // for the automated checks
+window.__wk2 = WALK2;
 window.__ui = { winView, arShow, makeCoverCard, show, S, words, arShow, sizeSheet, nameSheet, toast, WALK };
