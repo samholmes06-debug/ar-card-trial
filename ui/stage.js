@@ -5,7 +5,7 @@
 // Live parts in place of the walkthrough's pictures: Mum's camera behind everything and under the window's glass
 // (blueprint glass values, FIXED), the sender cut out by the engine in the window, the ring following the video,
 // the note written on from the sender's own words.
-import { WALK2 } from './walk2.js?v=146';
+import { WALK2 } from './walk2.js?v=147';
 
 const SD = 22;                         // the walkthrough's loop, in seconds
 const C_RING = 2 * Math.PI * 20.5;
@@ -240,6 +240,7 @@ export function openStage(o) {
   chip.type = 'button'; chip.textContent = 'Sound’s off, tap for sound';
   chip.style.cssText = 'position:absolute;z-index:10;left:50%;top:60px;transform:translateX(-50%);height:36px;padding:0 14px;border-radius:18px;border:none;background:rgba(43,26,58,.88);color:#fff;font:700 14px/1 "DM Sans",system-ui,sans-serif;white-space:nowrap;display:none';
   inner.append(chip);
+  if (o.mode === 'preview') chip.style.top = '84px';   // below the preview bar, never under it
   const paintSound = () => {
     const off = e.win.muted;
     if (bSound) { const sv = bSound.querySelector('svg'); if (sv) sv.innerHTML = off ? SND_OFF : SND_ON; bSound.setAttribute('aria-label', off ? 'Sound off' : 'Sound'); bSound.setAttribute('aria-pressed', String(!off)); }
@@ -256,6 +257,7 @@ export function openStage(o) {
   const ringBox = ringC && ringC.closest('span');
   if (ringC) ringC.style.strokeDashoffset = C_RING;
   let state = 'intro';
+  window.__stg = () => state;   // for the automated checks
   if (ringBox) {
     ringBox.setAttribute('role', 'button'); ringBox.setAttribute('aria-label', 'Pause'); ringBox.tabIndex = 0;
     ringBox.style.cursor = 'pointer';
@@ -264,6 +266,12 @@ export function openStage(o) {
   }
   async function ringTap() {
     const v = e.video; if (!v) return;
+    if (state === 'replaying' || state === 'replayPaused') {
+      buzz(6);
+      if (state === 'replaying') { v.pause(); state = 'replayPaused'; ringBox.setAttribute('aria-label', 'Play'); await play(['xBIcPause', 'xBIcPlay', 'xBPaused'], 3.4, 3.8); }
+      else { e.win.unlock(); v.play().catch(() => {}); state = 'replaying'; ringBox.setAttribute('aria-label', 'Pause'); await play(['xBIcPause', 'xBIcPlay', 'xBPaused'], 4.55, 4.9); }
+      return;
+    }
     if (state === 'playing') { buzz(6); v.pause(); state = 'paused'; ringBox.setAttribute('aria-label', 'Play'); await play(['xBIcPause', 'xBIcPlay', 'xBPaused'], 3.4, 3.8); }
     else if (state === 'paused') { buzz(6); e.win.unlock(); v.play().catch(() => {}); state = 'playing'; ringBox.setAttribute('aria-label', 'Pause'); await play(['xBIcPause', 'xBIcPlay', 'xBPaused'], 4.55, 4.9); }
     else if (state === 'ended' || state === 'envelope') {
@@ -277,7 +285,7 @@ export function openStage(o) {
   const tick = () => {
     if (!host.isConnected) return;
     const v = e.video, tr = e.trim;
-    if (v && tr && ringC && (state === 'playing' || state === 'paused' || state === 'replaying')) {
+    if (v && tr && ringC && (state === 'playing' || state === 'paused' || state === 'replaying' || state === 'replayPaused')) {
       const p = Math.max(0, Math.min(1, (v.currentTime - tr.tin) / Math.max(0.1, tr.tout - tr.tin)));
       ringC.style.strokeDashoffset = (C_RING * (1 - p)).toFixed(1);
     }
@@ -307,7 +315,14 @@ export function openStage(o) {
   if (!hasGift) { [env, envTxt, inner.querySelector('.xBCard'), inner.querySelector('.xBBtn')].forEach(n => n && n.remove()); if (noteEl && noteEl.parentElement) noteEl.parentElement.remove(); }
   if (env) {
     env.setAttribute('role', 'button'); env.setAttribute('aria-label', 'Open your gift'); env.style.cursor = 'pointer'; env.style.pointerEvents = 'none';
-    env.onclick = ev => { ev.stopPropagation(); openEnv(); };
+    env.onclick = ev => {
+      ev.stopPropagation();
+      const rs = [...env.querySelectorAll('svg')].map(x => x.getBoundingClientRect()).filter(r => r.width);
+      const inside = rs.some(r => ev.clientX >= r.left - 8 && ev.clientX <= r.right + 8 && ev.clientY >= r.top - 8 && ev.clientY <= r.bottom + 8);
+      if (inside) { openEnv(); return; }
+      const pe = env.style.pointerEvents; env.style.pointerEvents = 'none'; const under = document.elementFromPoint(ev.clientX, ev.clientY); env.style.pointerEvents = pe;
+      if (under && under !== env) under.click();
+    };
   }
   async function envelopeArrives() {
     if (!env || state === 'opening' || state === 'card' || state === 'gift') return;
@@ -316,7 +331,8 @@ export function openStage(o) {
     env.style.pointerEvents = 'auto'; buzz(6);
   }
   async function openEnv() {
-    if (state !== 'envelope' && state !== 'replaying') return;
+    if (state !== 'envelope' && state !== 'replaying' && state !== 'replayPaused') return;
+    if (state !== 'envelope' && e.video) { e.video.pause(); if (ringC) ringC.style.strokeDashoffset = 0; set(['xBIcPause', 'xBIcPlay', 'xBPaused'], 3.4); (anims.xBIcRe || []).forEach(a => { a.currentTime = 10.5 * 1000; }); }
     state = 'opening'; env.style.pointerEvents = 'none';
     buzz(10);                                         // envelope opens: a light tap
     if (ringBox) ringBox.style.pointerEvents = 'none';
@@ -409,23 +425,27 @@ export function openStage(o) {
     return { exit, host };
   }
   (async () => {
-    await play(['xBCover', 'xBIn'], 0, 1.25);
-    if (!host.isConnected) return;
+    const intro = play(['xBCover', 'xBIn'], 0, 1.25);
     const ok = await e.win.start({
       host: pHost, w: Math.round(298 * Z), h: Math.round(386 * Z),
       onEnd: () => {
         if (!host.isConnected) return;
         const was = state;
+        if (['opening', 'card', 'gift', 'prevend'].includes(was)) return;
         state = 'ended'; if (ringBox) ringBox.setAttribute('aria-label', 'Watch again');
         if (ringC) ringC.style.strokeDashoffset = 0;
         play(['xBIcPause', 'xBIcRe'], 9.8, 10.5);
         if (o.mode === 'again') { setTimeout(() => exit('again-end'), 1400); return; }
         if (!hasGift) { setTimeout(() => exit(o.mode === 'preview' ? 'prev-end' : 'thanks'), 1400); return; }
-        if (was === 'replaying') { state = 'envelope'; env.style.pointerEvents = 'auto'; return; }
+        if (was === 'replaying' || was === 'replayPaused') { state = 'envelope'; env.style.pointerEvents = 'auto'; return; }
         setTimeout(envelopeArrives, 200);
       },
     });
     if (!ok) { exit('fail'); return; }
+    // hold the first frame (already standing there, never fading in) until the card has settled
+    const v0 = e.video; if (v0) { v0.pause(); v0.currentTime = e.trim.tin; }
+    await intro; if (!host.isConnected) return;
+    e.win.replay();
     state = 'playing';
     paintSound(); setTimeout(paintSound, 600);
     raf = requestAnimationFrame(tick);
