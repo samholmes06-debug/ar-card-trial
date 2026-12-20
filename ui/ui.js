@@ -3,12 +3,12 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=148';
-import { WALK2 } from './walk2.js?v=148';
-import { openStage } from './stage.js?v=148';
+import { WALK, FR } from './walk.js?v=149';
+import { WALK2 } from './walk2.js?v=149';
+import { openStage } from './stage.js?v=149';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v148';
+const VER = 'v149';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -1168,7 +1168,7 @@ WIRE.prevend = r => {
 function stdPic(root) {
   const im = root.querySelector('img[src*="framed-glass.jpg"]'); if (!im) return;
   const u = S.mode === 'recv' ? E().coverURL : (S.std || E().coverURL);
-  if (u) im.src = u;
+  if (u) im.src = u; else im.style.visibility = 'hidden';   // never show the stand-in person while the real picture is still being made
 }
 async function makeStandard() {
   const e = E(), W = 660, H = 857;
@@ -1232,7 +1232,7 @@ function recvStage(cam, mode = S.mode === 'preview' ? 'preview' : 'recv') {
     });
   })();
 }
-UI.recvOpen = () => { S.recvLoading = false; if (S.mode === 'preview') { recvStage(true, 'preview'); return; } /* the sender's preview: the sender's own camera, like Mum's (the walkthrough's room photo is only a stand-in) */ S.fr = E().st.fr || 'blossom'; saveGot(); if (S.key === 'desktop') return; show('landing'); };
+UI.recvOpen = () => { S.recvLoading = false; if (S.key === 'landing' && S.mode !== 'preview') show('landing'); if (S.mode === 'preview') { recvStage(true, 'preview'); return; } /* the sender's preview: the sender's own camera, like Mum's (the walkthrough's room photo is only a stand-in) */ S.fr = E().st.fr || 'blossom'; saveGot(); if (S.key === 'desktop') return; show('landing'); };
 UI.noAR = () => { recvStage(lastCam); };
 UI.noSpace = () => { recvStage(lastCam); };
 UI.arEnded = () => { winKill(); arStop(); if (S.watchNext) { S.watchNext = false; watch(); return; } if (S.mode === 'preview') { show('prevend'); return; } show('landing'); };
