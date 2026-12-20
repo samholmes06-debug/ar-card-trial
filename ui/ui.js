@@ -8,7 +8,7 @@ import { WALK2 } from './walk2.js?v=150';
 import { openStage } from './stage.js?v=150';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v150';
+const VER = 'v151';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -910,6 +910,9 @@ WIRE.frame = r => {
   // from the front one, and they settle with a small overshoot.
   const STEP = 304, N = 4;
   cards.forEach(c => { c.style.left = '0px'; c.style.willChange = 'transform'; });
+  // every card shows the sender's own picture on the living-room backdrop, made now if it isn't ready yet
+  const paintCards = u => { if (u && r.isConnected) cards.forEach(c => qa(c, 'img').forEach(im => { im.src = u; im.style.visibility = ''; })); };
+  if (S.std) paintCards(S.std); else makeCoverCard().then(paintCards).catch(() => {});
   track.style.transform = 'none'; track.style.transition = 'none';
   const dotsBox = track.nextElementSibling, dots = [...dotsBox.children];
   dots.forEach(d => { d.style.animation = 'none'; d.style.transition = 'width .35s cubic-bezier(.32,.72,0,1), background .35s'; });
@@ -1166,9 +1169,9 @@ WIRE.prevend = r => {
 // ---- Mum's side, from the current walkthrough (screens 62 to 67)
 // the standard picture (blueprint, screen 62): the sender cut out over one standard living room with exactly the AR glass
 function stdPic(root) {
-  const im = root.querySelector('img[src*="framed-glass.jpg"]'); if (!im) return;
+  const ims = qa(root, 'img[src*="framed-glass.jpg"]'); if (!ims.length) return;   // the frame carousel has one on every card
   const u = S.mode === 'recv' ? E().coverURL : (S.std || E().coverURL);
-  if (u) im.src = u; else im.style.visibility = 'hidden';   // never show the stand-in person while the real picture is still being made
+  ims.forEach(im => { if (u) im.src = u; else im.style.visibility = 'hidden'; });   // never show the stand-in person while the real picture is still being made
 }
 async function makeStandard() {
   const e = E(), W = 660, H = 857;
