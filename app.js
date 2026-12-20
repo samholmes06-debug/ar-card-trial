@@ -1219,7 +1219,7 @@ async function openCam() {
       // model not available: let the phone's own noise reduction do what it can instead
       if (!v) st.getAudioTracks().forEach(t => t.applyConstraints({ noiseSuppression: true, echoCancellation: true }).catch(() => {}));
     }); } }
-  catch (e) { closeCam(); msg('We need your camera and microphone to record you. Allow them in Chrome and try again.'); return; }
+  catch (e) { closeCam(); if (window.UI && UI.camOff) { UI.camOff(e); return; } msg('We need your camera and microphone to record you. Allow them in Chrome and try again.'); return; }
   // widest view the lens allows: some phones start the selfie camera slightly zoomed in
   try { const t = camStream.getVideoTracks()[0], c = t.getCapabilities && t.getCapabilities(); if (c && c.zoom && c.zoom.min < (t.getSettings().zoom || 1)) await t.applyConstraints({ advanced: [{ zoom: c.zoom.min }] }); } catch {}
   cv.srcObject = camStream; await cv.play().catch(() => {});

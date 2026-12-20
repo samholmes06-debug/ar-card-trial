@@ -3,12 +3,12 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=144';
-import { WALK2 } from './walk2.js?v=144';
-import { openStage } from './stage.js?v=144';
+import { WALK, FR } from './walk.js?v=145';
+import { WALK2 } from './walk2.js?v=145';
+import { openStage } from './stage.js?v=145';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v144';
+const VER = 'v145';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -496,6 +496,14 @@ function openCamera() {
 }
 function camReset() { closeCountdown(); clearInterval(camTimer); camui.innerHTML = ''; CV = null; }
 UI.camClosed = () => { camReset(); show('who'); };
+// camera or mic blocked: the walkthrough's "Your camera's off." screen
+UI.camOff = () => { camReset(); show('camoff'); };
+WIRE.camoff = r => {
+  on(r, 'Back', () => show('who')); on(r, 'Close', () => show('who'));
+  // a web page can't open the phone's settings; trying again asks once more where the browser allows it
+  on(r, 'Open Settings', () => openCamera());
+  on(r, 'Upload a video instead', () => $('uipick').click());
+};
 let ideaPage = 0;
 const camKey = s => ({ rec: 'rec', ideas: 'ideas', cnt: 'count' })[s] || 'cam';
 // The timer: tap it and the choices open right above it (3 s, 5 s, 10 s) with the current one in white, as camera apps
