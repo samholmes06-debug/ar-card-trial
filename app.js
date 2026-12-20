@@ -2758,6 +2758,7 @@ async function startAR() {
 // card's window, cut off at the waist, with the room's own camera picture behind.
 const WIN = { on: false, onEnd: null, auto: false };   // auto: the phone held the sound back until a touch
 async function startWindow(o) {
+  WIN.hold = false;
   if (G.on || !video) return false;
   if (!renderer) initThree();
   WIN.on = true; WIN.onEnd = o.onEnd || null; buildWorld();
@@ -4001,7 +4002,7 @@ window.ENG = {
   open() { openEnvelope(); },
   watch() { $('oWatch').click(); },
   exitAR() { if (session) session.end(); },
-  win: { start: startWindow, get canvas() { return WIN.on ? renderer.domElement : null; }, stop: stopWindow, get on() { return WIN.on; }, get can() { return !G.on && !!video; }, thanks() { stopWindow(); showThanks(); }, setMuted(m) { WIN.auto = false; userMuted = m; if (video) video.muted = m; return m; }, get muted() { return userMuted || WIN.auto; }, unlock() { if (!WIN.on) return; try { audioCtx && audioCtx.resume(); } catch {} WIN.auto = false; if (video) { video.muted = userMuted; if (video.paused && phase === 'msg') video.play().catch(() => {}); } return { muted: userMuted, ctx: audioCtx && audioCtx.state }; }, replay() { if (!WIN.on) return; phase = 'msg'; try { audioCtx && audioCtx.resume(); } catch {} video.muted = userMuted; video.currentTime = trim.tin; video.play().catch(() => { video.muted = true; WIN.auto = true; video.play().catch(() => {}); }); } },
+  win: { start: startWindow, get canvas() { return WIN.on ? renderer.domElement : null; }, stop: stopWindow, get on() { return WIN.on; }, get can() { return !G.on && !!video; }, thanks() { stopWindow(); showThanks(); }, setMuted(m) { WIN.auto = false; userMuted = m; if (video) video.muted = m; return m; }, get muted() { return userMuted || WIN.auto; }, unlock() { if (!WIN.on) return; try { audioCtx && audioCtx.resume(); } catch {} WIN.auto = false; if (video) { video.muted = userMuted; if (video.paused && phase === 'msg' && !WIN.hold) video.play().catch(() => {}); } return { muted: userMuted, ctx: audioCtx && audioCtx.state }; }, hush(on) { WIN.hold = !!on; if (on && video) { video.pause(); video.muted = true; } else if (video) video.muted = userMuted; }, replay() { if (!WIN.on) return; WIN.hold = false; phase = 'msg'; try { audioCtx && audioCtx.resume(); } catch {} video.muted = userMuted; video.currentTime = trim.tin; video.play().catch(() => { video.muted = true; WIN.auto = true; video.play().catch(() => {}); }); } },
   winGift,
   fallToWindow() { if (!session) return false; WINNEXT = true; session.end(); return true; },
   pause() { if (!video) return; if (video.paused) video.play().catch(() => {}); else video.pause(); },

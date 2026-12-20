@@ -5,7 +5,7 @@
 // Live parts in place of the walkthrough's pictures: Mum's camera behind everything and under the window's glass
 // (blueprint glass values, FIXED), the sender cut out by the engine in the window, the ring following the video,
 // the note written on from the sender's own words.
-import { WALK2 } from './walk2.js?v=149';
+import { WALK2 } from './walk2.js?v=150';
 
 const SD = 22;                         // the walkthrough's loop, in seconds
 const C_RING = 2 * Math.PI * 20.5;
@@ -333,7 +333,7 @@ export function openStage(o) {
   async function openEnv() {
     if (state !== 'envelope' && state !== 'replaying' && state !== 'replayPaused') return;
     if (state !== 'envelope' && e.video) { e.video.pause(); if (ringC) ringC.style.strokeDashoffset = 0; set(['xBIcPause', 'xBIcPlay', 'xBPaused'], 3.4); (anims.xBIcRe || []).forEach(a => { a.currentTime = 10.5 * 1000; }); }
-    state = 'opening'; env.style.pointerEvents = 'none';
+    state = 'opening'; env.style.pointerEvents = 'none'; e.win.hush(true);   // the message stays silent and still while the gift is open
     buzz(10);                                         // envelope opens: a light tap
     if (ringBox) ringBox.style.pointerEvents = 'none';
     setTimeout(() => { if (host.isConnected) buzz([12, 50, 18]); }, (12.4 - 11.2) * 1000);   // card pops out: a success tap
@@ -349,7 +349,7 @@ export function openStage(o) {
   }
   if (btn) btn.onclick = async ev => {
     ev.stopPropagation(); if (state !== 'card') return;
-    state = 'gift'; buzz(8); paintSound();
+    state = 'gift'; buzz(8); paintSound(); e.win.hush(true);
     runs.forEach(r => { r.stop = true; });
     set(['xBEnv', 'xBEnvTxt', 'xBFlapF', 'xBFlapB', 'xBInCard', 'xBCard', 'xBDark', 'xBVeil', 'xBBack', 'xBBtn', 'xBNote'], 17.0);
     try { e.winGift && e.winGift(); } catch {}
