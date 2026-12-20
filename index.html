@@ -1510,7 +1510,7 @@ body.nui #edit{z-index:70}
 // test builds only: if something breaks while loading, show what, so a blank page can be reported
 addEventListener('error', e => { if (!(e instanceof ErrorEvent) || document.getElementById('jserr')) return; const d = document.createElement('div'); d.id = 'jserr'; d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;padding:12px 14px;border-radius:16px;background:#2B1A3A;color:#fff;font:600 13px/1.4 system-ui,sans-serif'; d.textContent = 'Something went wrong: ' + (e.message || 'a file did not load') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''); document.body.append(d); }, true);
 </script>
-<script type="module" src="./app.js?v=138"></script>
-<script type="module" src="./ui/ui.js?v=138"></script>
+<script type="module" src="./app.js?v=139"></script>
+<script type="module" src="./ui/ui.js?v=139"></script>
 </body>
 </html>

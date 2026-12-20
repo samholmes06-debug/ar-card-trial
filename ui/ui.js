@@ -6,7 +6,7 @@ import { SCREENS } from './screens.js?v=103';
 import { WALK, FR } from './walk.js?v=104';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v138';
+const VER = 'v139';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -1360,8 +1360,8 @@ function winKill() {
 const WIN_CSS = `
 .uiwin{position:fixed;inset:0;z-index:80;background:#1E1428;overflow:hidden;font-family:'DM Sans',system-ui,sans-serif;color:#2B1A3A;touch-action:manipulation;display:flex;flex-direction:column}
 .uiwin .wcam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.uiwin .wtop{position:relative;flex:none;height:calc(env(safe-area-inset-top) + 92px);z-index:30}
-.uiwin .wcirc{position:absolute;bottom:14px;width:44px;height:44px;border-radius:50%;background:rgba(43,26,58,.82);box-shadow:0 2px 10px rgba(0,0,0,.25);display:grid;place-items:center;border:0;padding:0;cursor:pointer}
+.uiwin .wtop{position:relative;flex:none;height:max(116px,calc(env(safe-area-inset-top) + 92px));z-index:30}
+.uiwin .wcirc{position:absolute;bottom:16px;width:44px;height:44px;border-radius:50%;background:rgba(43,26,58,.82);box-shadow:0 2px 10px rgba(0,0,0,.25);display:grid;place-items:center;border:0;padding:0;cursor:pointer}
 .uiwin .wcirc svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .uiwin .wmid{position:relative;flex:1;min-height:0}
 .uiwin .wbot{position:relative;flex:none;height:calc(env(safe-area-inset-bottom) + 158px);z-index:20}
@@ -1410,7 +1410,7 @@ async function winView(reason) {
     if ((fw - 2 * B) / holeH <= 0.9) break;
     fw *= 0.94;
   }
-  const fh = B + holeH + capH, fx = (mw - fw) / 2, fy = Math.max(10, (mh - fh) / 2);
+  const fh = B + holeH + capH, fx = (mw - fw) / 2, fy = 0;
   const hw = fw - 2 * B;
   const ring = `M${R} 0H${fw - R}A${R} ${R} 0 0 1 ${fw} ${R}V${fh - R}A${R} ${R} 0 0 1 ${fw - R} ${fh}H${R}A${R} ${R} 0 0 1 0 ${fh - R}V${R}A${R} ${R} 0 0 1 ${R} 0Z` +
     `M${B + HR} ${B}H${B + hw - HR}A${HR} ${HR} 0 0 1 ${B + hw} ${B + HR}V${B + holeH - HR}A${HR} ${HR} 0 0 1 ${B + hw - HR} ${B + holeH}H${B + HR}A${HR} ${HR} 0 0 1 ${B} ${B + holeH - HR}V${B + HR}A${HR} ${HR} 0 0 1 ${B + HR} ${B}Z`;
@@ -1486,7 +1486,7 @@ ${f.id === 'plain' ? '' : `<svg width="${fw}" height="${fh}" viewBox="0 0 ${fw} 
   if (!started) { winKill(); toast('This phone can’t put them in your room, so here they are on screen.', 4000); setTimeout(watch, 800); return; }
   const cap = q('.wcap');
   // ---- under the frame: the envelope (or, with nothing in it, Done)
-  const ew = 116, eh = ew * 170 / 260, ex = (mw - ew) / 2, ey = 8;
+  const ew = 116, eh = ew * 170 / 260, ex = (mw - ew) / 2, ey = fy + fh + 12 - mh; // envelope sits just under the frame, clear of the caption
   let envBtn = null, tapLbl = null;
   const btn = (t, top) => { const b = document.createElement('button'); b.className = 'wbtn'; b.textContent = t; b.style.top = top + 'px'; bot.append(b); b.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'translateY(-2px)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 480, easing: OUTW, fill: 'backwards' }); return b; };
   if (hasGift) {
@@ -1523,15 +1523,23 @@ ${f.id === 'plain' ? '' : `<svg width="${fw}" height="${fh}" viewBox="0 0 ${fw} 
     const clip = document.createElement('div'); clip.style.cssText = 'position:absolute;inset:0;z-index:25;pointer-events:none'; clip.append(g); root.append(clip);
     bot.style.zIndex = 26; front.style.zIndex = 30;
     const dy = gy0 - gy1, s0 = (ew - 20) / gw;
-    g.animate([{ transform: `translateY(${dy}px) scale(${s0})`, opacity: 0 }, { transform: `translateY(${dy}px) scale(${s0})`, opacity: 1, offset: .06 }, { transform: 'translateY(-14px) scale(1.03)', offset: .78 }, { transform: 'none', opacity: 1 }], { duration: 1200, delay: 300, easing: OUTW, fill: 'both' })
+    // one smooth rise (0.65 s), 16px past its spot, then two soft damped bounces (+5, -2, rest; 0.8 s)
+    const sm = 'cubic-bezier(.4,0,.6,1)';
+    g.animate([
+      { transform: `translateY(${dy}px) scale(${s0})`, opacity: 0, offset: 0, easing: 'linear' },
+      { transform: `translateY(${dy}px) scale(${s0})`, opacity: 1, offset: .03, easing: 'cubic-bezier(.2,.85,.35,1)' },
+      { transform: 'translateY(-16px) scale(1)', opacity: 1, offset: .448, easing: sm },
+      { transform: 'translateY(5px) scale(1)', opacity: 1, offset: .632, easing: sm },
+      { transform: 'translateY(-2px) scale(1)', opacity: 1, offset: .816, easing: sm },
+      { transform: 'none', opacity: 1, offset: 1 }], { duration: 1450, delay: 300, fill: 'both' })
       .onfinish = () => { bot.style.zIndex = ''; };
     // once the card is out, the envelope steps away and the button takes its place
-    [back, front].forEach(n => n.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(16px) scale(.94)' }], { duration: 420, delay: 1250, easing: 'cubic-bezier(.3,0,.8,.15)', fill: 'forwards' }));
+    [back, front].forEach(n => n.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(16px) scale(.94)' }], { duration: 420, delay: 1500, easing: 'cubic-bezier(.3,0,.8,.15)', fill: 'forwards' }));
     cap.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: 300, fill: 'forwards' }).onfinish = () => {
       cap.querySelector('b').textContent = giftHead; if (giftSub) { const sp = document.createElement('span'); sp.textContent = giftSub; sp.style.fontStyle = 'italic'; cap.append(sp); }
       cap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, fill: 'forwards' });
     };
-    const b = btn('See my gift', 30); b.getAnimations().forEach(a => { a.effect.updateTiming({ delay: 1550 }); });
+    const b = btn('See my gift', fy + fh + 24 - mh); b.getAnimations().forEach(a => { a.effect.updateTiming({ delay: 1800 }); });
     b.onclick = () => seeGift(g, b);
   }
   // "See my gift": the card glides up to where the gift sheet keeps it, and the sheet rises under it
@@ -1584,4 +1592,4 @@ else if (G.recv) {
   setTimeout(() => { if (S.key === 'launch') show('welcome'); }, 1400);
 }
 // for the automated checks
-window.__ui = { arShow, makeCoverCard, show, S, words, arShow, sizeSheet, nameSheet, toast, WALK };
+window.__ui = { winView, arShow, makeCoverCard, show, S, words, arShow, sizeSheet, nameSheet, toast, WALK };
