@@ -3,12 +3,12 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=147';
-import { WALK2 } from './walk2.js?v=147';
-import { openStage } from './stage.js?v=147';
+import { WALK, FR } from './walk.js?v=148';
+import { WALK2 } from './walk2.js?v=148';
+import { openStage } from './stage.js?v=148';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v147';
+const VER = 'v148';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -183,6 +183,10 @@ function photos(root, how) {
   qa(root, 'img[data-photo]').forEach(i => {
     if (how === 'still' && S.still) { i.src = S.still; if (i.style.objectPosition) i.style.objectPosition = '50% 30%'; i.removeAttribute('data-photo'); }
     else i.remove();
+  });
+  // the walkthrough's stand-in woman: wherever it sits behind the sender's own video, show the sender's real picture instead
+  if (/^(saved|edit|retakecap|e_retake1)$/.test(S.key)) qa(root, 'img[src*="room_portrait"]').forEach(i => {
+    if (S.still) { i.src = S.still; i.style.objectFit = 'cover'; i.style.objectPosition = '50% 30%'; } else i.style.visibility = 'hidden';
   });
 }
 
