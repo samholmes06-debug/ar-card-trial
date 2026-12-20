@@ -13,7 +13,7 @@ for sid, h in secs:
     h = h.strip()
     h = re.sub(r'<img src="img/room_(?:portrait3|wide)\.jpg"([^>]*)>', r'<img data-photo="room"\1>', h)
     h = re.sub(r'url\((["\']?)img/room_(?:portrait3|wide)\.jpg\1\)', 'none', h)
-    h = h.replace('src="img/', 'src="ui/img/w/').replace('src="media/', 'src="ui/media/')
+    h = h.replace('src="img/', 'src="ui/img/w/').replace('src="media/', 'src="ui/media/').replace('poster="media/', 'poster="ui/media/')
     h = re.sub(r"url\(([\"']?)img/", r"url(\1ui/img/w/", h)
     out[sid] = h
 # the four frames, from the frame screen (Plain, Blossom, Sunny, Sky): card colour, small-print colour, decoration (290 x 452)
@@ -47,7 +47,7 @@ HB = re.compile(r'<div style="position:absolute;left:50%;bottom:8px;width:134px;
 out2 = {}
 for sid, h in secs2:
     h = HB.sub('', SB.sub('', h.strip()))
-    h = re.sub(r'(src="|url\(["\']?)img/', r'\1ui/img/w/', h).replace('src="media/', 'src="ui/media/')
+    h = re.sub(r'(src="|url\(["\']?)img/', r'\1ui/img/w/', h).replace('src="media/', 'src="ui/media/').replace('poster="media/', 'poster="ui/media/')
     h = re.sub(r'\?v=[A-Za-z0-9]+"', '"', h)
     # Sam (Dec 20): the one contact address for the app is hello@dottio.co.uk
     h = re.sub(r'[A-Za-z0-9._-]+@dott\.io\b', 'hello@dottio.co.uk', h)

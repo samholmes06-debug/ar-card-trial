@@ -3,12 +3,12 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=143';
-import { WALK2 } from './walk2.js?v=143';
-import { openStage } from './stage.js?v=143';
+import { WALK, FR } from './walk.js?v=144';
+import { WALK2 } from './walk2.js?v=144';
+import { openStage } from './stage.js?v=144';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v143';
+const VER = 'v144';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -64,11 +64,12 @@ function skin(html, key) {
     return open + decoSlice(f, +w, +h) + '</svg>';
   });
 }
-// screens already moved over to the current walkthrough (Dec 20): drawn from WALK2, everything else still from the Dec 18 set
-const W2 = new Set(['landing', 'rcam', 'whatis', 'thanks', 'prevopen']);
+// every screen is drawn from the current walkthrough (WALK2); the Dec 18 set only for the few it no longer has
 function mount(host, key) {
-  const wk = W2.has(key) ? WALK2[key] : WALK[key];
-  host.innerHTML = `<div class="art${wk ? ' w' : ''}">${wk ? skin(wk, key) : SCREENS[key]}</div>`;
+  const wk = WALK2[key] || WALK[key];
+  // the walkthrough scopes some rules to its own section (#howvideo .hvCard): scope them to this screen instead
+  const html = wk ? skin(wk, key).split("#" + key + " ").join(`.art[data-wk="${key}"] `) : SCREENS[key];
+  host.innerHTML = `<div class="art${wk ? ' w' : ''}" data-wk="${key}">${html}</div>`;
   const art = host.firstElementChild, root = art.firstElementChild;
   root.dataset.key = key;
   fitArt(art);
@@ -189,16 +190,17 @@ function show(key) {
   document.body.classList.add('uiup');
   stopRevVideo(); clearTimeout(S.savedT);
   S.key = key; stage.hidden = false;
-  const root = mount(stage, key);
+  const draw = key === 'ready' && !words().has && WALK2.ready0 ? 'ready0' : key === 'home' && !sentList().length && WALK2.home0 ? 'home0' : key;
+  const root = mount(stage, draw);
   measureText(root);
   fill(root);
   photos(root, 'still');
   stdPic(root);
   fitText(root); fitPage(root); motion(root);
   stage.style.background = getComputedStyle(root).backgroundColor; barColour(stage.style.background);
-  (WIRE[key] || (() => {}))(root);
+  (WIRE[draw] || WIRE[key] || (() => {}))(root);
   playBadges(root, key);
-  tidy(root, key);
+  if (!WALK2[key]) tidy(root, key);   // the walkthrough's own screens are already in the one style: leave them exactly as drawn
   if (key === 'welcome' || key === 'launch') verTag(root);
   return root;
 }
@@ -372,14 +374,30 @@ WIRE.launch = r => {
   requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = S.mode === 'recv' ? '85%' : '100%'; }));
 };
 WIRE.welcome = r => {
-  on(r, 'Let’s get started', () => show('who'));
-  on(r, 'See how it works', () => show('how'));
+  on(r, 'Make someone’s day', () => show('who'));
+  on(r, 'See how it works', () => show('howvideo'));
   on(r, 'Sign in', () => { const l = sentList(); if (l.length) show('home'); else toast('Nothing sent from this phone yet. Make your first one.'); });
+};
+// "See how it works": the explainer plays over the blurred welcome (walkthrough screen 3)
+WIRE.howvideo = r => {
+  const v = r.querySelector('.hvCard video'), tip = r.querySelector('.hvSoundTip'), end = r.querySelector('.hvEnd');
+  const onI = r.querySelector('.hvOn'), offI = r.querySelector('.hvOff');
+  qa(r, '.hvBg button, .hvBg a').forEach(b => { b.tabIndex = -1; });
+  const snd = m => { v.muted = m; if (onI) onI.style.display = m ? 'none' : ''; if (offI) offI.style.display = m ? '' : 'none'; if (tip) tip.style.opacity = m ? 1 : 0; };
+  // the tap that opened it lets it play with sound; if the phone says no, it plays quietly with "Tap for sound"
+  v.muted = false; v.play().then(() => snd(false)).catch(() => { snd(true); v.play().catch(() => {}); });
+  r.querySelector('.hvMute').onclick = () => { buzz(); snd(!v.muted); };
+  r.querySelector('.hvCard').onclick = () => { if (v.muted) snd(false); else if (v.paused) v.play(); else v.pause(); };
+  v.addEventListener('ended', () => { end.classList.add('on'); if (tip) tip.style.opacity = 0; });
+  v.addEventListener('play', () => { end.classList.remove('on'); if (tip) tip.style.opacity = v.muted ? 1 : 0; });
+  r.querySelector('.hvAgain').onclick = ev => { ev.preventDefault(); buzz(); v.currentTime = 0; v.play(); };
+  r.querySelector('.hvClose').onclick = () => { buzz(); v.pause(); show('welcome'); };
+  r.querySelector('.hvGo').onclick = () => { buzz(); v.pause(); show('who'); };
 };
 WIRE.how = r => { on(r, 'Back', () => show('welcome')); on(r, 'Let’s get started', () => show('who')); };
 WIRE.who = r => {
   const e = E(), st = e.st;
-  const inp = r.querySelector('input'); inp.maxLength = 30; inp.placeholder = 'Their name';
+  const inp = r.querySelector('input'); inp.maxLength = 20; inp.placeholder = 'Mum, Jess, Grandad…';
   // the name follows the occasion (Mother's Day is Mum, Father's Day is Dad) until they type their own
   const AUTO = { mothersday: 'Mum', fathersday: 'Dad' }, autoOf = k => AUTO[k] || '';
   if (!S.occSet) { st.occ = 'mothersday'; S.occSet = true; S.autoName = ''; }
@@ -390,12 +408,12 @@ WIRE.who = r => {
   const pill = inp.parentElement, okEdge = pill.style.borderColor;
   const msg = document.createElement('div');
   msg.setAttribute('role', 'alert');
-  msg.style.cssText = 'font-size:13px;font-weight:700;color:#E5384F;padding:0 0 0 20px;margin-top:-4px;max-height:0;overflow:hidden;opacity:0;transition:max-height .25s cubic-bezier(.05,.7,.1,1),opacity .2s';
-  msg.textContent = 'Add their name to carry on.';
+  msg.style.cssText = 'font-size:13px;font-weight:700;color:#D22F4A;padding:0 0 0 20px;margin:2px 0 -8px;max-height:0;overflow:hidden;opacity:0;transition:max-height .25s cubic-bezier(.05,.7,.1,1),opacity .2s';
+  msg.textContent = 'Who’s the lucky one? Add their name.';   // walkthrough: whoerr
   pill.after(msg);
   const clearName = () => { pill.style.borderColor = okEdge; msg.style.maxHeight = '0'; msg.style.opacity = '0'; };
   const flagName = () => {
-    pill.style.borderColor = '#E5384F'; msg.style.maxHeight = '24px'; msg.style.opacity = '1'; inp.focus();
+    pill.style.borderColor = '#F2475F'; msg.style.maxHeight = '24px'; msg.style.opacity = '1'; inp.focus();
     if (pill.animate) pill.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(0)' }], { duration: 320, easing: 'cubic-bezier(.34,1.45,.64,1)' });
   };
   inp.addEventListener('input', () => { if (inp.value.trim()) clearName(); });
@@ -490,21 +508,20 @@ function countdownPicker(btn) {
   if (cdPop && !cdPop.dataset.picked) { closeCountdown(); return; }
   closeCountdown(true);
   btn.setAttribute('data-cdbtn', '1');
-  if (btn.firstElementChild) btn.firstElementChild.style.boxShadow = '0 0 0 2px #fff';
   const rc = btn.getBoundingClientRect(), seg = CV && CV.me && CV.me.parentElement ? CV.me.parentElement.getBoundingClientRect() : rc, top_ = Math.min(rc.top, seg.top);
   const pop = document.createElement('div'); cdPop = pop;
   pop.setAttribute('role', 'radiogroup'); pop.setAttribute('aria-label', 'Countdown before filming');
-  pop.style.cssText = `position:fixed;z-index:5;right:${Math.max(10, innerWidth - rc.right - 6)}px;bottom:${innerHeight - top_ + 10}px;pointer-events:auto;display:flex;flex-direction:column;gap:6px;padding:10px 10px 10px;border-radius:24px;background:rgba(31,22,38,.94);box-shadow:0 8px 28px rgba(0,0,0,.35);opacity:0;transform:translateY(8px) scale(.96);transform-origin:100% 100%;transition:opacity .18s ease,transform .3s cubic-bezier(.34,1.45,.64,1);font-family:'DM Sans',system-ui,sans-serif`;
-  const cap_ = document.createElement('div'); cap_.textContent = 'Countdown before filming'; cap_.style.cssText = 'font-size:13px;font-weight:700;color:rgba(255,255,255,.72);padding:0 4px';
-  const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:4px;padding:4px;border-radius:22px;background:rgba(255,255,255,.1)';
+  // walkthrough screen "timer": one dark pill of three, just above the controls on the right
+  pop.style.cssText = `position:fixed;z-index:5;right:${Math.max(10, innerWidth - rc.right - 6)}px;bottom:${innerHeight - top_ + 10}px;pointer-events:auto;display:flex;gap:4px;padding:6px;border-radius:28px;background:rgba(43,26,58,.88);opacity:0;transform:translateY(8px) scale(.96);transform-origin:100% 100%;transition:opacity .18s ease,transform .3s cubic-bezier(.34,1.45,.64,1);font-family:'DM Sans',system-ui,sans-serif;zoom:${parseFloat(getComputedStyle(camui.firstElementChild || camui).zoom) || 1}`;
+  const row = pop;
   const paint = () => [...row.children].forEach(b => { const y = +b.dataset.v === (window.CNT || 3); b.setAttribute('aria-checked', y); b.style.background = y ? '#fff' : 'transparent'; b.style.color = y ? '#2B1A3A' : '#fff'; });
   [3, 5, 10].forEach(v => {
     const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v; b.setAttribute('role', 'radio'); b.textContent = v + ' s';
-    b.style.cssText = 'flex:1;min-width:62px;height:44px;border:none;border-radius:18px;font:inherit;font-size:16px;font-weight:800;cursor:pointer;transition:background .15s,color .15s';
+    b.style.cssText = 'min-width:56px;height:40px;padding:0 14px;border:none;border-radius:20px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:background .15s,color .15s';
     b.onclick = e => { e.stopPropagation(); window.CNT = v; buzz(8); paint(); syncCam(); pop.dataset.picked = '1'; clearTimeout(cdT); cdT = setTimeout(() => closeCountdown(), 700); };
     row.append(b);
   });
-  paint(); pop.append(cap_, row); camui.append(pop);
+  paint(); camui.append(pop);
   requestAnimationFrame(() => requestAnimationFrame(() => { pop.style.opacity = '1'; pop.style.transform = 'none'; }));
   cdT = setTimeout(() => closeCountdown(), 3500);
   cdAway = e => { const live = camui.querySelector('[data-cdbtn]'); if (cdPop && !pop.contains(e.target) && !(live && live.contains(e.target))) closeCountdown(); };
@@ -619,8 +636,8 @@ function camTick() {
 // engine flags, in plain words
 function flagWords(t, helper) {
   if (!t) return '';
-  if (/feet/i.test(t)) return helper ? 'Step back, their feet are out' : 'Step back, your feet are out';
-  if (/head/i.test(t)) return helper ? 'Tilt up, their head is out' : 'Step back, your head is out';
+  if (/feet/i.test(t)) return '';   // framed: waist up is perfect, feet don't matter
+  if (/head/i.test(t)) return helper ? 'Tilt up a bit, we’ve lost their head' : 'Step back a bit, we’ve lost your head';
   if (/edge/i.test(t)) return helper ? 'Keep them in the middle' : 'Move to the middle';
   return t;
 }
@@ -674,7 +691,10 @@ function grabStill(url, mirror) {
 }
 WIRE.review = r => {
   // full screen: the video plays once, "Watch again" when it ends, tap anywhere to pause
-  const box = r.children[0], again = el(r, 'Watch again');
+  const pic = r.querySelector('img[src*="room_portrait"]'), box = pic ? pic.parentElement : r.children[0], again = el(r, 'Watch again');
+  // the walkthrough's "Start and end trimmed | Edit" bar: shown once the auto-trim has cut something
+  const tbar = qa(r, 'div').find(x => qa(x, 'span').some(sp => /trimmed$/.test(T(sp))) && x.style.zIndex === '6');
+  if (tbar) { tbar.style.display = 'none'; tbar.style.cursor = 'pointer'; tbar.setAttribute('role', 'button'); tbar.setAttribute('aria-label', 'Edit'); tbar.onclick = ev => { ev.stopPropagation(); buzz(); if (revV) revV.pause(); if (!E().openTrim()) { S.trimWait = true; toast('Getting your clip ready…', 3000); } }; }
   if (box && S.url) {
     box.innerHTML = '';
     const v = document.createElement('video'); v.src = S.url; v.playsInline = true; v.setAttribute('playsinline', '');
@@ -695,18 +715,14 @@ WIRE.review = r => {
   } else if (again) again.style.visibility = 'hidden';
   on(r, 'Back', () => openCamera());
   on(r, 'Retake', () => openCamera());
-  // Trim: top right, same glass as Back. The editor needs the clip read first, so if that is still going it opens as soon as it is.
+  // nothing trimmed (yet): a plain Edit pill top right, the same dark round style as Back (Sam, v117)
   const bk = el(r, 'Back');
   if (bk && bk.parentElement && bk.parentElement.parentElement) {
-    const tb = document.createElement('button'); tb.type = 'button'; tb.setAttribute('aria-label', 'Edit');
-    tb.style.cssText = bk.getAttribute('style') + ';position:absolute;width:auto;min-width:92px;justify-content:center;padding:0 20px 0 16px;gap:6px;border-radius:22px;font:800 15px \'DM Sans\',system-ui,sans-serif;right:16px;top:' + (bk.parentElement.style.top || '56px');
-    tb.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6.5" r="2.6"/><circle cx="6" cy="17.5" r="2.6"/><path d="M8.2 8l11 8.6M8.2 16l11-8.6"/></svg>Edit';
+    const tb = document.createElement('button'); tb.type = 'button'; tb.setAttribute('aria-label', 'Edit'); tb.className = 'uiEditPill';
+    tb.style.cssText = bk.getAttribute('style') + ';position:absolute;width:auto;justify-content:center;padding:0 18px;border-radius:22px;font:700 14px \'DM Sans\',system-ui,sans-serif;right:16px;top:' + (bk.parentElement.style.top || '56px');
+    tb.textContent = 'Edit';
     bk.parentElement.parentElement.append(tb);
-    on(r, tb, () => {
-      if (revV) revV.pause();
-      if (E().openTrim()) return;
-      S.trimWait = true; toast('Getting your clip ready for trimming…', 3500);
-    });
+    on(r, tb, () => { if (revV) revV.pause(); if (E().openTrim()) return; S.trimWait = true; toast('Getting your clip ready…', 3000); });
   }
   on(r, 'Love it, use this', () => { stopRevVideo(); show('saved'); });
   setTimeout(reviewNote, 0);
@@ -720,18 +736,15 @@ function reviewNote() {
   if (S.key !== 'review' || !revV) return;
   const e = E(), t = e.trim, v = e.video; if (!e.ready || !t || !v || S.noteShown) return;
   const a = t.tin > 0.5, z = v.dur - t.tout > 0.5; if (!a && !z) return;
-  const r = stage.firstElementChild, bk = r && el(r, 'Back'); if (!bk || !bk.parentElement.parentElement) return;
+  const r = stage.firstElementChild; if (!r) return;
+  const tbar = qa(r, 'div').find(x => x.getAttribute('role') === 'button' && x.getAttribute('aria-label') === 'Edit'); if (!tbar) return;
   S.noteShown = true; S.trimmed = true; S.dur = t.tout - t.tin;
   const d = qa(r, 'span,div').find(x => /^\d:\d\d$/.test(T(x)) && !x.children.length); if (d) d.textContent = mmss(S.dur);
   if (revV.currentTime < t.tin) revV.currentTime = t.tin;
-  const old = r.querySelector('button[aria-label=Edit]'); if (old) old.style.display = 'none';
-  const n = document.createElement('button'); n.type = 'button'; n.setAttribute('aria-label', 'Edit');
-  n.style.cssText = bk.getAttribute('style') + ";position:absolute;width:auto;height:44px;left:70px;right:16px;top:" + (bk.parentElement.style.top || '56px') + ";padding:0 5px 0 14px;gap:8px;white-space:nowrap;overflow:hidden;border-radius:22px;justify-content:space-between;font:700 15px 'DM Sans',system-ui,sans-serif;opacity:0;transform:translateX(12px);transition:opacity .25s ease,transform .45s cubic-bezier(.34,1.45,.64,1)";
-  const what = a && z ? 'Start and end' : a ? 'Start' : 'End';
-  n.innerHTML = `<span style="display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;text-overflow:ellipsis"><svg style="flex:none" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6.5" r="2.6"/><circle cx="6" cy="17.5" r="2.6"/><path d="M8.2 8l11 8.6M8.2 16l11-8.6"/></svg>${what} trimmed</span><span style="height:34px;min-width:72px;flex:none;padding:0 18px;box-sizing:border-box;border-radius:17px;background:#fff;color:#2B1A3A;display:flex;align-items:center;justify-content:center;font-weight:800">Edit</span>`;
-  bk.parentElement.parentElement.append(n);
-  on(r, n, () => { revV.pause(); if (!e.openTrim()) toast('One moment…'); });
-  requestAnimationFrame(() => requestAnimationFrame(() => { n.style.opacity = '1'; n.style.transform = 'none'; }));
+  const pill = r.querySelector('.uiEditPill'); if (pill) pill.remove();
+  const lab = qa(tbar, 'span').find(sp => /trimmed$/.test(T(sp))); if (lab) lab.textContent = `${a && z ? 'Start and end' : a ? 'Start' : 'End'} trimmed`;
+  tbar.style.display = 'flex';
+  tbar.animate([{ opacity: 0, transform: 'translateX(12px)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'cubic-bezier(.34,1.45,.64,1)' });
 }
 UI.prepDone = (ok, err) => {
   S.prep = ok ? 'done' : 'fail'; S.prepErr = err || '';
@@ -748,8 +761,9 @@ function preview() {
   S.mode = 'preview'; S.back = 'ready'; stopRevVideo(); E().preview();
 }
 WIRE.saved = r => {
-  on(r, 'Back', () => { clearTimeout(S.savedT); show('review'); });
-  clearTimeout(S.savedT); S.savedT = setTimeout(() => { if (S.key === 'saved') show('gift'); }, 3200);
+  on(r, 'Back', () => show('review'));
+  on(r, 'Next: pick a treat', () => show('gift'));
+  on(r, 'Just the message this time', () => { E().st.gift = 'none'; toFrame(); });
 };
 
 // ---------- pick a treat ----------
@@ -758,80 +772,70 @@ WIRE.gift = r => {
   if (st.gift === 'none' || !GW[st.gift]) st.gift = 'coffee';
   if (!(Number.isInteger(+st.amt) && +st.amt >= 5 && +st.amt <= 100)) st.amt = 10;
   const gifts = ['Coffee', 'Flowers', 'Spa', 'Dinner'].map(n => el(r, n));
-  // the page text fill swaps '£10' for the chosen amount everywhere, so find the three quick picks by position and put their labels back
-  const amts = [...r.querySelector('[role=radiogroup][aria-label="Amount"]').children].filter(c => c.tagName === 'BUTTON').slice(0, 3);
+  const grp = r.querySelector('[role=radiogroup][aria-label="Amount"]');
+  // the page text fill swaps '£10' for the chosen amount everywhere, so find the quick picks by position and put their labels back
+  const amts = [...grp.children].filter(c => c.tagName === 'BUTTON').slice(0, 3);
   amts.forEach((b, i) => { const t = [...b.childNodes].find(n => n.nodeType === 3); if (t) t.nodeValue = ['£5', '£10', '£20'][i]; });
-  // amounts: three quick picks, plus Other for anything from £5 to £100 (typed inside the segment, as on Mobbin's gift card screens)
   const MIN = 5, MAX = 100, valid = n => Number.isInteger(n) && n >= MIN && n <= MAX;
   const onS = amts[1].getAttribute('style'), offS = amts[0].getAttribute('style');
-  const other = document.createElement('div');
-  other.setAttribute('role', 'radio'); other.setAttribute('aria-checked', 'false'); other.tabIndex = 0;
+  // Other: a fourth segment (walkthrough screens 21 and 22)
+  const other = document.createElement('button'); other.type = 'button'; other.setAttribute('role', 'radio'); other.textContent = 'Other';
   amts[2].after(other);
+  // its box: £ and the amount, a hint under it, or the error in coral
+  const box = document.createElement('div'); box.style.cssText = 'padding:0 20px 0;display:none';
+  box.innerHTML = `<label style="display:flex;align-items:center;height:48px;border-radius:24px;border:2px solid #2B1A3A;padding:0 20px;box-sizing:border-box;gap:4px;background:#fff"><span style="font-size:17px;font-weight:700;color:#5E5268">£</span><input inputmode="numeric" maxlength="3" aria-label="Amount in pounds" style="flex:1;min-width:0;border:none;outline:none;background:transparent;padding:0;font:700 17px 'DM Sans',system-ui,sans-serif;color:#2B1A3A"></label><div class="hint" style="font-size:13px;color:#5E5268;padding:6px 0 0 20px">Any amount from £${MIN} to £${MAX}</div>`;
+  grp.parentElement.after(box);
+  const inp = box.querySelector('input'), edge = box.firstElementChild, hint = box.querySelector('.hint');
   let gi = 0, otherOn = false, lastOk = valid(+st.amt) ? +st.amt : 10;
   const setG = i => { choose(gifts[gi], gifts[i]); gi = i; };
   const quick = [5, 10, 20];
   const paint = () => {
-    amts.forEach((b, i) => { const y = !otherOn && +st.amt === quick[i]; b.setAttribute('style', (y ? onS : offS).replace(/position:[^;]*;?/, '') + ';position:relative'); b.setAttribute('aria-checked', y); });
-    other.setAttribute('style', (otherOn ? onS : offS).replace(/position:[^;]*;?/, '') + ';display:flex;align-items:center;justify-content:center;gap:1px;cursor:pointer;padding:0;position:relative');
-    other.setAttribute('aria-checked', otherOn);
+    amts.forEach((b, i) => { const y = !otherOn && +st.amt === quick[i]; b.setAttribute('style', y ? onS : offS); b.setAttribute('aria-checked', y); });
+    other.setAttribute('style', otherOn ? onS : offS); other.setAttribute('aria-checked', otherOn);
+    box.style.display = otherOn ? '' : 'none';
+    const jm = el(r, 'Just the message this time'); if (jm) jm.style.display = otherOn ? 'none' : '';   // as on walkthrough screens 21 and 22
   };
-  const inp = document.createElement('input');
-  inp.inputMode = 'numeric'; inp.maxLength = 3; inp.setAttribute('aria-label', 'Amount in pounds');
-  inp.style.cssText = "width:2ch;border:none;outline:none;background:transparent;padding:0;font:inherit;color:inherit;text-align:left;min-width:0";
-  const pre = document.createElement('span'); pre.textContent = '£';
-  // the box is as wide as the digits, so the pound sign and number sit in the middle of the segment
-  const mc = document.createElement('canvas').getContext('2d');
-  const sizeInp = () => { const cs = getComputedStyle(inp); mc.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; inp.style.width = Math.ceil(mc.measureText(inp.value || '0').width) + 'px'; };
-  const setOther = on_ => {
-    otherOn = on_;
-    other.textContent = '';
-    if (on_) { inp.value = String(lastOk); other.append(pre, inp); sizeInp(); } else other.textContent = quick.includes(+st.amt) || !valid(+st.amt) ? 'Other' : '£' + st.amt;
-    paint();
-  };
-  const setA = i => { st.amt = quick[i]; lastOk = quick[i]; setOther(false); };
-  setG(['coffee', 'flowers', 'spa', 'dinner'].indexOf(st.gift));
-  if (quick.includes(+st.amt)) setA(quick.indexOf(+st.amt)); else if (valid(+st.amt)) { lastOk = +st.amt; setOther(true); } else setA(1);
-  // the card and the button follow the choice
   const big = r.querySelector('img[src*="dottio-gift-"]');
   const amtEl = qa(r, 'span').find(x => /^£\d+$/.test(T(x))), forEl = amtEl && amtEl.nextElementSibling;
   const fee = txtHas(r, 'to spend + '), add = el(r, 'Add the ');
+  const addS = add && add.getAttribute('style');
+  const gcardOf = () => { let c = big; while (c && c !== r && !/gradient/.test(c.getAttribute('style') || '')) c = c.parentElement; return c !== r ? c : null; };
   const upd = () => {
     const w = words();
     if (big) big.src = GIMG(w.g);
     if (amtEl) amtEl.textContent = w.amt; if (forEl) forEl.textContent = e.GIFT_FOR[w.g];
     if (fee) fee.textContent = `${w.amt} to spend + ${money(e.GIFT_FEE)} gift fee`;
-    if (add) add.lastChild.nodeValue = `Add the ${w.gw[0]} for ${money(w.amtN + e.GIFT_FEE)}`;
-    badAmt(false);
+    if (add) { add.lastChild.nodeValue = `Add the ${w.gw[0]} for ${money(w.amtN + e.GIFT_FEE)}`; add.disabled = false; add.setAttribute('style', addS); }
+    edge.style.borderColor = '#2B1A3A'; hint.textContent = `Any amount from £${MIN} to £${MAX}`; hint.style.cssText = 'font-size:13px;color:#5E5268;padding:6px 0 0 20px';
+    const cardEl = gcardOf(); if (cardEl) { cardEl.style.filter = ''; cardEl.style.opacity = ''; }
+    S.badAmt = false;
   };
-  // an amount outside £5 to £100 is flagged in the fee line (coral), and the button waits
-  const feeCol = fee && fee.style.color, addOp = add && add.style.opacity;
-  const badAmt = bad => {
-    if (fee) { if (bad) { fee.textContent = `Choose an amount from £${MIN} to £${MAX}.`; fee.style.color = '#E5384F'; fee.style.fontWeight = '700'; } else { fee.style.color = feeCol || ''; fee.style.fontWeight = ''; } }
-    if (add) add.style.opacity = bad ? '.45' : addOp || '';
-    other.style.boxShadow = otherOn && bad ? 'inset 0 0 0 2px #E5384F, 0 2px 8px rgba(43,26,58,.12)' : '';
-    S.badAmt = bad;
+  // walkthrough screen 22: coral edge, the reason under it, no total, the button waits
+  const badAmt = n => {
+    edge.style.borderColor = '#F2475F';
+    hint.textContent = !inp.value ? `Pick £${MIN} to £${MAX}.` : n > MAX ? `That’s over £${MAX}. Pick £${MIN} to £${MAX}.` : `That’s under £${MIN}. Pick £${MIN} to £${MAX}.`;
+    hint.style.cssText = 'font-size:13px;font-weight:700;color:#D22F4A;padding:6px 0 0 20px';
+    if (fee) fee.textContent = 'Pick an amount to see the total';
+    if (amtEl) amtEl.textContent = inp.value ? '£' + n : '£0'; const cardEl = gcardOf(); if (cardEl) { cardEl.style.filter = 'grayscale(1)'; cardEl.style.opacity = '.45'; }
+    if (add) { add.lastChild.nodeValue = `Add the ${words().gw[0]}`; add.disabled = true; add.style.background = '#EDE8F0'; add.style.color = '#A79DB0'; }
+    S.badAmt = true;
   };
-  const typed = () => {
-    inp.value = inp.value.replace(/\D/g, '').slice(0, 3); sizeInp();
+  const setA = i => { st.amt = quick[i]; lastOk = quick[i]; otherOn = false; paint(); upd(); };
+  inp.addEventListener('input', () => {
+    inp.value = inp.value.replace(/\D/g, '').slice(0, 3);
     const n = +inp.value;
-    if (inp.value && valid(n)) { st.amt = n; lastOk = n; upd(); } else { badAmt(true); }
-  };
-  inp.addEventListener('input', typed);
-  inp.addEventListener('keydown', k => { if (k.key === 'Enter') inp.blur(); });
-  inp.addEventListener('focus', () => inp.select());
-  inp.addEventListener('blur', () => {
-    if (!(inp.value && valid(+inp.value))) { st.amt = lastOk; inp.value = String(lastOk); sizeInp(); }
-    if (quick.includes(+st.amt)) setA(quick.indexOf(+st.amt)); else paint();
-    upd();
+    if (inp.value && valid(n)) { st.amt = n; lastOk = n; upd(); } else badAmt(n);
   });
-  on(r, other, () => { if (otherOn) { inp.focus(); return; } setOther(true); upd(); inp.focus(); });
-  ['coffee', 'flowers', 'spa', 'dinner'].forEach((g, i) => on(r, gifts[i], () => { st.gift = g; setG(i); upd(); }));
-  [5, 10, 20].forEach((a, i) => on(r, amts[i], () => { setA(i); upd(); }));
+  inp.addEventListener('keydown', k => { if (k.key === 'Enter') inp.blur(); });
+  on(r, other, () => { otherOn = true; inp.value = String(+st.amt); paint(); upd(); inp.focus(); inp.select(); });
+  setG(['coffee', 'flowers', 'spa', 'dinner'].indexOf(st.gift));
+  if (quick.includes(+st.amt)) setA(quick.indexOf(+st.amt)); else { otherOn = true; inp.value = String(st.amt); paint(); upd(); }
+  ['coffee', 'flowers', 'spa', 'dinner'].forEach((g, i) => on(r, gifts[i], () => { st.gift = g; setG(i); if (S.badAmt) badAmt(+inp.value); else upd(); }));
+  quick.forEach((a, i) => on(r, amts[i], () => setA(i)));
   on(r, 'More', () => toast('More treats come with the gift card partner.'));
-  on(r, 'Back', () => show('review'));
-  on(r, 'No gift this time', () => { st.gift = 'none'; toFrame(); });
+  on(r, 'Back', () => show('saved'));
+  on(r, 'Just the message this time', () => { st.gift = 'none'; toFrame(); });
   on(r, add, () => { if (S.badAmt) { inp.focus(); return; } show('tuck'); });
-  upd();
 };
 WIRE.tuck = r => {
   const n = txtHas(r, 'Go and treat yourself x');
@@ -922,7 +926,7 @@ WIRE.frame = r => {
   hit.addEventListener('click', ev => { const bd = [...cards[idx].querySelectorAll('span')].find(x => x.querySelector(`path[d="${PLAY_D}"]`)); if (bd) { const q = bd.getBoundingClientRect(); if (ev.clientX >= q.left && ev.clientX <= q.right && ev.clientY >= q.top && ev.clientY <= q.bottom) { playClip(); return; } } });
   hit.addEventListener('click', ev => { const pen = pens[idx]; if (!pen) return; const q = pen.getBoundingClientRect(); if (ev.clientX >= q.left - 8 && ev.clientX <= q.right + 8 && ev.clientY >= q.top - 8 && ev.clientY <= q.bottom + 8) openWords(); });
   on(r, 'Back', () => show(words().has ? 'tuck' : 'gift'));
-  const useBtn = el(r, 'This one’s perfect'); if (useBtn) { useBtn.textContent = 'Use this frame'; useBtn.setAttribute('aria-label', 'Use this frame'); }
+  const useBtn = el(r, 'This one’s perfect');
   on(r, useBtn, async b => { S.fr = FR[idx].id; e.st.fr = S.fr; b.disabled = true; await makeCoverCard(); show('ready'); });
 };
 
@@ -931,21 +935,15 @@ WIRE.ready = r => {
   const w = words(), e = E();
   on(r, 'Back', () => show('frame'));
   on(r, 'Preview it first', () => show('prevopen'));
-  const q = txtHas(r, '“Go and treat yourself x”'); if (q) q.textContent = w.note ? `“${w.note}”` : 'No note added';
   const pay = el(r, 'Pay ');
-  if (pay) on(r, pay, () => toPay());
-  // two boxes, each named for what is inside, each with the same Edit button that opens a list of what can change
-  const frameRow = qa(r, 'div').find(x => x.style.top === '166px');
-  const blk = qa(r, 'div').find(x => x.style.top === '422px');
-  const host = frameRow ? frameRow.parentElement : r;
+  if (pay) { pay.lastChild.nodeValue = `Pay ${money((w.has ? w.amtN : 0) + e.GIFT_FEE)}`.replace(/^Pay /, 'Pay '); on(r, pay, () => toPay()); }
+  const q = txtHas(r, '“Go and treat yourself x”'); if (q) q.textContent = w.note ? `“${w.note}”` : 'No note added';
+  // the clip's real length on the card
+  const len = txtHas(r, '0:24, from'); if (len && e.trim && e.video) len.textContent = len.textContent.replace('0:24', mmss(Math.max(1, e.trim.tout - e.trim.tin)));
   const FONT = "'DM Sans',system-ui,sans-serif";
   const ico = p => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-  const IC = { frame: ico('<rect x="4" y="4" width="16" height="16" rx="3.5"/><rect x="8" y="8" width="8" height="8" rx="1.5"/>'), words: ico('<path d="M5 18l5-12 5 12M7 14h6M17 8v6M20 11h-6"/>'), cut: ico('<circle cx="6" cy="7" r="2.6"/><circle cx="6" cy="17" r="2.6"/><path d="M8 8.5l11 8M8 15.5l11-8"/>'), gift: ico('<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M3 9h18v-3H3zM12 6v14M12 6c-2-3-5-3-5-1s3 1 5 1zM12 6c2-3 5-3 5-1s-3 1-5 1z"/>'), pen: ico('<path d="M4 20h4L19 9l-4-4L4 16z"/>') };
-  const head = (title, onEdit) => {
-    const h = document.createElement('div'); h.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:12px';
-    h.innerHTML = `<span style="font:800 15px ${FONT};color:#2B1A3A">${title}</span><button type="button" aria-label="Edit ${title.toLowerCase()}" style="display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:18px;border:1.5px solid #E6E1EA;background:#fff;color:#2B1A3A;font:800 14px ${FONT}">${IC.pen.replace('width="20" height="20"', 'width="16" height="16"')}Edit</button>`;
-    h.querySelector('button').onclick = () => { buzz(); onEdit(); }; return h;
-  };
+  const esc = t => String(t).replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
+  // each box's Edit opens a short list of what can change
   const choose = (title, rows) => {
     const c = document.createElement('div'); c.style.cssText = 'display:flex;flex-direction:column;gap:10px'; let sh;
     rows.forEach(rw => {
@@ -956,49 +954,33 @@ WIRE.ready = r => {
     });
     sh = sheet(stage, { title, content: c });
   };
-  const esc = t => String(t).replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
-  const wrap = document.createElement('div'); wrap.style.cssText = 'position:absolute;left:20px;right:20px;top:160px;display:flex;flex-direction:column;gap:12px';
-  if (frameRow) {
-    const cf = el(r, 'Change frame'); if (cf) cf.remove();
-    const card = document.createElement('div'); card.style.cssText = 'border-radius:22px;padding:14px;background:#fff;border:1.5px solid #EDE6F2';
-    const cap = frameRow.children[1] && frameRow.children[1].firstElementChild;
-    const defHead = `${w.head}, ${w.W}`, capNow = () => S.head || defHead;
-    if (cap) cap.textContent = capNow();
-    const shot = frameRow.children[0]; if (shot) shot.style.zoom = '.62';
-    frameRow.style.cssText = 'display:flex;gap:16px;align-items:center'; frameRow.children[1].style.cssText = 'flex:1;min-width:0;display:flex;flex-direction:column;gap:6px';
-    card.append(head('Your video and frame', () => choose('Edit your video and frame', [
-      { icon: IC.frame, t: 'Change frame', sub: esc((S.fr || 'plain').replace(/^./, c => c.toUpperCase())), go: () => show('frame') },
-      { icon: IC.words, t: 'Edit the card words', sub: esc(capNow()), go: () => headSheet(capNow(), defHead, async v => { S.head = v; if (cap) cap.textContent = capNow(); try { await makeCoverCard(); } catch {} }) },
-      { icon: IC.cut, t: 'Trim your video', sub: 'Cut the start or end', go: () => { if (!e.openTrim()) toast('Getting it ready. One moment…'); } },
-    ])), frameRow);
-    wrap.append(card);
+  const edits = qa(r, 'span').filter(x => T(x) === 'Edit');
+  const defHead = `${w.head}, ${w.W}`, capNow = () => S.head || defHead;
+  const cap = txt(r, defHead); if (cap) cap.textContent = capNow();
+  const asBtn = (x, label, fn) => { if (!x) return; x.setAttribute('role', 'button'); x.setAttribute('aria-label', label); x.tabIndex = 0; x.style.cursor = 'pointer'; x.style.pointerEvents = 'auto'; x.onclick = ev => { ev.stopPropagation(); buzz(); fn(); }; };
+  asBtn(edits[0], 'Edit your video and frame', () => choose('Edit your video and frame', [
+    { t: 'Change frame', sub: esc((S.fr || 'blossom').replace(/^./, c => c.toUpperCase())), go: () => show('frame') },
+    { t: 'Edit the card words', sub: esc(capNow()), go: () => headSheet(capNow(), defHead, async v => { S.head = v; if (cap) cap.textContent = capNow(); try { await makeCoverCard(); } catch {} }) },
+    { t: 'Trim your video', sub: 'Cut the start or end', go: () => { if (!e.openTrim()) toast('Getting it ready. One moment…'); } },
+  ]));
+  if (w.has) {
+    asBtn(edits[1], 'Edit your gift and note', () => choose('Edit your gift and note', [
+      { t: 'Change gift', sub: esc(`£${w.amtN} ${GW[w.g][0]}`), go: () => show('gift') },
+      { t: 'Edit your note', sub: esc($('gnote').value.trim() ? `“${$('gnote').value.trim()}”` : 'No note added'), go: () => noteSheet(() => { const v = $('gnote').value.trim(); if (q) q.textContent = v ? `“${v}”` : 'No note added'; }) },
+    ]));
+  } else {
+    const pick = qa(r, 'div').find(x => T(x) === 'Pick a treat' && !x.querySelector('div'));
+    asBtn(pick, 'Pick a treat', () => { e.st.gift = 'coffee'; e.st.amt = e.st.amt || 10; show('gift'); });
   }
-  if (blk && w.has) {
-    const inner = blk.firstElementChild;
-    const card = document.createElement('div'); card.style.cssText = 'border-radius:22px;padding:14px;background:#FEF3D6';
-    const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:14px'; row.append(...inner.children);
-    const doNote = () => noteSheet(() => { const v = $('gnote').value.trim(); if (q) q.textContent = v ? `“${v}”` : 'No note added'; });
-    card.append(head('Gift and note', () => choose('Edit your gift and note', [
-      { icon: IC.gift, t: 'Change gift', sub: esc(`£${w.amtN} ${GW[w.g][0]}`), go: () => show('gift') },
-      { icon: IC.pen, t: 'Edit your note', sub: esc($('gnote').value.trim() ? `“${$('gnote').value.trim()}”` : 'No note added'), go: doNote },
-    ])), row);
-    wrap.append(card); blk.remove();
-  } else if (blk) {
-    const a = el(r, 'Change gift'), st = a && a.getAttribute('style');
-    // no gift yet: a quiet add-on row, so "Preview it first" stays the only yellow button
-    const ico = `<div aria-hidden="true" style="width:52px;height:52px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;flex:none"><img src="${GIMG('coffee')}" alt="" style="width:34px;height:34px;object-fit:contain"></div>`;
-    const txt = `<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span style="font-family:'Bricolage Grotesque','Figtree',sans-serif;font-size:18px;font-weight:800;color:#2B1A3A;line-height:1.15;text-wrap:balance">Add a treat for ${esc(w.W)}</span><span style="font-size:14px;color:#5E4B2C;line-height:1.3">Coffee, flowers and more. Optional.</span></div>`;
-    blk.innerHTML = `<div style="display:flex;align-items:center;gap:14px">${ico}${txt}</div>`;
-    const add = document.createElement('button'); add.type = 'button'; add.setAttribute('aria-label', 'Add a gift');
-    add.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>Add a gift</span>';
-    add.setAttribute('style', 'width:100%;height:48px;margin-top:14px;border-radius:24px;border:none;background:#fff;color:#2B1A3A;font:700 16px "DM Sans",system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 1px 2px rgba(43,26,58,.08)');
-    add.onclick = () => { buzz(8); e.st.gift = 'coffee'; e.st.amt = e.st.amt || 10; show('gift'); };
-    blk.append(add);
-    blk.setAttribute('style', 'position:static;background:#FEF3D6;border-radius:24px;padding:16px;display:block;margin:0');
-    wrap.append(blk);
-  }
-  host.append(wrap);
 };
+WIRE.ready0 = WIRE.ready;
+// Ready's real words, also on the Ready page under the sign-in and pay sheets
+function readyFill(r) {
+  const w = words(), e = E();
+  const q = txtHas(r, '“Go and treat yourself x”'); if (q) q.textContent = w.note ? `“${w.note}”` : 'No note added';
+  const len = txtHas(r, '0:24, from'); if (len && e.trim && e.video) len.textContent = len.textContent.replace('0:24', mmss(Math.max(1, e.trim.tout - e.trim.tin)));
+  const def = `${w.head}, ${w.W}`, cap = txt(r, def); if (cap && S.head) cap.textContent = S.head;
+}
 // small text pop-up for the words on the card
 function headSheet(cur, def, onSave) {
   const MAX = 60, c = document.createElement('div');
@@ -1011,6 +993,7 @@ function headSheet(cur, def, onSave) {
 function toPay() { if (!S.signed) show('signin'); else show('pay'); }
 // the sheets that slide over Ready: tap the dimmed page above to go back
 function overSheet(r) {
+  readyFill(r);
   const sheetEl = r.querySelector('.wSheetUp'), dim = r.querySelector('.wDimIn');
   if (dim) { dim.style.cursor = 'pointer'; dim.onclick = () => show('ready'); }
   if (sheetEl) swipeDown(sheetEl, () => show('ready'));
@@ -1028,8 +1011,10 @@ WIRE.pay = r => {
     const g = txtHas(r, 'coffee for') || txtHas(r, 'for ' + w.W); const row = g && g.parentElement; if (row && /£/.test(row.textContent) && !/Total|Your dottio/.test(row.textContent)) row.style.display = 'none';
     const t = txtHas(r, 'The gift is bought'); if (t) t.textContent = 'One payment.';
   }
-  const pay = el(r, 'Pay with ');
-  if (pay && !android) pay.lastChild.nodeValue = 'Pay with Apple Pay';
+  const pay = qa(r, 'button').filter(b => /^Pay with/.test(T(b))).pop();
+  if (pay && android) pay.innerHTML = 'Pay with Google Pay';
+  const card = txtHas(r, 'Apple Pay, Visa'); if (card && android) card.textContent = card.textContent.replace('Apple Pay', 'Google Pay');
+  const me = $('fname').value.trim() || 'you'; swapText(r, [[/Signed in as \S+/, `Signed in as ${me}`]]); const av = qa(r, 'span').find(x => T(x) === 'S' && !x.children.length); if (av) av.textContent = me[0].toUpperCase();
   on(r, pay, () => { buzz([10, 40, 10]); show(w.has ? 'making' : 'making0'); });
 };
 let magicT = 0;
@@ -1050,10 +1035,20 @@ WIRE.sent = r => {
   const send = el(r, 'Send to ');
   on(r, send, async () => { S.sent = false; await E().sendCard(); });
   if (S.sent && send) send.lastChild.nodeValue = 'Send it again';
-  on(r, 'Remind me', () => toast('Reminders come later.'));
+  on(r, 'Remind me', () => toast('Reminders come with the real app.'));
   on(r, 'Close', () => show('home'));
 };
-UI.sent = () => { if (!S.sent) saveSent(); S.sent = true; if (S.key === 'sent') redraw(); toast(`Sent. We’ll tell you when ${words().W} opens it.`, 3500); };
+// once it's shared: "Sent. Now the fun bit." (walkthrough screen after the share sheet)
+UI.sent = () => { if (!S.sent) saveSent(); S.sent = true; S.sentAt = Date.now(); show('sentdone'); };
+WIRE.sentdone = r => {
+  const w = words(), e = E();
+  on(r, 'Close', () => show('home'));
+  on(r, 'See my dottios', () => show('home'));
+  on(r, 'Send another one', () => newSend());
+  const again = qa(r, 'span').find(x => T(x) === 'Share the link again');
+  if (again) { again.setAttribute('role', 'button'); again.tabIndex = 0; again.style.cursor = 'pointer'; again.onclick = async () => { buzz(); await e.sendCard(); }; }
+  const paid = txtHas(r, 'Paid £'); if (paid) paid.textContent = `Paid ${money((w.has ? w.amtN : 0) + e.GIFT_FEE)} with ${android ? 'Google Pay' : 'Apple Pay'}. Receipt sent to your email.`;
+};
 function newSend(who, occ) {
   const e = E(); S.prep = 'idle'; S.sent = false; S.head = null; S.noteSet = false; S.cover = ''; S.still = ''; S.fr = 'blossom'; e.st.fr = 'blossom'; $('gnote').value = '';
   e.st.gift = 'coffee'; e.st.amt = 10; S.nameTyped = !!who; $('who').value = who || ''; if (occ) { e.st.occ = occ; S.occSet = true; }
@@ -1063,47 +1058,55 @@ const MASCOT = { mothersday: 'm-mothers-day', fathersday: 'm-fatehrs-day', birth
 WIRE.home = r => {
   const l = sentList(), cur = l[0], rest = l.slice(1);
   const when = t => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-  const clock = t => new Date(t).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(' ', '');
+  const clock = t => new Date(t).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
   const gl = x => x.gift ? `£${x.amt} ${GW[x.gift][0]}` : 'No gift';
-  const card = qa(r, 'div').find(x => x.style.margin === '12px 20px 0px' || /^12px 20px 0/.test(x.style.margin || ''));
+  // the newest one: what we know on this phone (watched and opened come from the server in the real app)
+  const top = txt(r, 'Mum, Mother’s Day'); let card = top; while (card && card !== r && !qa(card, 'button').some(b => T(b) === 'Watch the thank-you')) card = card.parentElement;
   if (card && cur) {
-    const rows = [...card.children];
-    const hdr = rows[0], r1 = rows[1], r2 = rows[2], r3 = rows[3], btn = rows[4];
-    const img = hdr.querySelector('img'); if (img) img.src = `ui/img/w/${MASCOT[cur.occ] || 'm-wave'}.svg`;
-    const col = hdr.children[1], t1 = col && col.children[0], t2 = col && col.children[1]; if (t1) t1.textContent = `${cur.who}, ${OCC_NAME[cur.occ] || ''}`; if (t2) t2.textContent = gl(cur);
-    const s1 = r1.querySelectorAll('span'); s1[0].textContent = 'Sent'; s1[1].textContent = `${when(cur.t)} ${clock(cur.t)}`;
-    const s3 = r3.querySelectorAll('span'); s3[1].textContent = `Waiting for ${cur.who} to open it`; s3[2].textContent = '';
-    r2.remove(); btn.remove();
-    const again = document.createElement('button'); again.type = 'button'; again.className = 'wAgain';
-    again.setAttribute('style', 'height:48px;border-radius:24px;border:none;background:#FDB52F;color:#2B1A3A;font:700 16px "DM Sans",system-ui,sans-serif;margin-top:8px'); again.textContent = 'Send another';
-    again.onclick = () => { buzz(); newSend(cur.who, cur.occ); }; card.append(again);
-  } else if (card) card.remove();
-  if (!l.length) {
-    // nothing sent yet: say so, and one clear way to start (empty states on Mobbin: one picture, one line, one button)
-    const box = document.createElement('div');
-    box.setAttribute('style', 'position:absolute;left:24px;right:24px;top:50%;transform:translateY(-58%);display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px');
-    box.innerHTML = `<img src="ui/img/w/m-wave.svg" alt="" style="width:112px;height:112px;object-fit:contain;margin-bottom:6px"><span style="font:800 22px/1.15 'Bricolage Grotesque',system-ui,sans-serif;color:#2B1A3A">Nothing sent yet<span style="color:#F2475F">.</span></span><span style="font:500 15px/1.4 'DM Sans',system-ui,sans-serif;color:#5E5268;max-width:260px">Your dottios show up here, with a note the moment they’re opened.</span>`;
-    const go = document.createElement('button'); go.type = 'button'; go.textContent = 'Send your first dottio';
-    go.setAttribute('style', 'margin-top:12px;height:56px;padding:0 28px;border-radius:28px;border:none;background:#FDB52F;color:#2B1A3A;font:700 17px "DM Sans",system-ui,sans-serif');
-    go.onclick = () => { buzz(); newSend('', 'mothersday'); }; box.append(go); r.append(box);
+    const im = card.querySelector('img'); if (im) im.src = `ui/img/w/${MASCOT[cur.occ] || 'm-wave'}.svg`;
+    top.textContent = `${cur.who}, ${OCC_NAME[cur.occ] || ''}`.replace(/, $/, '');
+    const g = txt(card, '£10 coffee'); if (g) g.textContent = gl(cur);
+    const opt = qa(card, 'button').find(b => /^Options/.test(b.getAttribute('aria-label') || '')); if (opt) { opt.setAttribute('aria-label', `Options for ${cur.who}’s dottio`); opt.onclick = () => { buzz(); toast('Options come with the real app.'); }; }
+    const w1 = txt(card, 'Watched twice'); if (w1) { w1.textContent = 'Sent'; w1.nextElementSibling.textContent = `${when(cur.t)} ${clock(cur.t)}`; }
+    const g1 = txt(card, 'Gift opened'); if (g1) { g1.textContent = `Waiting for ${cur.who} to watch`; g1.nextElementSibling.textContent = ''; const ic = g1.previousElementSibling; if (ic) ic.style.opacity = '.35'; }
+    const ty = txt(card, 'Thank-you video'); if (ty) ty.parentElement.remove();
+    const wt = qa(card, 'button').find(b => T(b) === 'Watch the thank-you'); if (wt) wt.remove();
   }
-  // earlier ones
-  const earlyHead = qa(r, 'h2').find(h => T(h) === 'Earlier'), list = earlyHead && earlyHead.parentElement.nextElementSibling;
+  const early = qa(r, 'h2').find(h => T(h) === 'Earlier'), list = early && early.parentElement.nextElementSibling;
   if (list) {
-    const tpl = list.children[0];
-    [...list.children].slice(1).forEach(c => c.remove());
-    if (!rest.length) { earlyHead.parentElement.remove(); list.remove(); }
-    else rest.forEach((x, i) => {
-      const row = i ? tpl.cloneNode(true) : tpl; if (i) list.append(row);
+    const tpl = list.children[0]; [...list.children].forEach(c => c.remove());
+    rest.forEach(x => {
+      const row = tpl.cloneNode(true); list.append(row);
       const im = row.querySelector('img'); if (im) im.src = `ui/img/w/${MASCOT[x.occ] || 'm-wave'}.svg`;
       const sp = row.querySelectorAll('span'); sp[0].textContent = `${x.who}, ${OCC_NAME[x.occ] || ''}`; sp[1].textContent = `Sent ${when(x.t)}`;
       const b = row.querySelector('button'); if (b) b.onclick = () => { buzz(); newSend(x.who, x.occ); };
     });
+    if (!rest.length) { early.parentElement.remove(); list.remove(); }
   }
-  on(r, 'Notifications', () => toast('Nothing new yet.'));
+  on(r, 'Your account', () => toast('Accounts come with the real app.'));
+  on(r, 'Make a new dottio', () => newSend());
+  on(r, 'Home', () => {});
+  on(r, 'Received', () => toast('Messages sent to you will show up here.'));
+};
+// nothing sent yet: the walkthrough's home0 (next occasion coming up)
+WIRE.home0 = r => {
   on(r, 'Your account', () => toast('Accounts come with the real app.'));
   on(r, 'Make a new dottio', () => newSend());
   on(r, 'Received', () => toast('Messages sent to you will show up here.'));
+  // the next big day, worked out from today (the walkthrough shows Father's Day as the example)
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  const sunday = (y, m, n) => { const d = new Date(y, m, 1); d.setDate(1 + (7 - d.getDay()) % 7 + 7 * (n - 1)); return d; };
+  const easter = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e2 = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e2 + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1; return new Date(y, mo - 1, da); };
+  const days = [];
+  for (const y of [now.getFullYear(), now.getFullYear() + 1]) {
+    const md = easter(y); md.setDate(md.getDate() - 21);   // UK Mother's Day: three weeks before Easter
+    days.push({ d: md, occ: 'mothersday', name: 'Mother’s Day', who: 'Mum' }, { d: sunday(y, 5, 3), occ: 'fathersday', name: 'Father’s Day', who: 'Dad' }, { d: new Date(y, 11, 25), occ: 'christmas', name: 'Christmas', who: '' });
+  }
+  const next = days.filter(x => x.d >= now).sort((a, b) => a.d - b.d)[0];
+  const n = Math.round((next.d - now) / 864e5), inT = n === 0 ? 'is today' : n === 1 ? 'is tomorrow' : `is in ${n} days`;
+  swapText(r, [['Father’s Day is in 12 days', `${next.name} ${inT}`], ['Be there for Dad,', next.who ? `Be there for ${next.who},` : 'Be there for someone,'], ['Start one for Dad', next.who ? `Start one for ${next.who}` : 'Start one']]);
+  const start = qa(r, 'button').find(b => /^Start one/.test(T(b))); if (start) on(r, start, () => newSend(next.who, next.occ));
+  on(r, 'Send something else', () => newSend());
 };
 
 // upload a video instead of recording

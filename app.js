@@ -409,7 +409,9 @@ async function sendCard() {
   if (CUTOUT_SERVER && !FREE) { try { if (await sendLink()) { showSent(); return; } } catch (e) { if (e && e.name === 'AbortError') return; console.warn('link send', e); } }
   const b = srcOriginal || srcFile; if (!b) return;
   const who = $('who').value.trim(), me = $('fname').value.trim(), h = HEAD[st.occ] || 'Hello';
-  const text = `${me || 'Someone'} sent you a ${FILM_W[st.occ] ? FILM_W[st.occ].trim() + ' ' : ''}message to say it in person. Open it when you've got a bit of floor space.`;
+  // the chat words from the walkthrough's Sent screen (no floor any more: it plays in a frame)
+  const hh = { mothersday: 'Happy Mother’s Day', fathersday: 'Happy Father’s Day', anniversary: 'Happy anniversary', getwell: 'Get well soon', bigbirthday: 'Happy birthday', toughweek: 'Thinking of you', treat: 'A little treat for you' }[st.occ] || h;
+  const text = `${hh}${who ? ' ' + who : ''}! Open this when you have a minute x`;
   const type = b.type || 'video/mp4', f = new File([b], 'message' + (/webm/.test(type) ? '.webm' : '.mp4'), { type });
   buzz(10);
   try {
@@ -3713,7 +3715,9 @@ async function sendLink() {
   } else await syncGroup();
   putCover();
   const me = $('fname').value.trim();
-  const text = `${me || 'Someone'} sent you a ${FILM_W[st.occ] ? FILM_W[st.occ].trim() + ' ' : ''}message to say it in person. Open it when you've got a bit of floor space.`;
+  // the chat words from the walkthrough's Sent screen (no floor any more: it plays in a frame)
+  const hh = { mothersday: 'Happy Mother’s Day', fathersday: 'Happy Father’s Day', anniversary: 'Happy anniversary', getwell: 'Get well soon', bigbirthday: 'Happy birthday', toughweek: 'Thinking of you', treat: 'A little treat for you' }[st.occ] || h;
+  const text = `${hh}${who ? ' ' + who : ''}! Open this when you have a minute x`;
   const url = `${APP_URL}?card=${G.id}`; buzz(10);
   if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(url); $('msg2').textContent = 'Link copied.'; }
   return true;
