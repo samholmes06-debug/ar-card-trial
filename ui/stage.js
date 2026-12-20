@@ -5,7 +5,7 @@
 // Live parts in place of the walkthrough's pictures: Mum's camera behind everything and under the window's glass
 // (blueprint glass values, FIXED), the sender cut out by the engine in the window, the ring following the video,
 // the note written on from the sender's own words.
-import { WALK2 } from './walk2.js?v=152';
+import { WALK2 } from './walk2.js?v=153';
 
 const SD = 22;                         // the walkthrough's loop, in seconds
 const C_RING = 2 * Math.PI * 20.5;
@@ -244,6 +244,7 @@ export function openStage(o) {
   const paintSound = () => {
     const off = e.win.muted;
     if (bSound) { const sv = bSound.querySelector('svg'); if (sv) sv.innerHTML = off ? SND_OFF : SND_ON; bSound.setAttribute('aria-label', off ? 'Sound off' : 'Sound'); bSound.setAttribute('aria-pressed', String(!off)); }
+    if (state === 'ready' && typeof paintReady === 'function') paintReady();
     chip.style.display = off && !myMute && o.mode !== 'sheet' && state !== 'gift' && state !== 'ready' ? 'block' : 'none';
   };
   chip.onclick = ev => { ev.stopPropagation(); buzz(6); e.win.unlock(); paintSound(); };
@@ -264,6 +265,22 @@ export function openStage(o) {
     const hit = document.createElement('span'); hit.style.cssText = 'position:absolute;inset:-6px;border-radius:50%'; ringBox.append(hit);
     ringBox.onclick = ev => { ev.stopPropagation(); ringTap(); };
   }
+  // "Ready when you are": one white pill on the held picture; tapping it, or anywhere on the frame, starts the message
+  const rdy = inner.querySelector('.xBReady'), pill = rdy && rdy.querySelector('[role=button]'), tint = inner.querySelector('.xBPaused');
+  const pillWords = () => myMute ? 'Turn your sound up' : 'Play Sam’s message';
+  const paintReady = () => {
+    if (!pill) return; const t = [...pill.childNodes].reverse().find(n => n.nodeType === 3); const w = pillWords();
+    if (t) t.nodeValue = w; pill.setAttribute('aria-label', myMute ? 'Turn your sound up, then play' : 'Play Sam’s message');
+  };
+  async function startReady() {
+    if (state !== 'ready') return;
+    if (myMute) { buzz(6); myMute = false; e.win.setMuted(false); paintSound(); paintReady(); return; }   // sound first: the pill turns into Play
+    buzz(6); e.win.unlock(); e.win.replay(); state = 'playing'; ringBox.setAttribute('aria-label', 'Pause');
+    paintSound(); setTimeout(paintSound, 600); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+    await play(['xBReady', 'xBIcPause', 'xBIcPlay', 'xBPaused'], 3.35, 3.8);
+  }
+  [pill, tint].forEach(n => { if (n) { n.style.cursor = 'pointer'; n.addEventListener('click', ev => { ev.stopPropagation(); startReady(); }); } });
+  if (pill) { pill.tabIndex = 0; pill.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); startReady(); } }); }
   async function ringTap() {
     const v = e.video; if (!v) return;
     if (state === 'replaying' || state === 'replayPaused') {
@@ -272,12 +289,7 @@ export function openStage(o) {
       else { e.win.unlock(); v.play().catch(() => {}); state = 'replaying'; ringBox.setAttribute('aria-label', 'Pause'); await play(['xBIcPause', 'xBIcPlay', 'xBPaused'], 4.55, 4.9); }
       return;
     }
-    if (state === 'ready') {
-      buzz(6); e.win.unlock(); e.win.replay(); state = 'playing'; ringBox.setAttribute('aria-label', 'Pause');
-      paintSound(); setTimeout(paintSound, 600); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
-      await play(['xBReady', 'xBIcPause', 'xBIcPlay', 'xBPaused'], 3.35, 3.8);
-      return;
-    }
+    if (state === 'ready') { startReady(); return; }
     if (state === 'playing') { buzz(6); v.pause(); state = 'paused'; ringBox.setAttribute('aria-label', 'Play'); await play(['xBIcPause', 'xBIcPlay', 'xBPaused'], 3.4, 3.8); }
     else if (state === 'paused') { buzz(6); e.win.unlock(); v.play().catch(() => {}); state = 'playing'; ringBox.setAttribute('aria-label', 'Pause'); await play(['xBIcPause', 'xBIcPlay', 'xBPaused'], 4.55, 4.9); }
     else if (state === 'ended' || state === 'envelope') {
@@ -459,7 +471,9 @@ export function openStage(o) {
       // "Ready when you are": held on the first picture, no sound, no movement; the message starts only when she taps the ring
       state = 'ready'; e.win.hush(true); if (ringBox) ringBox.setAttribute('aria-label', 'Play');
       paintSound();
-      await play(['xBReady', 'xBIcPlay', 'xBPaused'], 1.0, 1.7);
+      paintReady(); await play(['xBReady', 'xBIcPlay', 'xBPaused'], 1.0, 1.7);
+      // after about 4 s with no tap: one soft nudge, once, never with Reduce Motion
+      setTimeout(() => { if (state === 'ready' && pill && !reduce() && pill.animate) pill.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }, { transform: 'scale(1)' }], { duration: 700, easing: 'ease-in-out' }); }, 4000);
     }
   })();
   return { exit, host };
