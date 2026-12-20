@@ -5,7 +5,7 @@
 // Live parts in place of the walkthrough's pictures: Mum's camera behind everything and under the window's glass
 // (blueprint glass values, FIXED), the sender cut out by the engine in the window, the ring following the video,
 // the note written on from the sender's own words.
-import { WALK2 } from './walk2.js?v=150';
+import { WALK2 } from './walk2.js?v=152';
 
 const SD = 22;                         // the walkthrough's loop, in seconds
 const C_RING = 2 * Math.PI * 20.5;
@@ -244,7 +244,7 @@ export function openStage(o) {
   const paintSound = () => {
     const off = e.win.muted;
     if (bSound) { const sv = bSound.querySelector('svg'); if (sv) sv.innerHTML = off ? SND_OFF : SND_ON; bSound.setAttribute('aria-label', off ? 'Sound off' : 'Sound'); bSound.setAttribute('aria-pressed', String(!off)); }
-    chip.style.display = off && !myMute && o.mode !== 'sheet' && state !== 'gift' ? 'block' : 'none';
+    chip.style.display = off && !myMute && o.mode !== 'sheet' && state !== 'gift' && state !== 'ready' ? 'block' : 'none';
   };
   chip.onclick = ev => { ev.stopPropagation(); buzz(6); e.win.unlock(); paintSound(); };
   if (bSound) bSound.onclick = ev => { ev.stopPropagation(); buzz(6); e.win.unlock(); myMute = !e.win.muted; e.win.setMuted(myMute); paintSound(); };
@@ -270,6 +270,12 @@ export function openStage(o) {
       buzz(6);
       if (state === 'replaying') { v.pause(); state = 'replayPaused'; ringBox.setAttribute('aria-label', 'Play'); await play(['xBIcPause', 'xBIcPlay', 'xBPaused'], 3.4, 3.8); }
       else { e.win.unlock(); v.play().catch(() => {}); state = 'replaying'; ringBox.setAttribute('aria-label', 'Pause'); await play(['xBIcPause', 'xBIcPlay', 'xBPaused'], 4.55, 4.9); }
+      return;
+    }
+    if (state === 'ready') {
+      buzz(6); e.win.unlock(); e.win.replay(); state = 'playing'; ringBox.setAttribute('aria-label', 'Pause');
+      paintSound(); setTimeout(paintSound, 600); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+      await play(['xBReady', 'xBIcPause', 'xBIcPlay', 'xBPaused'], 3.35, 3.8);
       return;
     }
     if (state === 'playing') { buzz(6); v.pause(); state = 'paused'; ringBox.setAttribute('aria-label', 'Play'); await play(['xBIcPause', 'xBIcPlay', 'xBPaused'], 3.4, 3.8); }
@@ -445,10 +451,16 @@ export function openStage(o) {
     // hold the first frame (already standing there, never fading in) until the card has settled
     const v0 = e.video; if (v0) { v0.pause(); v0.currentTime = e.trim.tin; }
     await intro; if (!host.isConnected) return;
-    e.win.replay();
-    state = 'playing';
-    paintSound(); setTimeout(paintSound, 600);
-    raf = requestAnimationFrame(tick);
+    if (o.mode === 'again' || o.mode === 'sheet') {
+      e.win.replay(); state = 'playing';
+      paintSound(); setTimeout(paintSound, 600);
+      raf = requestAnimationFrame(tick);
+    } else {
+      // "Ready when you are": held on the first picture, no sound, no movement; the message starts only when she taps the ring
+      state = 'ready'; e.win.hush(true); if (ringBox) ringBox.setAttribute('aria-label', 'Play');
+      paintSound();
+      await play(['xBReady', 'xBIcPlay', 'xBPaused'], 1.0, 1.7);
+    }
   })();
   return { exit, host };
 }
