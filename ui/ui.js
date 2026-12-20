@@ -3,12 +3,12 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=145';
-import { WALK2 } from './walk2.js?v=145';
-import { openStage } from './stage.js?v=145';
+import { WALK, FR } from './walk.js?v=146';
+import { WALK2 } from './walk2.js?v=146';
+import { openStage } from './stage.js?v=146';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v145';
+const VER = 'v146';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -35,6 +35,8 @@ function fitArt(a) {
   // and AR layers always fill the screen, their controls pinned top and bottom.
   const over = a.parentElement && a.parentElement.id !== 'stage'; let H = over ? f.H : Math.max(780, f.H);
   if (over) a.style.transform = `scale(${f.k})`; else { a.style.transform = 'none'; a.style.zoom = f.k; }
+  // the computer page (80) is a phone-sized column in the middle of the screen, not a giant page
+  if (a.dataset.wk === 'desktop') { const z = Math.min(f.k, innerHeight / 780); a.style.zoom = z; a.style.width = '390px'; a.style.margin = '0 auto'; a.style.height = '780px'; if (a.firstElementChild) a.firstElementChild.style.height = '780px'; stage.style.background = '#FFFCF8'; return; }
   if (!over) H = Math.floor(H * 2) / 2 - (H <= f.H ? 1 : 0);   // never a hair taller than the screen
   a.style.height = H + 'px';
   const r = a.firstElementChild; if (r) r.style.height = H + 'px';
@@ -70,7 +72,8 @@ function mount(host, key) {
   // the walkthrough scopes some rules to its own section (#howvideo .hvCard): scope them to this screen instead
   const html = wk ? skin(wk, key).split("#" + key + " ").join(`.art[data-wk="${key}"] `) : SCREENS[key];
   host.innerHTML = `<div class="art${wk ? ' w' : ''}" data-wk="${key}">${html}</div>`;
-  const art = host.firstElementChild, root = art.firstElementChild;
+  // some screens start with their own <style>: the page is the first real element after it
+  const art = host.firstElementChild, root = [...art.children].find(x => x.tagName !== 'STYLE') || art.firstElementChild;
   root.dataset.key = key;
   fitArt(art);
   return root;
@@ -167,6 +170,7 @@ function fill(root) {
   // the occasion tiles on Who's it for? keep their own names
   if (key !== 'who' && key !== 'perm') pairs.push(['Mother’s Day', w.occ]);
   pairs.push([/\bMum\b/g, w.W], [/\bSam\b/g, w.M]);
+  if (/^(ly3_sent|lyh_wait|notify)$/.test(key)) pairs.push([/\bGran\b/g, w.W]);
   if (p === 'he') pairs.push([/\bShe\b/g, 'He'], [/\bshe\b/g, 'he'], [/\bher\b/g, 'his']);
   if (p === 'they') pairs.push([/\bshe knows\b/g, 'they know'], [/\bShe opens\b/g, 'They open'], [/\bshe opens\b/g, 'they open'], [/\bShe\b/g, 'They'], [/\bshe\b/g, 'they'], [/\bher\b/g, 'their']);
   swapText(root, pairs);
@@ -190,7 +194,8 @@ function show(key) {
   document.body.classList.add('uiup');
   stopRevVideo(); clearTimeout(S.savedT);
   S.key = key; stage.hidden = false;
-  const draw = key === 'ready' && !words().has && WALK2.ready0 ? 'ready0' : key === 'home' && !sentList().length && WALK2.home0 ? 'home0' : key;
+  const draw = key === 'review' && S.takes >= 3 ? 'retakecap' : key === 'review' && S.takes === 2 ? 'e_retake1' : key === 'ready' && !words().has && WALK2.ready0 ? 'ready0' : key === 'home' ? (sentList().length ? (ST.n ? 'ly3_home' : 'home') : 'home0') : key === 'stamps' ? stampKey() : key === 'received' && !gotList().length ? 'received0'
+    : key === 'sentdone' ? (askNotify() ? (S.notifyAskedThis = true, 'notify') : ST.n > 1 ? 'ly3_sent' : 'sentdone') : key === 'pay' && ST.free > 0 ? (words().has ? 'ly3_pay' : 'lyh_free') : android && key === 'signin' ? 'a_signin' : android && key === 'pay' ? 'a_pay' : key;
   const root = mount(stage, draw);
   measureText(root);
   fill(root);
@@ -199,7 +204,7 @@ function show(key) {
   fitText(root); fitPage(root); motion(root);
   stage.style.background = getComputedStyle(root).backgroundColor; barColour(stage.style.background);
   (WIRE[draw] || WIRE[key] || (() => {}))(root);
-  playBadges(root, key);
+  playBadges(root, key); androidBack(root);
   if (!WALK2[key]) tidy(root, key);   // the walkthrough's own screens are already in the one style: leave them exactly as drawn
   if (key === 'welcome' || key === 'launch') verTag(root);
   return root;
@@ -398,6 +403,7 @@ WIRE.how = r => { on(r, 'Back', () => show('welcome')); on(r, 'Let’s get start
 WIRE.who = r => {
   const e = E(), st = e.st;
   const inp = r.querySelector('input'); inp.maxLength = 20; inp.placeholder = 'Mum, Jess, Grandad…';
+  inp.enterKeyHint = 'done'; inp.autocapitalize = 'words'; inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); inp.blur(); } });   // 119: done puts the keyboard away, the occasion still needs picking
   // the name follows the occasion (Mother's Day is Mum, Father's Day is Dad) until they type their own
   const AUTO = { mothersday: 'Mum', fathersday: 'Dad' }, autoOf = k => AUTO[k] || '';
   if (!S.occSet) { st.occ = 'mothersday'; S.occSet = true; S.autoName = ''; }
@@ -434,6 +440,7 @@ WIRE.who = r => {
   on(r, 'Let’s record your message', () => {
     if (!inp.value.trim()) { flagName(); return; }
     $('who').value = inp.value.trim();
+    if (S.takes >= 3 && S.blob) { show('review'); return; }   // all retakes used: back to the keeper
     show('perm');   // the light pop-up every time, as drawn
   });
   on(r, 'Upload a video instead', () => { $('who').value = inp.value.trim() || 'Mum'; $('uipick').click(); });
@@ -469,7 +476,7 @@ const svg = (n, sz = 24, c = '#2B1A3A', w = 2) => `<svg width="${sz}" height="${
 // Ideas: bold one-liners for the occasion (Sam: no numbers, no titles, quick to read).
 // You read one on the sheet, then step back and film. Nothing shows while recording.
 function ideaList() {
-  const W = $('who').value.trim() || 'them', o = E().st.occ, her = { she: 'her', he: 'him', they: 'them' }[pro(W)];
+  const W = $('who').value.trim() || 'them', o = E().st.occ, her = 'you';
   const L = {
     birthday: ['Happy birthday! Here’s my wish for you.', `The best birthday we’ve had together.`, `What I love most about ${her}.`, 'Make a wish. Here’s mine for you.', 'Where we’d be celebrating right now.', 'Another year of you. Lucky us.'],
     bigbirthday: ['Happy birthday! Here’s my wish for you.', `A story about ${W} everyone should hear.`, `What ${W} has taught me.`, 'Here’s to the next ten years.', `What I love most about ${her}.`, 'Raise a glass. To you!'],
@@ -554,6 +561,7 @@ function buildCam() {
     const mode = m => { if (E().filmMode === m) return; const b = $('cmode').querySelector(`[data-m="${m}"]`); if (b) b.click(); buzz(6); setTimeout(syncCam, 80); };
     if (me) me.onclick = () => mode('self'); if (them) them.onclick = () => mode('helper');
     on(r, 'Record', () => $('shut').click());
+    camTip(r, ideasB);
   }
   if (k === 'count') {
     // countdown: close, one big number, one line, Cancel
@@ -609,6 +617,17 @@ function buildCam() {
 }
 // BT03b's yellow pill. Sitting on a chair asks them to stand, with a way out for wheelchair users
 // (tap once and we never ask again on this phone).
+const seen = k => { try { return !!localStorage.getItem('dt-' + k); } catch { return true; } };
+const markSeen = k => { try { localStorage.setItem('dt-' + k, '1'); } catch {} };
+function camTip(r, ideasB) {
+  if (seen('camtip')) return;
+  const m = (WALK2.camfirst || '').match(/<div style="position: absolute; left: 14px; bottom: 206px;[\s\S]*?<\/span><\/div>/); if (!m) return;
+  const h = document.createElement('div'); h.innerHTML = m[0]; const tip = h.firstElementChild; r.firstElementChild ? r.firstElementChild.append(tip) : r.append(tip);
+  tip.style.pointerEvents = 'auto'; tip.style.cursor = 'pointer'; tip.setAttribute('role', 'button');
+  tip.animate([{ opacity: 0, transform: 'translateY(8px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 500, easing: 'cubic-bezier(.34,1.45,.64,1)', fill: 'backwards' });
+  const away = ev => { document.removeEventListener('pointerdown', away, true); markSeen('camtip'); const toIdeas = ev && tip.contains(ev.target); tip.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }).onfinish = () => tip.remove(); if (toIdeas && ideasB) setTimeout(() => ideasB.click(), 0); };
+  document.addEventListener('pointerdown', away, true);
+}
 function camFlag(host) {
   const f = document.createElement('span');
   f.setAttribute('style', 'min-height: 44px; box-sizing: border-box; padding: 0 18px 0 14px; border-radius: 22px; background: #FDB52F; color: #2B1A3A; display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; box-shadow: 0 8px 20px rgba(0,0,0,.2); text-align: center');
@@ -683,7 +702,7 @@ UI.review = (blob, dur, mirror) => {
   E().setCover('');
   E().makeTwin(blob, dur);
   if (S.url) URL.revokeObjectURL(S.url);
-  S.url = URL.createObjectURL(blob); S.trimmed = false; S.noteShown = false;
+  S.url = URL.createObjectURL(blob); S.trimmed = false; S.noteShown = false; S.trimNote = ''; S.auto = null; S.thumbs = null; S.ed = null; E().framing = null;
   grabStill(S.url, mirror);
   show('review');
 };
@@ -702,7 +721,8 @@ WIRE.review = r => {
   const pic = r.querySelector('img[src*="room_portrait"]'), box = pic ? pic.parentElement : r.children[0], again = el(r, 'Watch again');
   // the walkthrough's "Start and end trimmed | Edit" bar: shown once the auto-trim has cut something
   const tbar = qa(r, 'div').find(x => qa(x, 'span').some(sp => /trimmed$/.test(T(sp))) && x.style.zIndex === '6');
-  if (tbar) { tbar.style.display = 'none'; tbar.style.cursor = 'pointer'; tbar.setAttribute('role', 'button'); tbar.setAttribute('aria-label', 'Edit'); tbar.onclick = ev => { ev.stopPropagation(); buzz(); if (revV) revV.pause(); if (!E().openTrim()) { S.trimWait = true; toast('Getting your clip ready…', 3000); } }; }
+  if (tbar) { tbar.style.display = 'none'; tbar.style.cursor = 'pointer'; tbar.setAttribute('role', 'button'); tbar.setAttribute('aria-label', 'Edit'); tbar.onclick = ev => { ev.stopPropagation(); buzz(); openEdit(); }; }
+  if (tbar && S.trimmed && S.trimNote) { const lab = qa(tbar, 'span').find(sp => /trimmed$/.test(T(sp))); if (lab) lab.textContent = S.trimNote; tbar.style.display = 'flex'; }
   if (box && S.url) {
     box.innerHTML = '';
     const v = document.createElement('video'); v.src = S.url; v.playsInline = true; v.setAttribute('playsinline', '');
@@ -721,8 +741,9 @@ WIRE.review = r => {
     v.onloadedmetadata = () => { if (dur && isFinite(v.duration)) dur.textContent = mmss(v.duration); };
     play(); sync();
   } else if (again) again.style.visibility = 'hidden';
-  on(r, 'Back', () => openCamera());
-  on(r, 'Retake', () => openCamera());
+  const retake = () => { S.takes = (S.takes || 0) + 1; openCamera(); };
+  on(r, 'Back', () => S.takes >= 3 ? show('who') : retake());
+  on(r, 'Retake', retake);
   // nothing trimmed (yet): a plain Edit pill top right, the same dark round style as Back (Sam, v117)
   const bk = el(r, 'Back');
   if (bk && bk.parentElement && bk.parentElement.parentElement) {
@@ -730,7 +751,8 @@ WIRE.review = r => {
     tb.style.cssText = bk.getAttribute('style') + ';position:absolute;width:auto;justify-content:center;padding:0 18px;border-radius:22px;font:700 14px \'DM Sans\',system-ui,sans-serif;right:16px;top:' + (bk.parentElement.style.top || '56px');
     tb.textContent = 'Edit';
     bk.parentElement.parentElement.append(tb);
-    on(r, tb, () => { if (revV) revV.pause(); if (E().openTrim()) return; S.trimWait = true; toast('Getting your clip ready…', 3000); });
+    on(r, tb, () => openEdit());
+    if (S.trimmed && S.trimNote) tb.remove();
   }
   on(r, 'Love it, use this', () => { stopRevVideo(); show('saved'); });
   setTimeout(reviewNote, 0);
@@ -750,16 +772,17 @@ function reviewNote() {
   const d = qa(r, 'span,div').find(x => /^\d:\d\d$/.test(T(x)) && !x.children.length); if (d) d.textContent = mmss(S.dur);
   if (revV.currentTime < t.tin) revV.currentTime = t.tin;
   const pill = r.querySelector('.uiEditPill'); if (pill) pill.remove();
-  const lab = qa(tbar, 'span').find(sp => /trimmed$/.test(T(sp))); if (lab) lab.textContent = `${a && z ? 'Start and end' : a ? 'Start' : 'End'} trimmed`;
+  const lab = qa(tbar, 'span').find(sp => /trimmed$/.test(T(sp))); S.trimNote = `${a && z ? 'Start and end' : a ? 'Start' : 'End'} trimmed`; if (lab) lab.textContent = S.trimNote;
   tbar.style.display = 'flex';
   tbar.animate([{ opacity: 0, transform: 'translateX(12px)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'cubic-bezier(.34,1.45,.64,1)' });
 }
 UI.prepDone = (ok, err) => {
   S.prep = ok ? 'done' : 'fail'; S.prepErr = err || '';
   const making = S.key === 'making' || S.key === 'making0';
+  if (!ok && making && /server|fetch|network|timed? ?out|upload/i.test(String(err || ''))) { show('upfail'); return; }
   if (!ok) { if (!making && S.key !== 'review') toast('Your video needs another go'); if (S.key === 'review' || making) { if (making) show('review'); errSheet(S.prepErr); } return; }
   if (making) magicDone();
-  if (S.trimWait && S.key === 'review') { S.trimWait = false; E().openTrim(); }
+  if (S.editWait && S.key === 'review') { const t = S.editWait; S.editWait = null; openEdit(t); }
   else reviewNote();
   if (S.waitPreview) { S.waitPreview = false; preview(); }
 };
@@ -787,11 +810,11 @@ WIRE.gift = r => {
   const MIN = 5, MAX = 100, valid = n => Number.isInteger(n) && n >= MIN && n <= MAX;
   const onS = amts[1].getAttribute('style'), offS = amts[0].getAttribute('style');
   // Other: a fourth segment (walkthrough screens 21 and 22)
-  const other = document.createElement('button'); other.type = 'button'; other.setAttribute('role', 'radio'); other.textContent = 'Other';
-  amts[2].after(other);
+  let other = [...grp.children].find(c => c.tagName === 'BUTTON' && T(c) === 'Other');   // drawn on the walkthrough's screen 20 now
+  if (!other) { other = document.createElement('button'); other.type = 'button'; other.setAttribute('role', 'radio'); other.textContent = 'Other'; amts[2].after(other); }
   // its box: £ and the amount, a hint under it, or the error in coral
   const box = document.createElement('div'); box.style.cssText = 'padding:0 20px 0;display:none';
-  box.innerHTML = `<label style="display:flex;align-items:center;height:48px;border-radius:24px;border:2px solid #2B1A3A;padding:0 20px;box-sizing:border-box;gap:4px;background:#fff"><span style="font-size:17px;font-weight:700;color:#5E5268">£</span><input inputmode="numeric" maxlength="3" aria-label="Amount in pounds" style="flex:1;min-width:0;border:none;outline:none;background:transparent;padding:0;font:700 17px 'DM Sans',system-ui,sans-serif;color:#2B1A3A"></label><div class="hint" style="font-size:13px;color:#5E5268;padding:6px 0 0 20px">Any amount from £${MIN} to £${MAX}</div>`;
+  box.innerHTML = `<label style="display:flex;align-items:center;height:48px;border-radius:24px;border:2px solid #2B1A3A;padding:0 20px;box-sizing:border-box;gap:4px;background:#fff"><span style="font-size:17px;font-weight:700;color:#5E5268">£</span><input inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" maxlength="3" aria-label="Amount in pounds" style="flex:1;min-width:0;border:none;outline:none;background:transparent;padding:0;font:700 17px 'DM Sans',system-ui,sans-serif;color:#2B1A3A"></label><div class="hint" style="font-size:13px;color:#5E5268;padding:6px 0 0 20px">Any amount from £${MIN} to £${MAX}</div>`;
   grp.parentElement.after(box);
   const inp = box.querySelector('input'), edge = box.firstElementChild, hint = box.querySelector('.hint');
   let gi = 0, otherOn = false, lastOk = valid(+st.amt) ? +st.amt : 10;
@@ -969,7 +992,8 @@ WIRE.ready = r => {
   asBtn(edits[0], 'Edit your video and frame', () => choose('Edit your video and frame', [
     { t: 'Change frame', sub: esc((S.fr || 'blossom').replace(/^./, c => c.toUpperCase())), go: () => show('frame') },
     { t: 'Edit the card words', sub: esc(capNow()), go: () => headSheet(capNow(), defHead, async v => { S.head = v; if (cap) cap.textContent = capNow(); try { await makeCoverCard(); } catch {} }) },
-    { t: 'Trim your video', sub: 'Cut the start or end', go: () => { if (!e.openTrim()) toast('Getting it ready. One moment…'); } },
+    { t: 'Trim your video', sub: 'Cut the start or end', go: () => openEdit('edit') },
+    { t: 'Move or zoom', sub: 'How you sit in the frame', go: () => openEdit('framing') },
   ]));
   if (w.has) {
     asBtn(edits[1], 'Edit your gift and note', () => choose('Edit your gift and note', [
@@ -1017,14 +1041,17 @@ WIRE.pay = r => {
   if (!w.has) {
     ['Gift fee'].forEach(t => { const x = txt(r, t), row = x && x.parentElement; if (row) row.style.display = 'none'; });
     const g = txtHas(r, 'coffee for') || txtHas(r, 'for ' + w.W); const row = g && g.parentElement; if (row && /£/.test(row.textContent) && !/Total|Your dottio/.test(row.textContent)) row.style.display = 'none';
-    const t = txtHas(r, 'The gift is bought'); if (t) t.textContent = 'One payment.';
+    const t = txtHas(r, 'gift is bought'); if (t) t.textContent = 'One payment.';
+    const inFee = txt(r, 'In the gift fee'); if (inFee) inFee.textContent = money(E().PRICE);
   }
   const pay = qa(r, 'button').filter(b => /^Pay with/.test(T(b))).pop();
   if (pay && android) pay.innerHTML = 'Pay with Google Pay';
   const card = txtHas(r, 'Apple Pay, Visa'); if (card && android) card.textContent = card.textContent.replace('Apple Pay', 'Google Pay');
   const me = $('fname').value.trim() || 'you'; swapText(r, [[/Signed in as \S+/, `Signed in as ${me}`]]); const av = qa(r, 'span').find(x => T(x) === 'S' && !x.children.length); if (av) av.textContent = me[0].toUpperCase();
-  on(r, pay, () => { buzz([10, 40, 10]); show(w.has ? 'making' : 'making0'); });
+  on(r, pay, () => { buzz([10, 40, 10]); S.freeUsing = r.dataset.key === 'ly3_pay'; show(w.has ? 'making' : 'making0'); });
 };
+WIRE.ly3_pay = WIRE.pay;
+WIRE.lyh_free = r => { overSheet(r); on(r, 'Send it free', b => { b.disabled = true; buzz([10, 40, 10]); S.freeUsing = true; show('making0'); }); };
 let magicT = 0;
 WIRE.making = r => {
   clearTimeout(magicT); S.magicAt = performance.now();
@@ -1038,6 +1065,7 @@ function saveSent() {
   l = l.filter(x => x.code !== (e.giftCode || '') || !x.code);
   l.unshift({ who: w.who || 'Them', occ: e.st.occ, gift: w.has ? w.g : '', amt: w.has ? w.amtN : 0, t: Date.now(), code: e.giftCode || '' });
   try { localStorage.setItem('arcard-sent', JSON.stringify(l.slice(0, 20))); } catch {}
+  ST.add(e.st.occ); S.lastFree = !!S.freeUsing; if (S.freeUsing) { ST.used = ST.used + 1; S.freeUsing = false; }
 }
 WIRE.sent = r => {
   const send = el(r, 'Send to ');
@@ -1047,18 +1075,18 @@ WIRE.sent = r => {
   on(r, 'Close', () => show('home'));
 };
 // once it's shared: "Sent. Now the fun bit." (walkthrough screen after the share sheet)
-UI.sent = () => { if (!S.sent) saveSent(); S.sent = true; S.sentAt = Date.now(); show('sentdone'); };
-WIRE.sentdone = r => {
+UI.sent = () => { S.notifyAskedThis = false; if (!S.sent) saveSent(); S.sent = true; S.sentAt = Date.now(); show('sentdone'); };
+function sentBase(r) {
   const w = words(), e = E();
   on(r, 'Close', () => show('home'));
   on(r, 'See my dottios', () => show('home'));
   on(r, 'Send another one', () => newSend());
   const again = qa(r, 'span').find(x => T(x) === 'Share the link again');
   if (again) { again.setAttribute('role', 'button'); again.tabIndex = 0; again.style.cursor = 'pointer'; again.onclick = async () => { buzz(); await e.sendCard(); }; }
-  const paid = txtHas(r, 'Paid £'); if (paid) paid.textContent = `Paid ${money((w.has ? w.amtN : 0) + e.GIFT_FEE)} with ${android ? 'Google Pay' : 'Apple Pay'}. Receipt sent to your email.`;
+  const paid = txtHas(r, 'Paid £'); if (paid) paid.textContent = S.lastFree ? (w.has ? `Paid ${money(w.amtN)} with ${android ? 'Google Pay' : 'Apple Pay'}. Your stamp card paid the fee.` : 'Sent free with your stamp card.') : `Paid ${money((w.has ? w.amtN : 0) + e.GIFT_FEE)} with ${android ? 'Google Pay' : 'Apple Pay'}. Receipt sent to your email.`;
 };
 function newSend(who, occ) {
-  const e = E(); S.prep = 'idle'; S.sent = false; S.head = null; S.noteSet = false; S.cover = ''; S.still = ''; S.fr = 'blossom'; e.st.fr = 'blossom'; $('gnote').value = '';
+  const e = E(); S.takes = 0; S.prep = 'idle'; S.sent = false; S.head = null; S.noteSet = false; S.cover = ''; S.still = ''; S.fr = 'blossom'; e.st.fr = 'blossom'; $('gnote').value = '';
   e.st.gift = 'coffee'; e.st.amt = 10; S.nameTyped = !!who; $('who').value = who || ''; if (occ) { e.st.occ = occ; S.occSet = true; }
   show('who');
 }
@@ -1069,14 +1097,14 @@ WIRE.home = r => {
   const clock = t => new Date(t).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
   const gl = x => x.gift ? `£${x.amt} ${GW[x.gift][0]}` : 'No gift';
   // the newest one: what we know on this phone (watched and opened come from the server in the real app)
-  const top = txt(r, 'Mum, Mother’s Day'); let card = top; while (card && card !== r && !qa(card, 'button').some(b => T(b) === 'Watch the thank-you')) card = card.parentElement;
+  const wty = qa(r, 'button').find(b => T(b) === 'Watch the thank-you'), card = wty && wty.parentElement, top = card && qa(card, 'div').find(x => x.style.fontSize === '17px' && !x.children.length);
   if (card && cur) {
     const im = card.querySelector('img'); if (im) im.src = `ui/img/w/${MASCOT[cur.occ] || 'm-wave'}.svg`;
     top.textContent = `${cur.who}, ${OCC_NAME[cur.occ] || ''}`.replace(/, $/, '');
-    const g = txt(card, '£10 coffee'); if (g) g.textContent = gl(cur);
+    const g = top && top.nextElementSibling; if (g) g.textContent = gl(cur);
     const opt = qa(card, 'button').find(b => /^Options/.test(b.getAttribute('aria-label') || '')); if (opt) { opt.setAttribute('aria-label', `Options for ${cur.who}’s dottio`); opt.onclick = () => { buzz(); toast('Options come with the real app.'); }; }
     const w1 = txt(card, 'Watched twice'); if (w1) { w1.textContent = 'Sent'; w1.nextElementSibling.textContent = `${when(cur.t)} ${clock(cur.t)}`; }
-    const g1 = txt(card, 'Gift opened'); if (g1) { g1.textContent = `Waiting for ${cur.who} to watch`; g1.nextElementSibling.textContent = ''; const ic = g1.previousElementSibling; if (ic) ic.style.opacity = '.35'; }
+    const g1 = txt(card, 'Gift opened'); if (g1) { g1.textContent = `Waiting for ${cur.who} to watch`; g1.nextElementSibling.textContent = ''; const ic = g1.previousElementSibling; if (ic) ic.outerHTML = '<span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid #D9D2DE; box-sizing: border-box; display: block; flex: none"></span>'; }
     const ty = txt(card, 'Thank-you video'); if (ty) ty.parentElement.remove();
     const wt = qa(card, 'button').find(b => T(b) === 'Watch the thank-you'); if (wt) wt.remove();
   }
@@ -1091,16 +1119,12 @@ WIRE.home = r => {
     });
     if (!rest.length) { early.parentElement.remove(); list.remove(); }
   }
-  on(r, 'Your account', () => toast('Accounts come with the real app.'));
-  on(r, 'Make a new dottio', () => newSend());
-  on(r, 'Home', () => {});
-  on(r, 'Received', () => toast('Messages sent to you will show up here.'));
+  tabs(r); on(r, 'Home', () => {});
 };
+WIRE.ly3_home = r => { WIRE.home(r); stampRow(r, stampRowOf(r), true); };
 // nothing sent yet: the walkthrough's home0 (next occasion coming up)
 WIRE.home0 = r => {
-  on(r, 'Your account', () => toast('Accounts come with the real app.'));
-  on(r, 'Make a new dottio', () => newSend());
-  on(r, 'Received', () => toast('Messages sent to you will show up here.'));
+  tabs(r); on(r, 'Home', () => {});
   // the next big day, worked out from today (the walkthrough shows Father's Day as the example)
   const now = new Date(); now.setHours(0, 0, 0, 0);
   const sunday = (y, m, n) => { const d = new Date(y, m, 1); d.setDate(1 + (7 - d.getDay()) % 7 + 7 * (n - 1)); return d; };
@@ -1151,7 +1175,9 @@ async function makeStandard() {
     // the same framing as the stage: head near the top (7%), cut about mid-thigh, never at a joint
     const { c: im, bb } = cs; const tall = bb.h / bb.w > 2.2, span = tall ? bb.h * 0.62 : bb.h;
     const k = (H * 0.96) / span, dw = im.width * k, cx = (bb.x + bb.w / 2) * k;
-    x.save(); x.shadowColor = 'rgba(20,8,30,.28)'; x.shadowBlur = 14 * 2.2; x.shadowOffsetY = 8 * 2.2;
+    const f = e.framing || { dx: 0, dy: 0, s: 1 };
+    x.save(); x.translate(W / 2 + f.dx * W, H / 2 + f.dy * H); x.scale(f.s, f.s); x.translate(-W / 2, -H / 2);
+    x.shadowColor = 'rgba(20,8,30,.28)'; x.shadowBlur = 14 * 2.2; x.shadowOffsetY = 8 * 2.2;
     x.drawImage(im, W / 2 - cx, H * 0.07 - bb.y * k, dw, im.height * k); x.restore();
   } else if (S.still) { const st = await loadImg(S.still); if (st) { const k = Math.max(W / st.width, H / st.height); x.drawImage(st, (W - st.width * k) / 2, (H - st.height * k) * 0.3, st.width * k, st.height * k); } }
   return c.toDataURL('image/jpeg', 0.88);
@@ -1167,7 +1193,7 @@ WIRE.whatis = r => {
   qa(r, 'button').filter(b => T(b) === 'Open my message').forEach(b => on(r, b, () => S.mode === 'preview' ? preview() : show('rcam')));
   // tapping outside the sheet goes back to the card
   const dim = qa(r, 'div').find(d => /rgba\(43, ?26, ?58, ?\.55\)/.test(d.getAttribute('style') || ''));
-  if (dim) { dim.style.cursor = 'pointer'; dim.onclick = () => show(S.mode === 'preview' ? 'prevopen' : 'landing'); }
+  if (dim) { dim.style.cursor = 'pointer'; dim.onclick = () => { const b = S.whatBack; S.whatBack = ''; show(b || (S.mode === 'preview' ? 'prevopen' : 'landing')); }; }
 };
 WIRE.rcam = r => {
   // the card under the pop-up is only a picture now
@@ -1202,7 +1228,7 @@ function recvStage(cam, mode = S.mode === 'preview' ? 'preview' : 'recv') {
     });
   })();
 }
-UI.recvOpen = () => { S.recvLoading = false; if (S.mode === 'preview') { recvStage(true, 'preview'); return; } /* the sender's preview: the sender's own camera, like Mum's (the walkthrough's room photo is only a stand-in) */ S.fr = E().st.fr || 'blossom'; show('landing'); };
+UI.recvOpen = () => { S.recvLoading = false; if (S.mode === 'preview') { recvStage(true, 'preview'); return; } /* the sender's preview: the sender's own camera, like Mum's (the walkthrough's room photo is only a stand-in) */ S.fr = E().st.fr || 'blossom'; saveGot(); if (S.key === 'desktop') return; show('landing'); };
 UI.noAR = () => { recvStage(lastCam); };
 UI.noSpace = () => { recvStage(lastCam); };
 UI.arEnded = () => { winKill(); arStop(); if (S.watchNext) { S.watchNext = false; watch(); return; } if (S.mode === 'preview') { show('prevend'); return; } show('landing'); };
@@ -1225,8 +1251,8 @@ WIRE.thanks = r => {
 WIRE.saythanks = r => {
   const w = words();
   on(r, 'Close', () => show('thanks'));
-  const share = async t => { try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); } } catch {} };
-  qa(r, 'div').filter(x => x.childElementCount === 0 && ['Love it', 'Thank you!'].includes(T(x))).forEach(p => { p.style.cursor = 'pointer'; p.onclick = () => { buzz(); share(T(p) === 'Love it' ? `Love it ${w.M}! Thank you x` : `Thank you ${w.M}! I loved my dottio x`); }; });
+  const share = async t => { try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); } return true; } catch { return false; } };
+  qa(r, 'div').filter(x => x.childElementCount === 0 && ['Love it', 'Thank you!'].includes(T(x))).forEach(p => { p.style.cursor = 'pointer'; p.onclick = () => { buzz(); share(T(p) === 'Love it' ? `Love it ${w.M}! Thank you x` : `Thank you ${w.M}! I loved my dottio x`).then(ok => { if (ok) show('dl_thanksent'); }); }; });
   const rec = qa(r, 'span').find(x => x.style.width === '84px'); if (rec) { rec.style.cursor = 'pointer'; rec.onclick = () => toast('Thank-you videos come later. The quick replies work now.'); }
 };
 WIRE.qigfmg = r => {
@@ -1620,6 +1646,399 @@ function moreSheet() {
 // start watching the AR overlay whenever a session starts
 new MutationObserver(() => { if (ov.style.display === 'block' && !arTimer) { arTimer = setInterval(arTick, 150); arTick(); } }).observe(ov, { attributes: true, attributeFilter: ['style', 'class'] });
 
+
+// ---------- stamps (walkthrough 38 to 53): every dottio sent earns one, ten fill a card, the next one's on us ----------
+// Kept on this phone in the test (the real app keeps the card on the server and only stamps once the payment clears).
+const OCC_ART = { mothersday: 'a-mothers-day', fathersday: 'a-fathers-day', birthday: 'a-birthday', bigbirthday: 'a-birthday-2', thanks: 'a-heart', anniversary: 'a-anniversary', wedding: 'a-wedding', newbaby: 'a-new-baby', christmas: 'a-christmas', getwell: 'a-get-well-soon', toughweek: 'a-heart', newhome: 'a-moving-home', treat: 'a-gift-card', justbecause: 'a-wave', congrats: 'a-birthday-2' };
+const ST = {
+  get all() { try { return JSON.parse(localStorage.getItem('dt-stamps') || '[]'); } catch { return []; } },
+  set all(v) { try { localStorage.setItem('dt-stamps', JSON.stringify(v.slice(-400))); } catch {} },
+  get used() { try { return +localStorage.getItem('dt-freeused') || 0; } catch { return 0; } },
+  set used(v) { try { localStorage.setItem('dt-freeused', String(v)); } catch {} },
+  get n() { return this.all.length; },
+  get onCard() { const n = this.n; return n % 10 || (n && this.free > 0 ? 10 : 0); },   // a full card stays full until its free one is used or a new one starts
+  get free() { return Math.floor(this.n / 10) - this.used; },
+  add(occ) { const a = this.all; a.push({ occ, t: Date.now() }); this.all = a; },
+};
+const NUMW = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+const dayOf = t => new Date(t).getDate();
+const stampSub = k => k >= 10 ? 'Your next one’s on us' : k === 9 ? 'One more and it’s on us' : `${10 - k} more and one’s on us`;
+// one stamp: the occasion's art, a postmark with the day
+function stampSvg(svg, s) {
+  if (!svg || !s) return;
+  const art = `ui/img/w/${OCC_ART[s.occ] || 'a-wave'}.svg`;
+  svg.querySelectorAll('image').forEach(im => im.setAttribute('href', art));
+  const d = new Date(s.t); svg.setAttribute('aria-label', `${OCC_NAME[s.occ] || 'dottio'}, ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`);
+  const tx = svg.querySelector('text'); if (tx) tx.textContent = dayOf(s.t);
+}
+// the row under the ticks on Sent (38) and on Home (45)
+function stampRow(r, row, home) {
+  if (!row) return;
+  const k = ST.onCard, last = ST.all.slice(-(k || 1));
+  if (home) {
+    const svgs = qa(row, 'svg[role=img]'), recent = last.slice(-svgs.length);
+    svgs.forEach((sv, i) => { const s = recent[i]; if (s) stampSvg(sv, s); else sv.parentElement.style.display = 'none'; });
+    const t2 = qa(row, 'span').find(x => /of 10/.test(T(x)) && !x.children.length); if (t2) t2.textContent = k >= 10 ? '10 of 10. Your next one’s on us' : `${k} of 10. ${stampSub(k)}`;
+    if (!k) row.parentElement.remove();
+  } else {
+    stampSvg(row.querySelector('svg[role=img]'), ST.all[ST.n - 1]);
+    const t1 = qa(row, 'span').find(x => /^Stamped/.test(T(x)) && !x.children.length), t2 = t1 && t1.nextElementSibling;
+    if (t1) t1.textContent = `Stamped. That’s ${k} of 10`; if (t2) t2.textContent = stampSub(k);
+  }
+  row.style.cursor = 'pointer'; row.setAttribute('role', 'button'); row.tabIndex = 0; row.setAttribute('aria-label', 'Open your stamp card');
+  row.onclick = () => { buzz(); S.cardBack = S.key; show('stamps'); };
+}
+const stampRowOf = r => { const t = qa(r, 'span').find(x => /^Stamped\.|^Stamp card$/.test(T(x))); let row = t; while (row && row.parentElement && !/border-radius: 20px/.test(row.getAttribute('style') || '')) row = row.parentElement; return row && row !== r ? row : null; };
+// the card itself: 46 (n of 10), 49 (one to go), 50 (full), 51 (fresh card with a free one waiting)
+function stampKey() { const k = ST.onCard, f = ST.free; return k >= 10 ? 'ly3_full' : f > 0 ? 'lyh_more' : k === 9 ? 'ly3_nine' : 'ly3_card'; }
+WIRE.stamps = r => {
+  const k = ST.onCard, f = ST.free, mine = ST.all.slice(ST.n - k);
+  const back = r.querySelector('svg path[d="M15 5l-7 7 7 7"]'); const bk = back && back.closest('span');
+  if (bk) { bk.setAttribute('role', 'button'); bk.setAttribute('aria-label', 'Back'); bk.tabIndex = 0; bk.style.cursor = 'pointer'; bk.onclick = () => { buzz(); show(S.cardBack === 'ly3_sent' || S.cardBack === 'sentdone' ? 'sentdone' : 'home'); }; }
+  const grid = qa(r, 'div').find(x => /repeat\(5/.test(x.style.gridTemplateColumns));
+  if (grid) {
+    const kids = [...grid.children], stampT = kids.find(x => x.tagName.toLowerCase() === 'svg' && x.getAttribute('aria-label') !== 'Free one'), emptyT = kids.find(x => x.tagName.toLowerCase() === 'div'), freeT = kids[9];
+    grid.innerHTML = '';
+    for (let i = 0; i < 10; i++) {
+      let n;
+      if (i < mine.length && i < 9) { n = stampT.cloneNode(true); stampSvg(n, mine[i]); n.style.transform = `rotate(${[-4, 3, -2, 5, -3, 2, -5, 4, -1][i]}deg)`; }
+      else if (i === 9) n = freeT.cloneNode(true);
+      else if (emptyT) { n = emptyT.cloneNode(true); n.textContent = i + 1; }
+      if (n) grid.append(n);
+    }
+  }
+  const cnt = qa(r, 'span').find(x => /^\d+ of 10$/.test(T(x))); if (cnt) cnt.textContent = `${k} of 10`;
+  const say = qa(r, 'div').find(x => !x.children.length && /down|go!|on us\.|Four to go/.test(T(x)));
+  if (say && k < 9) say.textContent = k === 0 ? 'Your first stamp is one dottio away!' : `${NUMW[k]} down. ${NUMW[10 - k]} to go!`;
+  if (say && f > 0 && k < 10) say.textContent = k ? `A fresh card. ${NUMW[k]} down already!` : 'A fresh card, ready to go!';
+  const fw = qa(r, 'span,div').find(x => /free ones? waiting$/.test(T(x)) && !x.children.length); if (fw) fw.textContent = f > 1 ? `${f} free ones waiting` : '1 free one waiting';
+  // what's coming up next (the same UK calendar as Home)
+  const nx = nextDay(), nh = qa(r, 'span,div').find(x => / is next$/.test(T(x)) && !x.children.length), nd = nh && nh.nextElementSibling;
+  if (nh && nx) { nh.textContent = `${nx.name} is next`; if (nd) nd.textContent = `${nx.who ? nx.who + ', ' : ''}${nx.d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}`; }
+  on(r, 'Start one', () => newSend(nx && nx.who, nx && nx.occ));
+  on(r, 'Start a dottio', () => newSend());
+  on(r, 'Start my free one', () => newSend());
+  on(r, 'Use it', () => newSend());
+  on(r, 'Save it for later', () => show('home'));
+  on(r, 'How it works', () => sheet(stage, { title: 'How stamps work', body: 'Every dottio you send earns a stamp. Ten fill the card and your next one’s on us. It doesn’t run out, and it’s only used when that dottio is sent.', yes: 'Got it' }));
+};
+// the next big day in the UK calendar (Home before your first one, and the stamp card)
+function nextDay() {
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  const sunday = (y, m, n) => { const d = new Date(y, m, 1); d.setDate(1 + (7 - d.getDay()) % 7 + 7 * (n - 1)); return d; };
+  const easter = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e2 = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e2 + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1; return new Date(y, mo - 1, da); };
+  const days = [];
+  for (const y of [now.getFullYear(), now.getFullYear() + 1]) {
+    const md = easter(y); md.setDate(md.getDate() - 21);
+    days.push({ d: md, occ: 'mothersday', name: 'Mother’s Day', who: 'Mum' }, { d: sunday(y, 5, 3), occ: 'fathersday', name: 'Father’s Day', who: 'Dad' }, { d: new Date(y, 11, 25), occ: 'christmas', name: 'Christmas', who: '' });
+  }
+  return days.filter(x => x.d >= now).sort((a, b) => a.d - b.d)[0];
+}
+
+// ---------- Sent (36 to 41): the full celebration the first time, a wave after that; the stamp lands; one ask for notifications ----------
+function sentFill(r) {
+  sentBase(r);
+  let row = stampRowOf(r);
+  if (!row && ST.n) {   // the first screen (36) has no stamp row in the drawing: the same row as 38, under the ticks
+    const m = (WALK2.ly3_sent || '').match(/<div style="margin: 14px 24px 0; display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 20px;[\s\S]*?<path d="M9 5l7 7-7 7"\/><\/svg><\/div>/);
+    const again = qa(r, 'span').find(x => T(x) === 'Share the link again'), at = again && again.closest('div[style*="justify-content: center"]');
+    if (m && at) { const h = document.createElement('div'); h.innerHTML = m[0]; row = h.firstElementChild; at.before(row); }
+  }
+  stampRow(r, row, false);
+}
+WIRE.sentdone = sentFill; WIRE.ly3_sent = sentFill; WIRE.dl_wave = sentFill;
+WIRE.notify = r => {
+  sentFill(r);
+  const done = () => { show('sentdone'); };
+  on(r, 'Yes, let me know', async () => { markSeen('notify'); try { if (window.Notification && Notification.permission === 'default') await Notification.requestPermission(); } catch {} done(); });
+  on(r, 'Not now', () => { try { localStorage.setItem('dt-notify-no', String((+localStorage.getItem('dt-notify-no') || 0) + 1)); } catch {} done(); });
+};
+const askNotify = () => { if (!window.Notification || Notification.permission !== 'default' || seen('notify')) return false; let no = 0; try { no = +localStorage.getItem('dt-notify-no') || 0; } catch {} if (no >= 2) return false; if (no === 1 && S.notifyAskedThis) return false; return true; };
+
+// ---------- Received (57, 58) and your account (59) ----------
+const gotList = () => { try { return JSON.parse(localStorage.getItem('dt-got') || '[]'); } catch { return []; } };
+function saveGot() {
+  const w = words(), u = location.href.split('#')[0]; let l = gotList().filter(x => x.u !== u);
+  l.unshift({ u, from: w.M, occ: E().st.occ, gift: w.has ? w.g : '', amt: w.has ? w.amtN : 0, t: Date.now() });
+  try { localStorage.setItem('dt-got', JSON.stringify(l.slice(0, 30))); } catch {}
+}
+function tabs(r) {
+  on(r, 'Your account', () => show('account'));
+  on(r, 'Make a new dottio', () => newSend());
+  on(r, 'Home', () => show('home'));
+  on(r, 'Received', () => show('received'));
+}
+async function pasteLink(inp) {
+  let t = inp && inp.value.trim();
+  if (!t) { try { t = (await navigator.clipboard.readText()).trim(); if (inp) inp.value = t; } catch {} }
+  const m = t && t.match(/[?&]card=([A-Za-z0-9_-]+)/);
+  if (m) { location.href = `${location.origin}${location.pathname}?card=${m[1]}`; return; }
+  if (inp) { inp.style.boxShadow = 'inset 0 0 0 2px #F2475F'; let line = inp.parentElement.parentElement.querySelector('.uiPasteErr'); if (!line) { line = document.createElement('div'); line.className = 'uiPasteErr'; line.style.cssText = 'margin-top:6px;font-size:13px;font-weight:600;color:#D22F4A'; inp.parentElement.after(line); } line.textContent = 'That doesn’t look like a dottio link. Paste the whole link.'; }
+}
+WIRE.received = r => {
+  tabs(r);
+  const l = gotList(), first = txt(r, 'Sam, Mother’s Day') || qa(r, 'div').find(x => /, Mother’s Day$/.test(T(x)) && !x.children.length);
+  let card = first; while (card && card.parentElement && !qa(card, 'button').some(b => T(b) === 'Watch')) card = card.parentElement;
+  if (card && card !== r) {
+    const host = card.parentElement, tpl = card;
+    l.forEach((x, i) => {
+      const c = i ? tpl.cloneNode(true) : tpl; if (i) host.insertBefore(c, tpl.nextSibling);
+      const im = c.querySelector('img'); if (im) im.src = `ui/img/w/${MASCOT[x.occ] || 'm-wave'}.svg`;
+      const nm = qa(c, 'div,span').find(z => !z.children.length && /, /.test(T(z))); if (nm) nm.textContent = `${x.from}, ${OCC_NAME[x.occ] || 'dottio'}`;
+      const g = qa(c, 'div,span').find(z => !z.children.length && /inside$/.test(T(z))); if (g) g.textContent = x.gift ? `£${x.amt} ${GW[x.gift][0]} inside` : `Opened ${new Date(x.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+      const b = qa(c, 'button').find(z => T(z) === 'Watch'); if (b) b.onclick = () => { buzz(); location.href = x.u; };
+    });
+  }
+  const inp = r.querySelector('input'); if (inp) { inp.readOnly = false; inp.addEventListener('keydown', e => { if (e.key === 'Enter') pasteLink(inp); }); }
+  on(r, 'Paste', () => pasteLink(inp));
+};
+WIRE.received0 = WIRE.received;
+WIRE.account = r => {
+  const me = $('fname').value.trim(), l = sentList();
+  on(r, 'Back', () => show('home'));
+  swapText(r, [['Signed in with Apple, no password', S.signed ? `Signed in with ${android ? 'Google' : 'Apple'}, no password` : 'Signs in when you send your first dottio']]);
+  const nm = qa(r, 'div,span').find(x => !x.children.length && (T(x) === words().M || T(x) === 'Sam')); if (nm) nm.textContent = me || 'You';
+  const rem = qa(r, 'span,div').find(x => !x.children.length && /, Gran$/.test(T(x))); if (rem) rem.textContent = 'Mother’s Day, Father’s Day, birthdays';
+  const av = qa(r, 'span,div').find(x => !x.children.length && /^[A-Z]$/.test(T(x))); if (av) av.textContent = (me || 'You')[0].toUpperCase();
+  const row = t => qa(r, 'button').find(b => T(b).startsWith(t));
+  const count = (b, n) => { const c = b && qa(b, 'span').find(x => /^\d+$/.test(T(x))); if (c) { if (n) c.textContent = n; else c.remove(); } };
+  count(row('My videos'), 0); count(row('Sent dottios'), l.length);
+  swapText(r, [['Mother’s Day, Father’s Day, Gran', 'Mother’s Day, Father’s Day, birthdays']]);
+  const mail = s => { location.href = `mailto:hello@dottio.co.uk?subject=${encodeURIComponent(s)}`; };
+  on(r, row('My videos'), () => sheet(stage, { title: 'My videos', body: 'Videos you save to use again will show up here.', yes: 'OK' }));
+  on(r, row('Sent dottios'), () => show('home'));
+  on(r, row('Reminders'), () => sheet(stage, { title: 'Reminders', body: 'We’ll nudge you before Mother’s Day, Father’s Day and the birthdays you add. Reminders arrive with the app.', yes: 'OK' }));
+  on(r, row('Help and contact'), () => mail('dottio help'));
+  on(r, row('Privacy and terms'), () => show('r_privacy'));
+  on(r, 'Sign out', () => { S.signed = false; show('home'); });
+  on(r, 'Delete my account', () => sheet(stage, { title: 'Delete your account', q: true, body: 'This deletes your account, your clips and the dottios you’ve sent from this phone. It can’t be undone.', yes: 'Delete my account', no: 'Keep it', onYes: () => { try { ['arcard-sent', 'dt-stamps', 'dt-freeused', 'dt-got'].forEach(k => localStorage.removeItem(k)); } catch {} S.signed = false; show('home'); } }));
+};
+WIRE.r_privacy = r => { on(r, 'Got it', () => show(S.mode === 'recv' ? 'landing' : 'account')); on(r, 'Close', () => show('account')); on(r, 'Back', () => show('account')); };
+
+// ---------- Mum's turn: "Send one back" (68) and "On its way to Sam" (70) ----------
+function sendOneBack() {
+  const w = words(); buzz();
+  location.href = `${location.origin}${location.pathname}?back=${encodeURIComponent(w.M)}`;
+}
+WIRE.dl_thanksent = r => {
+  const w = words();
+  if (!w.has) { const g = qa(r, 'span,div').find(x => /^Your .* is saved$/.test(T(x))); const box = g && g.closest('div[style*="border-radius"]'); if (box) box.remove(); }
+  on(r, 'Done', () => show('thanks'));
+  on(r, 'Send one back', sendOneBack);
+};
+
+// ---------- Mum's link when it can't open yet (78, 79) or is opened on a computer (80) ----------
+UI.recvFail = kind => {
+  S.recvLoading = false; S.recvFailKind = kind;
+  if (S.key === 'desktop') return;   // the computer page stays; "watch it here" says what happened
+  if (kind === 'gone') { show('expired'); return; }
+  // still being wrapped up, or the signal dipped: a short wait, and the page carries on by itself
+  S.recvFailed = true; show('notready');
+  clearTimeout(S.retryT); S.retryT = setTimeout(() => location.reload(), 15000);
+};
+WIRE.notready = r => { on(r, 'What’s dottio?', () => { S.whatBack = 'notready'; show('whatis'); }); };
+WIRE.expired = r => {
+  const w = words(), name = w.M && w.M !== 'Someone' ? w.M : '';
+  if (!name) swapText(r, [[/Ask Someone to send it again/, 'Ask them to send it again'], [/Someone can send it again in a tap\./, 'They can send it again in a tap.']]);
+  on(r, 'Ask ', async () => { const t = `Hi${name ? ' ' + name : ''}! The dottio you sent me has been tidied away. Could you send it again? x`; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); } } catch {} });
+  on(r, 'Make your own dottio', () => { location.href = location.origin + location.pathname; });
+  on(r, 'Get in touch', () => { location.href = 'mailto:hello@dottio.co.uk?subject=' + encodeURIComponent('My dottio link'); });
+};
+const onComputer = () => matchMedia('(pointer: fine)').matches && !matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) > 600;
+function qrSvg(svg, text) {
+  const q = window.qrcode && window.qrcode(0, 'M'); if (!q || !svg) return;
+  q.addData(text); q.make(); const n = q.getModuleCount(); let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+  svg.setAttribute('viewBox', `0 0 ${n} ${n}`); svg.innerHTML = `<path d="${d}"/>`;
+}
+const loadQR = () => window.qrcode ? Promise.resolve() : new Promise(ok => { const s = document.createElement('script'); s.src = 'vendor/qrcode.js'; s.onload = ok; s.onerror = ok; document.head.append(s); });
+WIRE.desktop = r => {
+  const svg = r.querySelector('svg[aria-label^="QR code"]');
+  loadQR().then(() => qrSvg(svg, location.href.split('#')[0]));
+  on(r, 'Or watch it here instead', () => { if (S.recvFailKind) { const k = S.recvFailKind; S.recvFailKind = ''; UI.recvFail(k); } else show('landing'); });
+};
+
+// ---------- sending trouble (75, 76) ----------
+addEventListener('offline', () => { if (['making', 'making0', 'sent'].includes(S.key)) { S.beforeOff = S.key; show('nosignal'); } });
+addEventListener('online', () => { if (S.key === 'nosignal') show(S.beforeOff || 'making'); });
+WIRE.nosignal = r => {
+  const w = words(); if (!w.has) { const g = qa(r, 'span').find(x => /Gift$/.test(T(x))); if (g) g.remove(); }
+};
+WIRE.upfail = r => {
+  on(r, 'Try again', () => { S.prep = 'busy'; E().makeTwin(S.blob, S.dur); show(words().has ? 'making' : 'making0'); });
+  on(r, 'Save it and send later', () => show('ready'));
+  on(r, 'Get in touch', () => { location.href = 'mailto:hello@dottio.co.uk?subject=' + encodeURIComponent('A dottio that didn’t send'); });
+};
+
+// ---------- Android (82 to 88) and the system Back gesture ----------
+WIRE.a_signin = r => WIRE.signin(r);
+WIRE.a_pay = r => WIRE.pay(r);
+// Android's own back arrow in place of the chevron, everywhere
+function androidBack(root) {
+  if (!android) return;
+  qa(root, 'path[d="M15 5l-7 7 7 7"], path[d="M15 18l-6-6 6-6"]').forEach(p => p.setAttribute('d', 'M20 12H5M11 5l-7 7 7 7'));
+}
+// Back (gesture, button or key) closes the top sheet first, then steps back like the screen's own Back or Close
+history.replaceState({ dt: 1 }, '');
+history.pushState({ dt: 2 }, '');
+addEventListener('popstate', () => {
+  let go = null;
+  const bg = document.querySelector('.uish-bg');
+  if (bg) go = () => bg.click();
+  else if (cap.style.display === 'block' && $('cClose')) go = () => $('cClose').click();
+  else if (!stage.hidden && stage.querySelector('.art')) { const b = qa(stage.querySelector('.art'), 'button,[role=button]').find(x => /^(Back|Close)$/.test(x.getAttribute('aria-label') || '')); if (b) go = () => b.click(); }
+  if (go) { history.pushState({ dt: 2 }, ''); go(); } else history.back();   // nothing to step back to: leave as normal
+});
+
+// the keyboard (119 to 122): whatever you're typing in stays in view above it
+document.addEventListener('focusin', ev => {
+  const t = ev.target; if (!t.closest || !t.closest('#stage') || !t.matches('input, textarea, [contenteditable]')) return;
+  setTimeout(() => { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch {} }, 350);
+});
+
+// ---------- Edit video (walkthrough 17 and 18): Trim | Framing ----------
+// Opens from the review's Edit and from Ready's "Trim your video". Nothing changes until Save.
+const vidDur = () => { const v = E().video; return (v && v.dur) || S.dur || 0; };
+function openEdit(tab = 'edit') {
+  const e = E();
+  if (!e.ready || !e.trim) { S.editWait = tab; toast('Getting your clip ready…', 3000); return; }
+  if (revV) revV.pause();
+  S.auto = S.auto || { ...e.trim };   // the automatic cut, kept for this clip
+  S.ed = { tin: e.trim.tin, tout: e.trim.tout, f: { ...(e.framing || { dx: 0, dy: 0, s: 1 }) } };
+  S.editFrom = S.key === 'framing' || S.key === 'edit' ? S.editFrom : S.key;
+  if (!S.thumbs) makeThumbs();
+  show(tab);
+}
+function editBack(saved) {
+  S.ed = null;
+  if (S.editFrom === 'ready') { show('ready'); return; }
+  show('review');
+  if (saved) setTimeout(() => { const t = E().trim; if (t && revV) { revV.currentTime = t.tin; revV.play().catch(() => {}); } }, 60);
+}
+async function editSave() {
+  const e = E(), d = S.ed; if (!d) return editBack(false);
+  e.setTrim(d.tin, d.tout);
+  const f0 = JSON.stringify(e.framing || null); e.framing = d.f; const moved = JSON.stringify(e.framing || null) !== f0;
+  const a = S.auto || { tin: 0, tout: vidDur() };
+  S.trimmed = d.tin > 0.05 || d.tout < vidDur() - 0.05; S.dur = d.tout - d.tin; S.noteShown = true;
+  S.trimNote = S.trimmed ? `${d.tin > 0.05 && d.tout < vidDur() - 0.05 ? 'Start and end' : d.tin > 0.05 ? 'Start' : 'End'} trimmed` : '';
+  void a;
+  if (moved && S.std) { try { await makeCoverCard(); } catch {} }
+  editBack(true);
+}
+// small pictures along the filmstrip, taken once per clip
+function makeThumbs() {
+  if (!S.url) return;
+  const url = S.url, v = document.createElement('video'); Object.assign(v, { src: url, muted: true, playsInline: true, preload: 'auto' });
+  const out = []; let i = 0; const N = 10;
+  v.onloadedmetadata = () => { const d = isFinite(v.duration) ? v.duration : vidDur(); const next = () => { if (i >= N || S.url !== url) { S.thumbs = out; if (S.key === 'edit') stripPaint(); return; } v.currentTime = Math.min(d - 0.05, (i + 0.5) / N * d); }; v.onseeked = () => { const c = document.createElement('canvas'), k = 120 / v.videoHeight; c.width = Math.round(v.videoWidth * k); c.height = 120; const x = c.getContext('2d'); if (S.mirror) { x.translate(c.width, 0); x.scale(-1, 1); } x.drawImage(v, 0, 0, c.width, c.height); out.push(c.toDataURL('image/jpeg', 0.7)); i++; next(); }; next(); };
+}
+let stripPaint = () => {};
+WIRE.edit = r => {
+  const d = S.ed; if (!d) { show('review'); return; }
+  const D = vidDur(), a = S.auto || { tin: 0, tout: D };
+  on(r, 'Close', () => editBack(false));
+  editTabs(r, 'edit');
+  // the clip itself, in the card
+  const pic = r.querySelector('img[src*="framed.jpg"]'), card = pic && pic.parentElement, badge = card && card.querySelector('span');
+  let v = null;
+  if (card && S.url) {
+    v = document.createElement('video'); Object.assign(v, { src: S.url, playsInline: true }); v.setAttribute('playsinline', '');
+    v.style.cssText = 'width:100%;height:100%;object-fit:cover;object-position:50% 20%;display:block' + (S.mirror ? ';transform:scaleX(-1)' : '');
+    pic.replaceWith(v); v.onloadedmetadata = () => { v.currentTime = d.tin; };
+    const sync = () => { if (badge) badge.style.opacity = v.paused ? '1' : '0'; };
+    v.onplay = v.onpause = sync;
+    v.ontimeupdate = () => { if (!v.paused && v.currentTime >= d.tout - 0.03) { v.pause(); v.currentTime = d.tin; } };
+    card.style.cursor = 'pointer'; card.setAttribute('role', 'button'); card.setAttribute('aria-label', 'Play the trimmed clip');
+    card.onclick = () => { buzz(6); if (v.paused) { if (v.currentTime < d.tin || v.currentTime >= d.tout - 0.05) v.currentTime = d.tin; v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); } else v.pause(); };
+    if (badge) badge.style.transition = 'opacity .2s';
+  }
+  // the filmstrip and its yellow handles
+  const strip = qa(r, 'div').find(x => x.style.gap === '2px' && x.children.length >= 8), wrap = strip && strip.parentElement;
+  const box = wrap && qa(wrap, ':scope > div').find(x => /FDB52F|253, 181, 47/.test(x.style.border || x.style.borderColor));
+  const times = wrap && qa(wrap, 'span').filter(x => /^\d:\d\d$/.test(T(x)));
+  const msg = qa(r, 'p').find(p => /handles/.test(T(p)));
+  const cells = strip ? [...strip.children] : [];
+  stripPaint = () => {
+    if (S.key !== 'edit' || !strip) return;
+    cells.forEach((c, i) => { const th = S.thumbs && S.thumbs[Math.min(S.thumbs.length - 1, Math.floor(i / cells.length * S.thumbs.length))]; c.style.background = th ? `url(${th}) center / cover` : 'rgba(255,255,255,.08)'; const mid = (i + 0.5) / cells.length * D; c.style.opacity = mid >= d.tin && mid <= d.tout ? '1' : '.45'; });
+  };
+  const paint = () => {
+    if (box && D) { box.style.left = (d.tin / D * 100) + '%'; box.style.right = ((1 - d.tout / D) * 100) + '%'; }
+    if (times && times.length === 2) { times[0].textContent = mmss(d.tin); times[1].textContent = mmss(d.tout); }
+    stripPaint();
+  };
+  if (msg) {
+    const cutA = Math.round(a.tin), cutZ = Math.round(D - a.tout);
+    msg.textContent = cutA >= 1 && cutZ >= 1 ? (cutA === cutZ ? `We snipped ${cutA} s off each end. Drag the yellow handles to change it.` : `We snipped ${cutA} s off the start and ${cutZ} s off the end. Drag the yellow handles to change it.`)
+      : cutA >= 1 ? `We snipped ${cutA} s off the start. Drag the yellow handles to change it.` : cutZ >= 1 ? `We snipped ${cutZ} s off the end. Drag the yellow handles to change it.` : 'Drag the yellow handles to cut the start or the end.';
+  }
+  if (box && wrap) {
+    box.style.cursor = 'ew-resize'; box.style.touchAction = 'none'; wrap.style.touchAction = 'none';
+    let grab = null;
+    const tOf = ev => { const rc = strip.getBoundingClientRect(); return Math.max(0, Math.min(1, (ev.clientX - rc.left) / rc.width)) * D; };
+    wrap.addEventListener('pointerdown', ev => { if (!D) return; const t = tOf(ev); grab = Math.abs(t - d.tin) <= Math.abs(t - d.tout) ? 'a' : 'b'; try { wrap.setPointerCapture(ev.pointerId); } catch {} move(ev); if (v) v.pause(); });
+    const move = ev => { if (!grab) return; const t = tOf(ev); if (grab === 'a') d.tin = Math.min(t, d.tout - 1); else d.tout = Math.max(t, d.tin + 1); paint(); if (v) v.currentTime = grab === 'a' ? d.tin : d.tout; };
+    wrap.addEventListener('pointermove', move);
+    const up = () => { if (grab) buzz(6); grab = null; };
+    wrap.addEventListener('pointerup', up); wrap.addEventListener('pointercancel', up);
+  }
+  paint();
+  on(r, 'Save', () => { if (v) v.pause(); editSave(); });
+  on(r, 'Keep the whole thing', () => { if (v) v.pause(); d.tin = 0; d.tout = D; editSave(); });
+};
+function editTabs(r, now) {
+  const tabs = qa(r, '[role=tablist] span');
+  tabs.forEach(t => { t.setAttribute('role', 'tab'); t.setAttribute('aria-selected', String((T(t) === 'Trim') === (now === 'edit'))); t.tabIndex = 0; t.style.cursor = 'pointer';
+    t.onclick = () => { const to = T(t) === 'Trim' ? 'edit' : 'framing'; if (to !== now) { buzz(6); r.querySelectorAll('video').forEach(x => x.pause()); show(to); } }; });
+}
+// Framing: drag to move, pinch to zoom, snaps to a good crop. The same numbers move the person in Mum's frame.
+WIRE.framing = r => {
+  const d = S.ed; if (!d) { show('review'); return; }
+  on(r, 'Close', () => editBack(false));
+  editTabs(r, 'framing');
+  const cut = r.querySelector('img[src*="sender-cut"]'), win = cut && cut.parentElement;
+  if (!win) return;
+  // the picture Mum's card uses: the standard backdrop with the cut-out on it
+  qa(win, ':scope > img, :scope > div').forEach(x => { if (x !== cut && /room_wide/.test(x.innerHTML + (x.src || ''))) x.style.display = 'none'; });
+  const W = 230, H = 300, R = 2, c = document.createElement('canvas'); c.width = W * R; c.height = H * R;
+  c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab';
+  cut.replaceWith(c);
+  // the grid lines and the edge sit over the picture: let touches through to it
+  let sib = c.nextElementSibling; while (sib) { sib.style.pointerEvents = 'none'; sib = sib.nextElementSibling; }
+  const from = txtHas(r.querySelector('[style*="padding: 10px 6px 12px"]') || r, 'from '); if (from && !$('fname').value.trim()) from.textContent = 'from you';
+  const x = c.getContext('2d'); let bg = null; loadImg('ui/img/w/glass-backdrop.jpg').then(i => { bg = i; draw(); });
+  const cs = E().cutStill;
+  function draw() {
+    const CW = c.width, CH = c.height; x.clearRect(0, 0, CW, CH);
+    if (bg) { const k = Math.max(CW / bg.width, CH / bg.height); x.drawImage(bg, (CW - bg.width * k) / 2, (CH - bg.height * k) / 2, bg.width * k, bg.height * k); } else { x.fillStyle = '#E9E1E6'; x.fillRect(0, 0, CW, CH); }
+    if (!cs) return;
+    const { c: im, bb } = cs, tall = bb.h / bb.w > 2.2, span = tall ? bb.h * 0.62 : bb.h, k = (CH * 0.96) / span, f = d.f;
+    x.save(); x.translate(CW / 2 + f.dx * CW, CH / 2 + f.dy * CH); x.scale(f.s, f.s); x.translate(-CW / 2, -CH / 2);
+    x.shadowColor = 'rgba(20,8,30,.28)'; x.shadowBlur = 14 * R; x.shadowOffsetY = 8 * R;
+    x.drawImage(im, CW / 2 - (bb.x + bb.w / 2) * k, CH * 0.07 - bb.y * k, im.width * k, im.height * k); x.restore();
+  }
+  draw();
+  const clamp = () => { const f = d.f; f.s = Math.max(1, Math.min(1.8, f.s)); f.dx = Math.max(-0.3, Math.min(0.3, f.dx)); f.dy = Math.max(-0.3, Math.min(0.3, f.dy)); };
+  const snap = () => { const f = d.f, from = { ...f }; const S0 = [1, 1.15, 1.3, 1.5].find(z => Math.abs(z - f.s) < 0.07); if (S0) f.s = S0; if (Math.abs(f.dx) < 0.04) f.dx = 0; if (Math.abs(f.dy) < 0.04) f.dy = 0;
+    if (JSON.stringify(from) !== JSON.stringify(f)) { buzz(6); const to = { ...f }, t0 = performance.now(); const step = now => { const p = Math.min(1, (now - t0) / 220), e2 = 1 - Math.pow(1 - p, 3); f.dx = from.dx + (to.dx - from.dx) * e2; f.dy = from.dy + (to.dy - from.dy) * e2; f.s = from.s + (to.s - from.s) * e2; draw(); if (p < 1) requestAnimationFrame(step); else Object.assign(f, to); }; requestAnimationFrame(step); } };
+  const pts = new Map(); let base = null;
+  const startBase = () => { const p = [...pts.values()]; base = { f: { ...d.f }, p: p.map(q => ({ ...q })), dist: p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0 }; };
+  c.addEventListener('pointerdown', ev => { try { c.setPointerCapture(ev.pointerId); } catch {} pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); startBase(); c.style.cursor = 'grabbing'; });
+  c.addEventListener('pointermove', ev => {
+    if (!pts.has(ev.pointerId) || !base) return; pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    const rc = c.getBoundingClientRect(), p = [...pts.values()];
+    if (p.length > 1 && base.dist) { d.f.s = base.f.s * Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / base.dist; }
+    else { d.f.dx = base.f.dx + (p[0].x - base.p[0].x) / rc.width; d.f.dy = base.f.dy + (p[0].y - base.p[0].y) / rc.height; }
+    clamp(); draw();
+  });
+  const up = ev => { pts.delete(ev.pointerId); c.style.cursor = 'grab'; if (pts.size) startBase(); else { base = null; snap(); } };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  c.addEventListener('wheel', ev => { ev.preventDefault(); d.f.s *= ev.deltaY < 0 ? 1.05 : 1 / 1.05; clamp(); draw(); clearTimeout(c._t); c._t = setTimeout(snap, 250); }, { passive: false });
+  on(r, 'Save', () => editSave());
+  on(r, 'Back to auto', () => { buzz(); d.f = { dx: 0, dy: 0, s: 1 }; draw(); });
+};
+
 // ---------- start ----------
 // If the engine didn't load, say so instead of showing a blank page
 if (!window.ENG) {
@@ -1630,9 +2049,12 @@ if (!window.ENG) {
 const G = E().G;
 if (G.join) document.body.classList.remove('nui');
 else if (G.recv) {
-  S.mode = 'recv'; S.recvLoading = true; show('launch');
+  S.mode = 'recv'; S.recvLoading = true; show(onComputer() ? 'desktop' : 'launch');
   // the engine reports a failed load on its old button
   new MutationObserver(() => { const t = $('oOpen').textContent; if (S.recvLoading && /Try again|expired|Not quite/i.test(t)) { S.recvMsg = t; toast(t === 'Try again' ? 'We couldn’t open it just now. Tap to try again.' : t, 8000); stage.onclick = () => location.reload(); } }).observe($('oOpen'), { childList: true, characterData: true, subtree: true });
+} else if (QS.get('back')) {
+  show('launch');
+  setTimeout(() => newSend(QS.get('back').slice(0, 20), 'thanks'), 900);
 } else {
   show('launch');
   setTimeout(() => { if (S.key === 'launch') show('welcome'); }, 1400);

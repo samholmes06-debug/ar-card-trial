@@ -2773,8 +2773,10 @@ async function startWindow(o) {
   const cutOff = stats && stats.bot > 0.95;
   const top = h * 1.07, bot = cutOff ? -h * 0.01 : h * 0.5, fov = 30;
   camera.fov = fov; camera.aspect = W / H; camera.near = 0.05; camera.updateProjectionMatrix();
-  const d = (top - bot) / 2 / Math.tan(fov / 2 * Math.PI / 180);
-  camera.position.set(0, (top + bot) / 2, d); camera.lookAt(0, (top + bot) / 2, 0);
+  // the sender's own framing (Edit video, Framing): zoom about the middle, then move the picture
+  const fz = st.framing || { dx: 0, dy: 0, s: 1 }, V = (top - bot) / fz.s;
+  const d = V / 2 / Math.tan(fov / 2 * Math.PI / 180), cy = (top + bot) / 2 + fz.dy * V, cx = -fz.dx * V * (W / H);
+  camera.position.set(cx, cy, d); camera.lookAt(cx, cy, 0);
   try { audioCtx = audioCtx || new AudioContext(); audioCtx.resume(); } catch {}
   placed = true; giftOpen = false;
   phase = 'msg'; video.muted = userMuted; video.currentTime = trim.tin;
@@ -3597,7 +3599,7 @@ const APP_URL = location.origin + location.pathname;
 const API = (p, o) => fetch(CUTOUT_SERVER + p, o).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'server ' + r.status); return j; });
 const esc = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const whoName = () => $('who').value.trim() || (G.card && G.card.who) || '';
-const cardBody = () => ({ occ: st.occ, who: $('who').value.trim(), from: $('fname').value.trim(), frame: st.fr || '', gift: st.gift, note: $('gnote').value.trim(), phone: $('fphone').value.trim(), call: $('fcall').value.trim(), amt: st.amt });
+const cardBody = () => ({ occ: st.occ, who: $('who').value.trim(), from: $('fname').value.trim(), frame: (st.fr || '') + (st.framing ? `|${Math.round(st.framing.dx * 100)},${Math.round(st.framing.dy * 100)},${Math.round(st.framing.s * 100)}` : ''), gift: st.gift, note: $('gnote').value.trim(), phone: $('fphone').value.trim(), call: $('fcall').value.trim(), amt: st.amt });
 const myPart = () => ({ name: $('fname').value.trim(), job: bg.id, height: st.height, tin: trim.tin, tout: trim.tout, dur: video ? video.dur : trim.tout, ...(st.lit ? { lit: st.lit } : {}) });
 let grpPoll = 0, grpTok = 0;
 
@@ -3905,7 +3907,7 @@ async function startJoin() {
   go('s-join'); $('dJoin').innerHTML = dSvg(DOTX.wave); $('jGo').disabled = true; $('jGo').textContent = 'Opening it…';
   try {
     const g = await API('/group/' + G.join); G.card = g; G.parts = g.parts;
-    if (g.occ && OCC[g.occ]) st.occ = g.occ; $('who').value = g.who || ''; if (g.frame) st.fr = g.frame; st.gift = 'none';
+    if (g.occ && OCC[g.occ]) st.occ = g.occ; $('who').value = g.who || ''; if (g.frame) st.fr = String(g.frame).split('|')[0]; st.gift = 'none';
     const from = g.from || 'Someone', who = g.who;
     fstop($('jT'), who ? `Join in for ${who}` : `Join in`);
     $('jS').textContent = `Record a short ${(FILM_W[st.occ] || '').trim() || ''} message${who ? ' for ' + who : ''}. You’ll all stand together in ${who ? who + '’s' : 'their'} room and take turns.`.replace('  ', ' ');
@@ -3971,7 +3973,7 @@ async function startRecv() {
   try {
     const g = await API('/group/' + G.recv); G.card = g;
     if (g.occ && OCC[g.occ]) st.occ = g.occ; $('who').value = g.who || ''; $('fname').value = g.from || ''; $('fphone').value = g.phone || ''; $('fcall').value = g.call || '';
-    st.gift = g.gift && GIFTS[g.gift] ? g.gift : 'none'; if (Number.isInteger(+g.amt) && +g.amt >= 5 && +g.amt <= 100) st.amt = +g.amt; $('gnote').value = g.note || ''; st.fr = /^(plain|blossom|sunny|sky)$/.test(g.frame || '') ? g.frame : 'blossom';
+    st.gift = g.gift && GIFTS[g.gift] ? g.gift : 'none'; if (Number.isInteger(+g.amt) && +g.amt >= 5 && +g.amt <= 100) st.amt = +g.amt; $('gnote').value = g.note || ''; { const [f0, fz] = String(g.frame || '').split('|'); st.fr = /^(plain|blossom|sunny|sky)$/.test(f0) ? f0 : 'blossom'; const n = (fz || '').split(',').map(Number); st.framing = n.length === 3 && n.every(isFinite) && n[2] >= 80 && n[2] <= 200 ? { dx: n[0] / 100, dy: n[1] / 100, s: n[2] / 100 } : null; }
     coverURL = g.cover || '';
     G.parts = g.parts; const done = g.parts.filter(p => p.status === 'done' && p.url);
     if (!done.length) throw new Error('not ready');
@@ -3981,7 +3983,7 @@ async function startRecv() {
     document.querySelector('#s-open .oback').hidden = true; document.querySelector('#s-open .otrial').hidden = true;
     fstop($('oT'), g.parts.length > 1 ? `${g.who || 'Hello'}, everyone's here for you` : `${g.from || 'Someone'} has something for you`);
     $('ocam').textContent = `Your camera shows ${groupNames() || 'them'} in your room. Nothing is recorded or sent.`;
-  } catch (e) { console.error(e); $('ocam').textContent = 'We couldn\'t open it just now.'; oo.textContent = e.message === 'not ready' ? 'Not quite ready. Try again in a minute' : /not found/.test(e.message) ? 'This has expired' : 'Try again'; oo.disabled = false; oo.onclick = () => location.reload(); }
+  } catch (e) { console.error(e); if (window.UI && UI.recvFail) { UI.recvFail(/not found|gone|expired/i.test(e.message) ? 'gone' : 'wait'); return; } $('ocam').textContent = 'We couldn\'t open it just now.'; oo.textContent = e.message === 'not ready' ? 'Not quite ready. Try again in a minute' : /not found/.test(e.message) ? 'This has expired' : 'Try again'; oo.disabled = false; oo.onclick = () => location.reload(); }
 }
 // The new screens (ui/ui.js) drive the app through this handle. The old screens stay
 // in the page only because parts of the engine still write to them; they are never shown.
@@ -3992,6 +3994,8 @@ window.ENG = {
   get filmMode() { return filmMode; }, get voiceOn() { return voiceOn; }, setVoice(b) { window.SOUND = b; voiceOn = b && filmMode === 'self'; },
   openFilm, closeCam, makeTwin: (b, d) => { bgPrep = true; return makeTwin(b, d); }, sendCard, refreshCover, setHeight, summary,
   openTrim() { if (!ready || !video) return false; openEditor(); return true; },
+  setTrim(a, b) { if (!video) return; trim = { tin: Math.max(0, a), tout: Math.min(video.dur, b) }; stats = measure(trim.tin, trim.tout) || stats; trimLabel(); },
+  get framing() { return st.framing || null; }, set framing(f) { st.framing = f && (Math.abs(f.dx) > 0.005 || Math.abs(f.dy) > 0.005 || Math.abs(f.s - 1) > 0.005) ? f : null; },
   untrim() { if (!video) return; trim = { tin: 0, tout: video.dur }; summary(); },
   preview() { startBtn.click(); },
   open() { openEnvelope(); },

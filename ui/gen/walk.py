@@ -43,11 +43,14 @@ SRC2 = os.environ.get('WALKSRC', '/mnt/project-files/dottio-screens/walkthrough-
 s2 = open(SRC2, encoding='utf-8').read()
 secs2 = re.findall(r'<section class="step[^"]*" id="([^"]+)"><div class="phone"><div class="screen">(.*?)</div></div><div class="cap">', s2, re.S)
 SB = re.compile(r'<div style="position:absolute;left:0;right:0;top:0;height:50px;z-index:90;pointer-events:none;[^"]*">.*?</svg></div>', re.S)
+# Android pages draw their own status bar and gesture bar: the real phone has its own
+SBA = re.compile(r'<div style="position:absolute;left:0;right:0;top:0;height:34px;z-index:90;pointer-events:none;[^"]*">.*?</svg></div>', re.S)
+HBA = re.compile(r'<div style="position:absolute;left:50%;bottom:9px;width:108px;height:4px;[^"]*z-index:90"></div>')
 HB = re.compile(r'<div style="position:absolute;left:50%;bottom:8px;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:#[0-9A-Fa-f]+;z-index:90"></div>')
 out2 = {}
 for sid, h in secs2:
-    h = HB.sub('', SB.sub('', h.strip()))
-    h = re.sub(r'(src="|url\(["\']?)img/', r'\1ui/img/w/', h).replace('src="media/', 'src="ui/media/').replace('poster="media/', 'poster="ui/media/')
+    h = HBA.sub('', SBA.sub('', HB.sub('', SB.sub('', h.strip()))))
+    h = re.sub(r'(src="|href="|url\(["\']?)img/', r'\1ui/img/w/', h).replace('src="media/', 'src="ui/media/').replace('poster="media/', 'poster="ui/media/')
     h = re.sub(r'\?v=[A-Za-z0-9]+"', '"', h)
     # Sam (Dec 20): the one contact address for the app is hello@dottio.co.uk
     h = re.sub(r'[A-Za-z0-9._-]+@dott\.io\b', 'hello@dottio.co.uk', h)
