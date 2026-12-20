@@ -3,12 +3,12 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=153';
-import { WALK2 } from './walk2.js?v=153';
-import { openStage } from './stage.js?v=153';
+import { WALK, FR } from './walk.js?v=154';
+import { WALK2 } from './walk2.js?v=154';
+import { openStage } from './stage.js?v=154';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v153';
+const VER = 'v154';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -2015,17 +2015,40 @@ WIRE.framing = r => {
   let sib = c.nextElementSibling; while (sib) { sib.style.pointerEvents = 'none'; sib = sib.nextElementSibling; }
   const from = txtHas(r.querySelector('[style*="padding: 10px 6px 12px"]') || r, 'from '); if (from && !$('fname').value.trim()) from.textContent = 'from you';
   const x = c.getContext('2d'); let bg = null; loadImg('ui/img/w/glass-backdrop.jpg').then(i => { bg = i; draw(); });
-  const cs = E().cutStill;
+  const cs = E().cutStill; let liveCut = null, alive = true, lv = null;
   function draw() {
     const CW = c.width, CH = c.height; x.clearRect(0, 0, CW, CH);
     if (bg) { const k = Math.max(CW / bg.width, CH / bg.height); x.drawImage(bg, (CW - bg.width * k) / 2, (CH - bg.height * k) / 2, bg.width * k, bg.height * k); } else { x.fillStyle = '#E9E1E6'; x.fillRect(0, 0, CW, CH); }
     if (!cs) return;
-    const { c: im, bb } = cs, tall = bb.h / bb.w > 2.2, span = tall ? bb.h * 0.62 : bb.h, k = (CH * 0.96) / span, f = d.f;
+    const { bb } = cs, im = liveCut || cs.c, tall = bb.h / bb.w > 2.2, span = tall ? bb.h * 0.62 : bb.h, k = (CH * 0.96) / span, f = d.f;
     x.save(); x.translate(CW / 2 + f.dx * CW, CH / 2 + f.dy * CH); x.scale(f.s, f.s); x.translate(-CW / 2, -CH / 2);
     x.shadowColor = 'rgba(20,8,30,.28)'; x.shadowBlur = 14 * R; x.shadowOffsetY = 8 * R;
     x.drawImage(im, CW / 2 - (bb.x + bb.w / 2) * k, CH * 0.07 - bb.y * k, im.width * k, im.height * k); x.restore();
   }
   draw();
+  // the real cut-out video, looping inside the trimmed part, moving as they drag or pinch (and the same crop everywhere else)
+  if (cs && S.url) {
+    lv = document.createElement('video'); Object.assign(lv, { src: S.url, muted: true, loop: false, playsInline: true }); lv.setAttribute('playsinline', '');
+    const tmp = document.createElement('canvas'), mk = document.createElement('canvas'), mx = mk.getContext('2d'), tx = tmp.getContext('2d');
+    tmp.width = cs.c.width; tmp.height = cs.c.height; let lastF = null;
+    const a0 = (d.tin || 0), b0 = (d.tout || vidDur());
+    lv.onloadedmetadata = () => { lv.currentTime = a0; lv.play().catch(() => {}); };
+    const step = () => {
+      if (!alive || !r.isConnected) { try { lv.pause(); } catch {} return; }
+      if (lv.currentTime >= b0 - 0.03 || lv.ended) { lv.currentTime = a0; lv.play().catch(() => {}); }
+      const mm = lv.readyState >= 2 && E().maskAt(lv.currentTime);
+      if (mm) {
+        if (mm.f !== lastF) { lastF = mm.f; mk.width = mk.height = mm.MS; const id = mx.createImageData(mm.MS, mm.MS); for (let i = 0; i < mm.MS * mm.MS; i++) { id.data[i * 4 + 3] = mm.f.m[i]; } mx.putImageData(id, 0, 0); }
+        tx.globalCompositeOperation = 'source-over'; tx.clearRect(0, 0, tmp.width, tmp.height); tx.drawImage(lv, 0, 0, tmp.width, tmp.height);
+        tx.globalCompositeOperation = 'destination-in'; tx.drawImage(mk, 0, 0, tmp.width, tmp.height);
+        liveCut = tmp; draw();
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+    const stopLive = () => { alive = false; };
+    r.addEventListener('uiGone', stopLive);
+  }
   const clamp = () => { const f = d.f; f.s = Math.max(1, Math.min(1.8, f.s)); f.dx = Math.max(-0.3, Math.min(0.3, f.dx)); f.dy = Math.max(-0.3, Math.min(0.3, f.dy)); };
   const snap = () => { const f = d.f, from = { ...f }; const S0 = [1, 1.15, 1.3, 1.5].find(z => Math.abs(z - f.s) < 0.07); if (S0) f.s = S0; if (Math.abs(f.dx) < 0.04) f.dx = 0; if (Math.abs(f.dy) < 0.04) f.dy = 0;
     if (JSON.stringify(from) !== JSON.stringify(f)) { buzz(6); const to = { ...f }, t0 = performance.now(); const step = now => { const p = Math.min(1, (now - t0) / 220), e2 = 1 - Math.pow(1 - p, 3); f.dx = from.dx + (to.dx - from.dx) * e2; f.dy = from.dy + (to.dy - from.dy) * e2; f.s = from.s + (to.s - from.s) * e2; draw(); if (p < 1) requestAnimationFrame(step); else Object.assign(f, to); }; requestAnimationFrame(step); } };

@@ -5,7 +5,7 @@
 // Live parts in place of the walkthrough's pictures: Mum's camera behind everything and under the window's glass
 // (blueprint glass values, FIXED), the sender cut out by the engine in the window, the ring following the video,
 // the note written on from the sender's own words.
-import { WALK2 } from './walk2.js?v=153';
+import { WALK2 } from './walk2.js?v=154';
 
 const SD = 22;                         // the walkthrough's loop, in seconds
 const C_RING = 2 * Math.PI * 20.5;

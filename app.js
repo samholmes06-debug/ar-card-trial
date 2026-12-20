@@ -3990,7 +3990,7 @@ async function startRecv() {
 // in the page only because parts of the engine still write to them; they are never shown.
 window.ENG = {
   st, G, QS, FREE, OCC, GIFTS, AMTS, GIFT_FOR, PRICE, GIFT_FEE, money, HEAD,
-  get ready() { return ready; }, get trim() { return trim; }, get video() { return video; }, get stats() { return stats; },
+  get ready() { return ready; }, get trim() { return trim; }, get video() { return video; }, maskAt(t) { if (!frames.length) return null; let lo = 0, hi = frames.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (frames[m].t <= t + 0.02) lo = m; else hi = m - 1; } return { f: frames[lo], MS }; }, get stats() { return stats; },
   get coverURL() { return coverURL; }, get cutStill() { const c = cutNow(); const bb = c && bbOf(c); return c && bb ? { c, bb } : null; }, setCover(u) { coverURL = u || ''; customCover = !!u; $('rtsImg').src = coverURL; }, get giftCode() { return giftCode; }, get revBlob() { return revBlob; },
   get filmMode() { return filmMode; }, get voiceOn() { return voiceOn; }, setVoice(b) { window.SOUND = b; voiceOn = b && filmMode === 'self'; },
   openFilm, closeCam, makeTwin: (b, d) => { bgPrep = true; return makeTwin(b, d); }, sendCard, refreshCover, setHeight, summary,
