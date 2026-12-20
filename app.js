@@ -401,8 +401,18 @@ $('tsDone').onclick = tsClose; $('tsbg').onclick = () => { afterSign = null; tsC
 // Send: in the trial there's no server copy of the card yet, so this shares the video
 // itself through the phone's share sheet (WhatsApp first on most phones). The real app
 // sends a link that opens the card in their room.
-async function sendCard() {
-  if (!$('fname').value.trim()) { afterSign = sendCard; $('tsheet').hidden = false; setTimeout(() => $('fname').focus(), 350); return; }
+let sendVia = '';
+// WhatsApp send (Sam, Dec 20): opens WhatsApp's chat picker with the same words and link typed in. A browser can't tell if
+// WhatsApp is installed, so wa.me is tried and the ordinary share sheet is the fall-back.
+async function shareOut(text, url) {
+  if (sendVia === 'whatsapp') {
+    try { const w = window.open('https://wa.me/?text=' + encodeURIComponent(url ? text + ' ' + url : text), '_blank', 'noopener'); if (w) return; } catch {}
+  }
+  if (navigator.share) await navigator.share(url ? { text, url } : { text }); else { await navigator.clipboard.writeText(url || text); $('msg2').textContent = 'Link copied.'; }
+}
+async function sendCard(via) {
+  sendVia = via === 'whatsapp' ? 'whatsapp' : '';
+  if (!$('fname').value.trim()) { afterSign = () => sendCard(via); $('tsheet').hidden = false; setTimeout(() => $('fname').focus(), 350); return; }
   if (G.id) return sendGroup();
   // dottio: send a link that opens straight into the room (same server card as a group,
   // with one person). Falls back to sharing the video file if the server can't be reached.
@@ -415,7 +425,8 @@ async function sendCard() {
   const type = b.type || 'video/mp4', f = new File([b], 'message' + (/webm/.test(type) ? '.webm' : '.mp4'), { type });
   buzz(10);
   try {
-    if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], text });
+    if (sendVia === 'whatsapp') await shareOut(text);
+    else if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], text });
     else if (navigator.share) await navigator.share({ text });
     else saveBlob(b, 'message');
     showSent();
@@ -3722,7 +3733,7 @@ async function sendLink() {
   const hh = { mothersday: 'Happy Mother’s Day', fathersday: 'Happy Father’s Day', anniversary: 'Happy anniversary', getwell: 'Get well soon', bigbirthday: 'Happy birthday', toughweek: 'Thinking of you', treat: 'A little treat for you' }[st.occ] || h;
   const text = `${hh}${who ? ' ' + who : ''}! Open this when you have a minute x`;
   const url = `${APP_URL}?card=${G.id}`; buzz(10);
-  if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(url); $('msg2').textContent = 'Link copied.'; }
+  await shareOut(text, url);
   return true;
 }
 async function sendGroup() {
@@ -3730,7 +3741,7 @@ async function sendGroup() {
   const who = $('who').value.trim(), me = $('fname').value.trim(), h = HEAD[st.occ] || 'Hello';
   const others = Math.max(0, G.parts.length - 1), text = `${me || 'Someone'}${others ? ` and ${others} other${others > 1 ? 's' : ''}` : ''} sent you a ${FILM_W[st.occ] ? FILM_W[st.occ].trim() + ' ' : ''}message to say it in person. Open it when you've got a bit of floor space.`;
   const url = `${APP_URL}?card=${G.id}`; buzz(10);
-  try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(url); $('msg2').textContent = 'Link copied.'; } } catch (e) { if (!e || e.name !== 'AbortError') console.warn(e); }
+  try { await shareOut(text, url); } catch (e) { if (!e || e.name !== 'AbortError') console.warn(e); }
 }
 function groupNames(me) {
   const ns = (G.on && G.mem.length ? G.mem.map(m => m.name) : G.parts.map(p => p.name)).map((n, i) => n || (i ? 'a friend' : me || 'someone')).filter(Boolean);

@@ -3,12 +3,12 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=157';
-import { WALK2 } from './walk2.js?v=157';
-import { openStage } from './stage.js?v=157';
+import { WALK, FR } from './walk.js?v=158';
+import { WALK2 } from './walk2.js?v=158';
+import { openStage } from './stage.js?v=158';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v157';
+const VER = 'v158';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -1100,9 +1100,14 @@ function saveSent() {
   ST.add(e.st.occ); S.lastFree = !!S.freeUsing; if (S.freeUsing) { ST.used = ST.used + 1; S.freeUsing = false; }
 }
 WIRE.sent = r => {
+  // two buttons side by side (walkthrough 34): WhatsApp first, any other app second
+  const wa = qa(r, 'button').find(b => /on WhatsApp$/.test(b.getAttribute('aria-label') || '')), other = qa(r, 'button').find(b => /another way$/.test(b.getAttribute('aria-label') || ''));
+  const nm = words().W;
+  if (wa) { wa.setAttribute('aria-label', `Send to ${nm} on WhatsApp`); on(r, wa, async () => { S.sent = false; await E().sendCard('whatsapp'); }); }
+  if (other) { other.setAttribute('aria-label', `Send to ${nm} another way`); on(r, other, async () => { S.sent = false; await E().sendCard(); }); }
   const send = el(r, 'Send to ');
-  on(r, send, async () => { S.sent = false; await E().sendCard(); });
-  if (S.sent && send) send.lastChild.nodeValue = 'Send it again';
+  if (send && !wa) on(r, send, async () => { S.sent = false; await E().sendCard(); });
+  if (S.sent && send && !wa) send.lastChild.nodeValue = 'Send it again';
   on(r, 'Remind me', () => toast('Reminders come with the real app.'));
   on(r, 'Close', () => show('home'));
 };
