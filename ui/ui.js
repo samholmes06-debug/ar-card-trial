@@ -3,12 +3,12 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=155';
-import { WALK2 } from './walk2.js?v=155';
-import { openStage } from './stage.js?v=155';
+import { WALK, FR } from './walk.js?v=156';
+import { WALK2 } from './walk2.js?v=156';
+import { openStage } from './stage.js?v=156';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v155';
+const VER = 'v156';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -23,6 +23,20 @@ const stage = $('stage');
 // Fill the phone: scale to the screen's width and let the page grow to the screen's full
 // height (the mock-ups pin their buttons to the bottom, so they move down with it). Only a
 // screen shorter than the mock-up's shape scales down to fit and leaves thin side margins.
+// Touch targets (audit Dec 20): every tappable thing gets at least a 44 point reach, without changing how it looks.
+// A see-through pad around the small ones adds the missing reach (Apple 44 pt, Android 48 dp).
+function hitAreas(root) {
+  const f = fitOf(); if (!f || !root || !root.isConnected) return; const MIN = 44;
+  qa(root, 'button,a,[role=button],[role=tab],[role=radio],input:not([type=hidden])').forEach(e => {
+    if (e.dataset.hit || getComputedStyle(e).pointerEvents === 'none') return;
+    const r = e.getBoundingClientRect(); if (!r.width || !r.height) return;
+    const dx = Math.max(0, (MIN - r.width) / 2) / f.k, dy = Math.max(0, (MIN - r.height) / 2) / f.k; if (dx < 0.5 && dy < 0.5) return;
+    e.dataset.hit = '1'; if (e.tagName === 'INPUT') return;
+    if (getComputedStyle(e).position === 'static') e.style.position = 'relative';
+    if (getComputedStyle(e).overflow !== 'visible') e.style.overflow = 'visible';   // or the pad would be clipped
+    e.style.setProperty('--hx', -dx.toFixed(1) + 'px'); e.style.setProperty('--hy', -dy.toFixed(1) + 'px'); e.classList.add('uihit');
+  });
+}
 function fitOf() {
   const vv = window.visualViewport, w = (vv && vv.width) || innerWidth || document.documentElement.clientWidth, h = (vv && vv.height) || innerHeight || document.documentElement.clientHeight;
   if (!w || !h) return null;
@@ -217,7 +231,7 @@ function show(key) {
   fitText(root); fitPage(root); motion(root);
   stage.style.background = getComputedStyle(root).backgroundColor; barColour(stage.style.background);
   (WIRE[draw] || WIRE[key] || (() => {}))(root);
-  playBadges(root, key); androidBack(root);
+  playBadges(root, key); androidBack(root); requestAnimationFrame(() => hitAreas(root));
   if (!WALK2[key]) tidy(root, key);   // the walkthrough's own screens are already in the one style: leave them exactly as drawn
   if (key === 'welcome' || key === 'launch') verTag(root);
   return root;
