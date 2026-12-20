@@ -3,12 +3,12 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=142';
-import { WALK2 } from './walk2.js?v=142';
-import { openStage } from './stage.js?v=142';
+import { WALK, FR } from './walk.js?v=143';
+import { WALK2 } from './walk2.js?v=143';
+import { openStage } from './stage.js?v=143';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v142';
+const VER = 'v143';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -231,12 +231,8 @@ function tidy(root, key) {
 const PLAY_D = 'M8 5.5v13l10.5-6.5z';
 function playBadges(root, key) {
   const bs = qa(root, 'span').filter(x => x.querySelector(`path[d="${PLAY_D}"]`));
-  if (key === 'chat') { bs.forEach(b => b.remove()); return; }
-  // Mum's opening card (and the sender's preview of it): the walkthrough shows the play button; it opens the message
-  if (['prevopen', 'landing', 'whatis'].includes(key)) {
-    bs.forEach(b => { b.style.cursor = 'pointer'; b.style.pointerEvents = 'auto'; b.setAttribute('role', 'button'); b.setAttribute('aria-label', 'Open my message'); b.onclick = ev => { ev.stopPropagation(); const go = qa(root, 'button').find(x => T(x) === 'Open my message'); if (go) go.click(); }; });
-    return;
-  }
+  // Mum's opening card (and its copies behind What's dottio and the camera pop-up, and the sender's preview of it) has no play button: Open my message is the only thing to press
+  if (['prevopen', 'landing', 'whatis', 'rcam', 'chat'].includes(key)) { bs.forEach(b => b.remove()); return; }
   bs.forEach(b => { b.style.cursor = 'pointer'; b.style.pointerEvents = 'auto'; b.setAttribute('role', 'button'); b.setAttribute('aria-label', 'Play your message'); b.onclick = ev => { ev.stopPropagation(); playClip(); }; });
 }
 function playClip() {
