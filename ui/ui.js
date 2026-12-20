@@ -3,10 +3,12 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=104';
+import { WALK, FR } from './walk.js?v=140';
+import { WALK2 } from './walk2.js?v=140';
+import { openStage } from './stage.js?v=140';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v139';
+const VER = 'v140';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -62,8 +64,10 @@ function skin(html, key) {
     return open + decoSlice(f, +w, +h) + '</svg>';
   });
 }
+// screens already moved over to the current walkthrough (Dec 20): drawn from WALK2, everything else still from the Dec 18 set
+const W2 = new Set(['landing', 'rcam', 'whatis', 'thanks', 'prevopen']);
 function mount(host, key) {
-  const wk = WALK[key];
+  const wk = W2.has(key) ? WALK2[key] : WALK[key];
   host.innerHTML = `<div class="art${wk ? ' w' : ''}">${wk ? skin(wk, key) : SCREENS[key]}</div>`;
   const art = host.firstElementChild, root = art.firstElementChild;
   root.dataset.key = key;
@@ -189,6 +193,7 @@ function show(key) {
   measureText(root);
   fill(root);
   photos(root, 'still');
+  stdPic(root);
   fitText(root); fitPage(root); motion(root);
   stage.style.background = getComputedStyle(root).backgroundColor; barColour(stage.style.background);
   (WIRE[key] || (() => {}))(root);
@@ -226,7 +231,12 @@ function tidy(root, key) {
 const PLAY_D = 'M8 5.5v13l10.5-6.5z';
 function playBadges(root, key) {
   const bs = qa(root, 'span').filter(x => x.querySelector(`path[d="${PLAY_D}"]`));
-  if (['prevopen', 'landing', 'chat'].includes(key)) { bs.forEach(b => b.remove()); return; }
+  if (key === 'chat') { bs.forEach(b => b.remove()); return; }
+  // Mum's opening card (and the sender's preview of it): the walkthrough shows the play button; it opens the message
+  if (['prevopen', 'landing', 'whatis'].includes(key)) {
+    bs.forEach(b => { b.style.cursor = 'pointer'; b.style.pointerEvents = 'auto'; b.setAttribute('role', 'button'); b.setAttribute('aria-label', 'Open my message'); b.onclick = ev => { ev.stopPropagation(); const go = qa(root, 'button').find(x => T(x) === 'Open my message'); if (go) go.click(); }; });
+    return;
+  }
   bs.forEach(b => { b.style.cursor = 'pointer'; b.style.pointerEvents = 'auto'; b.setAttribute('role', 'button'); b.setAttribute('aria-label', 'Play your message'); b.onclick = ev => { ev.stopPropagation(); playClip(); }; });
 }
 function playClip() {
@@ -648,7 +658,7 @@ let revV = null;
 function stopRevVideo() { if (revV) { revV.pause(); revV = null; } }
 UI.review = (blob, dur, mirror) => {
   camReset();
-  S.blob = blob; S.dur = dur || 0; S.mirror = !!mirror; S.prep = 'busy'; S.prepErr = ''; S.still = ''; S.askedSize = false; S.cover = ''; S.sent = false;
+  S.blob = blob; S.dur = dur || 0; S.mirror = !!mirror; S.prep = 'busy'; S.prepErr = ''; S.still = ''; S.askedSize = false; S.cover = ''; S.std = ''; S.sent = false;
   E().setCover('');
   E().makeTwin(blob, dur);
   if (S.url) URL.revokeObjectURL(S.url);
@@ -853,28 +863,9 @@ function decoMarkup(f, w, h) {
 }
 const loadImg = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 // the card as a picture (what shows in the chat and on Mum's first screen)
+// the picture Mum's card shows (and the chat link): the standard picture, not a drawing of the card (blueprint, screen 62)
 async function makeCoverCard() {
-  const f = frOf(S.fr), w = words(), K = 2, W = CARD.w * K, H = CARD.h * K;
-  try { await Promise.all([document.fonts.load("800 38px 'Bricolage Grotesque'"), document.fonts.load("500 28px 'DM Sans'")]); } catch {}
-  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  x.fillStyle = '#FFFCF8'; x.fillRect(0, 0, W, H);
-  const rr = (X, Y, A, B, R) => { x.beginPath(); x.roundRect(X * K, Y * K, A * K, B * K, R * K); };
-  rr(0, 0, CARD.w, CARD.h, 28); x.fillStyle = f.bg; x.fill(); x.save(); rr(0, 0, CARD.w, CARD.h, 28); x.clip();
-  const deco = decoMarkup(f, CARD.w, CARD.h);
-  if (deco) { const im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${CARD.w} ${CARD.h}">${deco}</svg>`)); if (im) x.drawImage(im, 0, 0, W, H); }
-  x.restore();
-  const [px, py, pw, ph] = CARD.photo; rr(px, py, pw, ph, 18); x.fillStyle = '#2B1A3A'; x.fill();
-  const still = S.still && await loadImg(S.still);
-  if (still) { x.save(); rr(px, py, pw, ph, 18); x.clip(); const s = Math.max(pw * K / still.width, ph * K / still.height), dx = (pw * K - still.width * s) * 0.5, dy = (ph * K - still.height * s) * 0.3; x.drawImage(still, px * K + dx, py * K + dy, still.width * s, still.height * s); x.restore(); }
-  x.beginPath(); x.arc((px + pw / 2) * K, (py + ph / 2) * K, 29 * K, 0, 7); x.fillStyle = 'rgba(255,255,255,.92)'; x.fill();
-  x.beginPath(); const cx = (px + pw / 2) * K + 2 * K, cy = (py + ph / 2) * K; x.moveTo(cx - 7 * K, cy - 10 * K); x.lineTo(cx + 10 * K, cy); x.lineTo(cx - 7 * K, cy + 10 * K); x.closePath(); x.fillStyle = '#2B1A3A'; x.fill();
-  const capY = (py + ph) * K, title = S.head || `${w.head}, ${w.W}`;
-  x.fillStyle = '#2B1A3A'; x.textBaseline = 'alphabetic';
-  let fs = 19 * K; x.font = `800 ${fs}px 'Bricolage Grotesque', sans-serif`;
-  const maxw = (CARD.w - 24 - 16) * K; while (x.measureText(title).width > maxw && fs > 12 * K) { fs -= K; x.font = `800 ${fs}px 'Bricolage Grotesque', sans-serif`; }
-  const mid = capY + (CARD.cap * K) / 2; x.fillText(title, (px + 8) * K, mid - 2 * K);
-  x.font = `500 ${14 * K}px 'DM Sans', sans-serif`; x.fillStyle = f.sub; x.fillText(`from ${w.M}`, (px + 8) * K, mid + 18 * K);
-  const url = c.toDataURL('image/jpeg', 0.88); S.cover = url; E().setCover(url); return url;
+  const url = await makeStandard(); S.std = url; S.cover = url; E().setCover(url); return url;
 }
 WIRE.frame = r => {
   const e = E(), track = r.querySelector('.wTrack'); if (!track) return;
@@ -1126,10 +1117,8 @@ up.onchange = () => { const f = up.files[0]; up.value = ''; if (f) UI.review(f, 
 
 // ---------- the preview of what Mum sees ----------
 WIRE.prevopen = r => {
-  on(r, 'Open my message', () => preview());
-  on(r, 'Watch without the camera', () => { if (S.prep === 'fail') return errSheet(S.prepErr); if (!E().ready) return toast('Getting it ready. One moment…', 3000); S.mode = 'preview'; S.back = 'ready'; watch(); });
-  const x = document.createElement('button'); x.type = 'button'; x.className = 'uiback'; x.setAttribute('aria-label', 'Back'); x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
-  x.style.top = '112px'; x.onclick = () => { S.mode = 'send'; show('ready'); }; r.append(x);
+  on(r, 'Open my message', () => { try { const v = E().video; if (v && v.paused) { v.muted = false; const p = v.play(); if (p) p.then(() => v.pause()).catch(() => {}); } } catch {} preview(); });
+  on(r, 'What’s dottio?', () => show('whatis'));
 };
 WIRE.prevend = r => {
   on(r, 'Looks good, back to send', () => { S.mode = 'send'; show('ready'); });
@@ -1139,42 +1128,92 @@ WIRE.prevend = r => {
 };
 
 // ---------- receiving ----------
+// ---- Mum's side, from the current walkthrough (screens 62 to 67)
+// the standard picture (blueprint, screen 62): the sender cut out over one standard living room with exactly the AR glass
+function stdPic(root) {
+  const im = root.querySelector('img[src*="framed-glass.jpg"]'); if (!im) return;
+  const u = S.mode === 'recv' ? E().coverURL : (S.std || E().coverURL);
+  if (u) im.src = u;
+}
+async function makeStandard() {
+  const e = E(), W = 660, H = 857;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  const bg = await loadImg('ui/img/w/glass-backdrop.jpg'); if (bg) x.drawImage(bg, 0, 0, W, H); else { x.fillStyle = '#E9E1E6'; x.fillRect(0, 0, W, H); }
+  const cs = e.cutStill;
+  if (cs) {
+    // the same framing as the stage: head near the top (7%), cut about mid-thigh, never at a joint
+    const { c: im, bb } = cs; const tall = bb.h / bb.w > 2.2, span = tall ? bb.h * 0.62 : bb.h;
+    const k = (H * 0.96) / span, dw = im.width * k, cx = (bb.x + bb.w / 2) * k;
+    x.save(); x.shadowColor = 'rgba(20,8,30,.28)'; x.shadowBlur = 14 * 2.2; x.shadowOffsetY = 8 * 2.2;
+    x.drawImage(im, W / 2 - cx, H * 0.07 - bb.y * k, dw, im.height * k); x.restore();
+  } else if (S.still) { const st = await loadImg(S.still); if (st) { const k = Math.max(W / st.width, H / st.height); x.drawImage(st, (W - st.width * k) / 2, (H - st.height * k) * 0.3, st.width * k, st.height * k); } }
+  return c.toDataURL('image/jpeg', 0.88);
+}
+// Mum's arrival card (62): Open my message asks for the camera in our own pop-up first (64)
 WIRE.landing = r => {
-  // Mum's first screen: the card the sender chose, as a picture
-  const card = qa(r, 'div').find(x => x.style.width === '290px' && x.style.height === '420px');
-  const cv = E().coverURL;
-  if (card && cv && S.mode === 'recv') { card.innerHTML = ''; card.style.padding = '0'; card.style.background = 'transparent'; card.style.display = 'block'; const im = new Image(); im.src = cv; im.alt = ''; im.style.cssText = 'width:100%;height:100%;display:block;border-radius:28px'; card.append(im); }
   const go = el(r, 'Open my message');
-  if (S.recvLoading) { go.disabled = true; go.lastChild.nodeValue = S.recvMsg || 'Getting it ready…'; go.style.opacity = '.6'; }
-  on(r, go, () => { if (S.recvLoading) { if (S.recvMsg) location.reload(); return; } stage.hidden = true; E().open(); });
-  on(r, 'Watch without the camera', () => watch());
+  if (S.recvLoading && go) { go.disabled = true; go.lastChild.nodeValue = S.recvMsg || 'Getting it ready…'; go.style.opacity = '.6'; }
+  on(r, go, () => { if (S.recvLoading) { if (S.recvMsg) location.reload(); return; } show('rcam'); });
+  on(r, 'What’s dottio?', () => show('whatis'));
 };
-UI.recvOpen = () => { S.recvLoading = false; if (S.mode === 'preview') { stage.hidden = true; E().open(); return; } S.fr = E().st.fr || 'blossom'; show('landing'); };
-UI.noAR = () => { winView('noar'); };
-UI.noSpace = () => { winView('space'); };
+WIRE.whatis = r => {
+  qa(r, 'button').filter(b => T(b) === 'Open my message').forEach(b => on(r, b, () => S.mode === 'preview' ? preview() : show('rcam')));
+  // tapping outside the sheet goes back to the card
+  const dim = qa(r, 'div').find(d => /rgba\(43, ?26, ?58, ?\.55\)/.test(d.getAttribute('style') || ''));
+  if (dim) { dim.style.cursor = 'pointer'; dim.onclick = () => show(S.mode === 'preview' ? 'prevopen' : 'landing'); }
+};
+WIRE.rcam = r => {
+  // the card under the pop-up is only a picture now
+  qa(r, 'button, a').forEach(b => { if (!b.closest('.wPop')) { b.style.pointerEvents = 'none'; b.tabIndex = -1; } });
+  on(r, 'Sounds good', () => recvStage(true));
+  on(r, 'No camera? Watch on a backdrop', () => recvStage(false));
+};
+let lastCam = true;
+// open the stage. The tap that got us here unlocks sound, and (iPhone) asks for motion in the same go, for the tilt
+function recvStage(cam, mode = S.mode === 'preview' ? 'preview' : 'recv') {
+  const e = E();
+  try { const v = e.video; if (v && v.paused) { v.muted = false; const p = v.play(); if (p) p.then(() => { v.pause(); }).catch(() => {}); } } catch {}
+  try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => {}); } catch {}
+  (async () => {
+    let stream = null;
+    if (cam) { try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); } catch (err) { console.warn('camera', err); } }
+    lastCam = !!stream;
+    if (!e.win.can) { if (stream) stream.getTracks().forEach(t => t.stop()); toast('Still getting it ready. Try again in a moment.', 3000); return; }
+    stage.hidden = true; arStop(); $('ov').style.display = 'none'; barColour('#2B1A3A');
+    const w = words();
+    openStage({
+      E: e, w, fr: frOf(S.fr), mode, cam: !!stream, stream, buzz, toast, android,
+      code: e.giftCode, useBy: useBy(false),
+      fill: root => { fill(root); if (S.head) { const t = txt(root, `${w.head}, ${w.W}`); if (t) t.textContent = S.head; } },
+      onExit: why => {
+        if (why === 'prev-send') { S.mode = 'send'; show('ready'); return; }
+        if (why === 'prev-film') { S.mode = 'send'; openCamera(); return; }
+        if (why === 'fail') { toast('This phone couldn’t play it here. Try again.', 3500); show(S.mode === 'preview' ? 'ready' : 'landing'); return; }
+        if (why === 'close') { show(S.mode === 'preview' ? 'ready' : 'landing'); return; }
+        show('thanks');
+      },
+    });
+  })();
+}
+UI.recvOpen = () => { S.recvLoading = false; if (S.mode === 'preview') { recvStage(true, 'preview'); return; } S.fr = E().st.fr || 'blossom'; show('landing'); };
+UI.noAR = () => { recvStage(lastCam); };
+UI.noSpace = () => { recvStage(lastCam); };
 UI.arEnded = () => { winKill(); arStop(); if (S.watchNext) { S.watchNext = false; watch(); return; } if (S.mode === 'preview') { show('prevend'); return; } show('landing'); };
 UI.thanks = () => { WV = null; arStop(); clearInterval(S.wt); const wv = $('watch'); wv.hidden = true; wv.querySelectorAll('.uihost').forEach(h => h.remove()); if (S.mode === 'preview') show('prevend'); else show('thanks'); };
+// "That was from Sam" (67): the gift is one quiet row; See my gift reopens the sheet
 WIRE.thanks = r => {
   const w = words(), e = E();
-  if (!w.has) {
-    const c = el(r, 'Copy'); let n = c; while (n && n.parentElement && !(n.style.borderRadius && n.querySelector('button') && n.offsetHeight > 120)) n = n.parentElement;
-    const card = c && c.closest('div[style*="border-radius"]'); const up = card && card.parentElement && /border-radius/.test(card.parentElement.getAttribute('style') || '') ? card.parentElement : card; if (up) up.style.display = 'none';
-    ['Add to wallet', 'Where to use it'].forEach(t => { const b = el(r, t); if (b) b.style.display = 'none'; });
-  }
-  if (w.has) {
-    // same two actions as the gift sheet (Wallet + Email), never "show at the till"
-    const line = qa(r, 'span, div').find(x => x.childElementCount === 0 && /^Show this at the till/.test(T(x))); if (line) line.textContent = `Works at lots of ${w.gw[1]}`;
-    const wal = el(r, 'Add to wallet'); if (wal && wal.lastChild) wal.lastChild.nodeValue = android ? 'Add to Google Wallet' : 'Add to Apple Wallet'; [wal, el(r, 'Where to use it')].forEach(b => { if (b) { b.style.flex = '1 1 auto'; b.style.padding = '0 12px'; b.style.whiteSpace = 'nowrap'; b.style.gap = '6px'; } });
-    // the gift sheet's Email button has no icon either, so this one doesn't
-    const wh = el(r, 'Where to use it'); if (wh) { const ic = wh.querySelector('svg'); if (ic) ic.remove(); wh.lastChild.nodeValue = 'Email it to me'; wh.setAttribute('aria-label', 'Email it to me'); wh.onclick = () => { buzz(); toast('Emailing the gift comes later.'); }; }
-    if (wal) wal.onclick = () => { buzz(); toast('Adding to your wallet comes later.'); };
-  }
-  on(r, 'Copy', () => { navigator.clipboard && navigator.clipboard.writeText(e.giftCode || ''); toast('Code copied'); });
+  const row = qa(r, 'span').find(x => /^Your .* gift$/.test(T(x)));
+  const box = row && row.closest('div[style*="border-radius"]');
+  if (!w.has && box) box.remove();
+  const useEl = qa(r, 'span').find(x => /^Saved\. Use by /.test(T(x))); if (useEl) useEl.textContent = 'Saved. Use by ' + useBy(false);
+  const see = qa(r, 'span, button').find(x => T(x) === 'See my gift' && x.childElementCount === 0);
+  if (see) { see.setAttribute('role', 'button'); see.tabIndex = 0; see.style.cursor = 'pointer'; see.style.pointerEvents = 'auto';
+    see.onclick = () => { buzz(); stage.hidden = true; openStage({ E: e, w, fr: frOf(S.fr), mode: 'sheet', cam: false, stream: null, buzz, toast, android, code: e.giftCode, useBy: useBy(false), fill: root => fill(root), onExit: () => show('thanks') }); }; }
   on(r, 'Say thank you', () => show('saythanks'));
   on(r, 'Save the video', () => { const b = $('tSave'); if (b && !b.hidden) b.click(); else { const src = e.video && e.video.src; if (!src) return toast('Nothing to save yet.'); const a = Object.assign(document.createElement('a'), { href: src, download: 'dottio.webm' }); a.click(); } });
-  on(r, 'Watch again', () => watch());
-  on(r, 'Send one back', () => { location.href = location.pathname + '?v=' + VER.slice(1) + (FREE ? '&free=1' : ''); });
-  on(r, 'Close', () => show('landing'));
+  on(r, 'Watch again', () => recvStage(lastCam, 'again'));
+  const x = qa(r, 'button').find(b => !T(b)); if (x) { x.setAttribute('aria-label', 'Close'); x.onclick = () => { buzz(); show('landing'); }; }
 };
 WIRE.saythanks = r => {
   const w = words();

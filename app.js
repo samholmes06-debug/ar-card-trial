@@ -2767,7 +2767,9 @@ async function startWindow(o) {
   const cv = renderer.domElement; cv.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
   o.host.appendChild(cv);
   // waist up: a little room above the head, cut at about the belly button
-  const top = h * 1.07, bot = h * 0.5, fov = 30;
+  // a clip filmed waist up (the person runs off the bottom of the video) fills the window head to the cut, edge hidden
+  const cutOff = stats && stats.bot > 0.95;
+  const top = h * 1.07, bot = cutOff ? -h * 0.01 : h * 0.5, fov = 30;
   camera.fov = fov; camera.aspect = W / H; camera.near = 0.05; camera.updateProjectionMatrix();
   const d = (top - bot) / 2 / Math.tan(fov / 2 * Math.PI / 180);
   camera.position.set(0, (top + bot) / 2, d); camera.lookAt(0, (top + bot) / 2, 0);
@@ -3982,7 +3984,7 @@ async function startRecv() {
 window.ENG = {
   st, G, QS, FREE, OCC, GIFTS, AMTS, GIFT_FOR, PRICE, GIFT_FEE, money, HEAD,
   get ready() { return ready; }, get trim() { return trim; }, get video() { return video; }, get stats() { return stats; },
-  get coverURL() { return coverURL; }, setCover(u) { coverURL = u || ''; customCover = !!u; $('rtsImg').src = coverURL; }, get giftCode() { return giftCode; }, get revBlob() { return revBlob; },
+  get coverURL() { return coverURL; }, get cutStill() { const c = cutNow(); const bb = c && bbOf(c); return c && bb ? { c, bb } : null; }, setCover(u) { coverURL = u || ''; customCover = !!u; $('rtsImg').src = coverURL; }, get giftCode() { return giftCode; }, get revBlob() { return revBlob; },
   get filmMode() { return filmMode; }, get voiceOn() { return voiceOn; }, setVoice(b) { window.SOUND = b; voiceOn = b && filmMode === 'self'; },
   openFilm, closeCam, makeTwin: (b, d) => { bgPrep = true; return makeTwin(b, d); }, sendCard, refreshCover, setHeight, summary,
   openTrim() { if (!ready || !video) return false; openEditor(); return true; },
