@@ -247,11 +247,11 @@ export function openStage(o) {
     if (state === 'ready' && typeof paintReady === 'function') paintReady();
     chip.style.display = off && !myMute && o.mode !== 'sheet' && state !== 'gift' && state !== 'ready' ? 'block' : 'none';
   };
-  chip.onclick = ev => { ev.stopPropagation(); buzz(6); e.win.unlock(); paintSound(); };
-  if (bSound) bSound.onclick = ev => { ev.stopPropagation(); buzz(6); e.win.unlock(); myMute = !e.win.muted; e.win.setMuted(myMute); paintSound(); };
+  chip.onclick = ev => { ev.stopPropagation(); buzz(6); e.win.wake(); paintSound(); };   // the sound controls only change the sound: never pause, play or restart
+  if (bSound) bSound.onclick = ev => { ev.stopPropagation(); buzz(6); e.win.wake(); myMute = !e.win.muted; e.win.setMuted(myMute); paintSound(); };
   if (bClose) bClose.onclick = ev => { ev.stopPropagation(); buzz(8); exit('close'); };
   // the phone holds sound back until a touch: any tap on the stage wakes it
-  host.addEventListener('pointerdown', () => { if (!myMute) { e.win.unlock(); paintSound(); } }, { passive: true });
+  host.addEventListener('pointerdown', () => { if (!myMute) { e.win.wake(); paintSound(); } }, { passive: true });
 
   // ---- the ring: the one control (pause, play, replay at the end)
   const ringC = inner.querySelector('.xBRing');
@@ -266,7 +266,7 @@ export function openStage(o) {
     ringBox.onclick = ev => { ev.stopPropagation(); ringTap(); };
   }
   // "Ready when you are": one white pill on the held picture; tapping it, or anywhere on the frame, starts the message
-  const rdy = inner.querySelector('.xBReady'), pill = rdy && rdy.querySelector('[role=button]'), tint = inner.querySelector('.xBPaused');
+  const pill = inner.querySelector('.xBReady button'), rdy = pill && pill.closest('.xBReady'), tint = inner.querySelector('.xBPaused');
   const pillWords = () => myMute ? 'Turn your sound up' : 'Play Sam’s message';
   const paintReady = () => {
     if (!pill) return; const t = [...pill.childNodes].reverse().find(n => n.nodeType === 3); const w = pillWords();
@@ -275,9 +275,10 @@ export function openStage(o) {
   async function startReady() {
     if (state !== 'ready') return;
     if (myMute) { buzz(6); myMute = false; e.win.setMuted(false); paintSound(); paintReady(); return; }   // sound first: the pill turns into Play
-    buzz(6); e.win.unlock(); e.win.replay(); state = 'playing'; ringBox.setAttribute('aria-label', 'Pause');
+    buzz(6); e.win.unlock(); e.win.replay(); state = 'playing'; ringBox.setAttribute('aria-label', 'Pause'); ringBox.style.pointerEvents = '';
+    if (rdy) rdy.style.pointerEvents = 'none'; if (pill) pill.style.pointerEvents = 'none';   // it sits where See my gift comes later: never in its way
     paintSound(); setTimeout(paintSound, 600); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
-    await play(['xBReady', 'xBIcPause', 'xBIcPlay', 'xBPaused'], 3.35, 3.8);
+    await play(['xBReady', 'xBRingW', 'xBIcPause', 'xBIcPlay', 'xBPaused'], 3.2, 3.8);   // the button leaves, the ring pops in
   }
   [pill, tint].forEach(n => { if (n) { n.style.cursor = 'pointer'; n.addEventListener('click', ev => { ev.stopPropagation(); startReady(); }); } });
   if (pill) { pill.tabIndex = 0; pill.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); startReady(); } }); }
@@ -356,15 +357,17 @@ export function openStage(o) {
     if (ringBox) ringBox.style.pointerEvents = 'none';
     setTimeout(() => { if (host.isConnected) buzz([12, 50, 18]); }, (12.4 - 11.2) * 1000);   // card pops out: a success tap
     // See my gift works as soon as it has risen into place (15.6 s on the walkthrough's loop)
-    setTimeout(() => { if (state === 'opening') state = 'card'; }, (15.6 - 11.2) * 1000);
+    setTimeout(() => { if (state === 'opening') { state = 'card'; giftBtnOn(); } }, (15.6 - 11.2) * 1000);
     const names = ['xBEnv', 'xBEnvTxt', 'xBFlapF', 'xBFlapB', 'xBInCard', 'xBCard', 'xBDark', 'xBVeil', 'xBBack', 'xBBtn', 'xBLetters', 'xBNote'];
     // the walkthrough holds the button's press at 17.0; a long note just holds a little longer before it
     // everything stops where the walkthrough holds (17.0, just before the button's press); a long note keeps writing
     const p1 = play(names.filter(n => n !== 'xBLetters'), 11.2, 17.0);
     const p2 = play(['xBLetters'], 11.2, HOLD);
-    await p1; if (state === 'opening') state = 'card'; await p2;
+    await p1; if (state === 'opening') { state = 'card'; giftBtnOn(); } await p2;
     if (btn && state === 'card') btn.focus({ preventScroll: true });
   }
+  if (btn) btn.style.pointerEvents = 'none';   // See my gift sits where Play does: it only takes taps once the gift card is up
+  const giftBtnOn = () => { if (btn) btn.style.pointerEvents = ''; };
   if (btn) btn.onclick = async ev => {
     ev.stopPropagation(); if (state !== 'card') return;
     state = 'gift'; buzz(8); paintSound(); e.win.hush(true);
@@ -437,7 +440,7 @@ export function openStage(o) {
     // the gift sheet again, from "That was from Sam"
     Object.values(anims).flat().forEach(a => { a.currentTime = 17.0 * 1000; });
     (anims.xBLetters || []).forEach(a => { a.currentTime = a.effect.getTiming().duration; });
-    set(['xBCover'], 1.0); set(['xBIn'], 1.25); set(['xBEnv'], 13.2); set(['xBEnvTxt'], 12.0);
+    set(['xBCover'], 1.0); set(['xBIn'], 1.25); set(['xBEnv'], 13.2); set(['xBEnvTxt'], 12.0); set(['xBRingW'], 4.0); if (rdy) rdy.remove();
     state = 'gift';
     play(['xBBtn', 'xBNote', 'xBCard', 'xBSheet', 'xBDim', 'xBTop'], 17.0, 18.4);
     return { exit, host };
@@ -464,12 +467,13 @@ export function openStage(o) {
     const v0 = e.video; if (v0) { v0.pause(); v0.currentTime = e.trim.tin; }
     await intro; if (!host.isConnected) return;
     if (o.mode === 'again' || o.mode === 'sheet') {
-      e.win.replay(); state = 'playing';
+      set(['xBRingW'], 4.0); e.win.replay(); state = 'playing'; if (rdy) rdy.remove();
       paintSound(); setTimeout(paintSound, 600);
       raf = requestAnimationFrame(tick);
     } else {
       // "Ready when you are": held on the first picture, no sound, no movement; the message starts only when she taps the ring
-      state = 'ready'; e.win.hush(true); if (ringBox) ringBox.setAttribute('aria-label', 'Play');
+      state = 'ready'; e.win.hush(true); if (ringBox) ringBox.style.pointerEvents = 'none';   // the ring stays hidden until the message starts
+      if (ringBox) ringBox.setAttribute('aria-label', 'Play');
       paintSound();
       paintReady(); await play(['xBReady', 'xBIcPlay', 'xBPaused'], 1.0, 1.7);
       // after about 4 s with no tap: one soft nudge, once, never with Reduce Motion
