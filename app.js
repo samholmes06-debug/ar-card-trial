@@ -713,9 +713,16 @@ for (const id of ['pick', 'proPick']) $(id).addEventListener('change', e => {
 // The full-quality cut-out runs on the server in the background. Meanwhile the quick
 // on-phone cut-out gets you straight into Decorate, and the full one swaps in when it lands.
 const bg = { tok: 0, state: 'idle', p: 0, file: null };
+// Cut-out cost rule (Sam, 21 Dec): small previews use the free on-phone cut-out. The paid cut-out runs once per take,
+// only when the sender taps Preview it first or Pay. Edits to a take reuse it; only a new take needs a new one.
+let paidBlob = null, paidTok = 0;
+function startPaid() {
+  if (!CUTOUT_SERVER || !paidBlob || paidTok === twinJob) return;
+  paidTok = twinJob; bgCutout(paidBlob, twinJob);
+}
 async function makeTwin(blob, knownDur) {
-  const tok = ++twinJob; srcOriginal = null; bg.file = null;
-  if (CUTOUT_SERVER) bgCutout(blob, tok); else bgUI('idle');
+  const tok = ++twinJob; srcOriginal = null; bg.file = null; paidBlob = blob; paidTok = 0; bg.state = 'idle';
+  bgUI('idle');
   await prepare(blob, knownDur);
 }
 async function bgCutout(blob, tok) {
@@ -4002,7 +4009,7 @@ async function startRecv() {
 window.ENG = {
   st, G, QS, FREE, OCC, GIFTS, AMTS, GIFT_FOR, PRICE, GIFT_FEE, money, HEAD,
   get ready() { return ready; }, get trim() { return trim; }, get video() { return video; }, maskAt(t) { if (!frames.length) return null; let lo = 0, hi = frames.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (frames[m].t <= t + 0.02) lo = m; else hi = m - 1; } return { f: frames[lo], MS }; }, get stats() { return stats; },
-  get coverURL() { return coverURL; }, get cutStill() { const c = cutNow(); const bb = c && bbOf(c); return c && bb ? { c, bb } : null; }, setCover(u) { coverURL = u || ''; customCover = !!u; $('rtsImg').src = coverURL; }, get giftCode() { return giftCode; }, get revBlob() { return revBlob; },
+  startPaid() { startPaid(); }, get coverURL() { return coverURL; }, get cutStill() { const c = cutNow(); const bb = c && bbOf(c); return c && bb ? { c, bb } : null; }, setCover(u) { coverURL = u || ''; customCover = !!u; $('rtsImg').src = coverURL; }, get giftCode() { return giftCode; }, get revBlob() { return revBlob; },
   get filmMode() { return filmMode; }, get voiceOn() { return voiceOn; }, setVoice(b) { window.SOUND = b; voiceOn = b && filmMode === 'self'; },
   openFilm, closeCam, makeTwin: (b, d) => { bgPrep = true; return makeTwin(b, d); }, sendCard, refreshCover, setHeight, summary,
   openTrim() { if (!ready || !video) return false; openEditor(); return true; },

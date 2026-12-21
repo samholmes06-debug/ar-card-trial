@@ -2,13 +2,13 @@
 // (ui/screens.js, made by ui/gen/build.py). This file only puts in the real names, numbers
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
-import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=166';
-import { WALK2 } from './walk2.js?v=166';
-import { openStage } from './stage.js?v=166';
+import { SCREENS } from './screens.js?v=167';
+import { WALK, FR } from './walk.js?v=167';
+import { WALK2 } from './walk2.js?v=167';
+import { openStage } from './stage.js?v=167';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v166';
+const VER = 'v167';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -850,6 +850,8 @@ UI.prepDone = (ok, err) => {
   const making = S.key === 'making' || S.key === 'making0';
   if (!ok && making && /server|fetch|network|timed? ?out|upload/i.test(String(err || ''))) { show('upfail'); return; }
   if (!ok) { if (!making && S.key !== 'review') toast('Your video needs another go'); if (S.key === 'review' || making) { if (making) show('review'); errSheet(S.prepErr); } return; }
+  // auto framing: as soon as the take is ready the standard cut-out is framed and cut, so every later screen has it
+  makeCoverCard().then(() => { const r0 = stage.querySelector('[data-key]'); if (r0 && ['saved', 'ready', 'signin', 'pay', 'sent'].includes(S.key)) stdPic(r0); else if (S.key === 'frame') redraw(); }).catch(() => {});
   if (making) magicDone();
   if (S.editWait && S.key === 'review') { const t = S.editWait; S.editWait = null; openEdit(t); }
   else reviewNote();
@@ -1038,7 +1040,7 @@ WIRE.frame = r => {
 WIRE.ready = r => {
   const w = words(), e = E();
   on(r, 'Back', () => show('frame'));
-  on(r, 'Preview it first', () => show('prevopen'));
+  on(r, 'Preview it first', () => { E().startPaid(); show('prevopen'); });
   const pay = el(r, 'Pay ');
   if (pay) { pay.lastChild.nodeValue = `Pay ${money((w.has ? w.amtN : 0) + e.GIFT_FEE)}`.replace(/^Pay /, 'Pay '); on(r, pay, () => toPay()); }
   const q = txtHas(r, '“Go and treat yourself x”'); if (q) q.textContent = w.note ? `“${w.note}”` : 'No note added';
@@ -1121,7 +1123,7 @@ WIRE.pay = r => {
   if (pay && android) pay.innerHTML = 'Pay with Google Pay';
   const card = txtHas(r, 'Apple Pay, Visa'); if (card && android) card.textContent = card.textContent.replace('Apple Pay', 'Google Pay');
   const me = $('fname').value.trim() || 'you'; swapText(r, [[/Signed in as \S+/, `Signed in as ${me}`]]); const av = qa(r, 'span').find(x => T(x) === 'S' && !x.children.length); if (av) av.textContent = me[0].toUpperCase();
-  on(r, pay, () => { buzz([10, 40, 10]); S.freeUsing = r.dataset.key === 'ly3_pay'; show(w.has ? 'making' : 'making0'); });
+  on(r, pay, () => { buzz([10, 40, 10]); E().startPaid(); S.freeUsing = r.dataset.key === 'ly3_pay'; show(w.has ? 'making' : 'making0'); });
 };
 WIRE.ly3_pay = WIRE.pay;
 WIRE.lyh_free = r => { overSheet(r); on(r, 'Send it free', b => { b.disabled = true; buzz([10, 40, 10]); S.freeUsing = true; show('making0'); }); };
