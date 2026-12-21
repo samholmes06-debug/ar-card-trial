@@ -44,6 +44,10 @@ export async function createCard3D(o) {
   const backTex = P => {
     const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S; const c = cv.getContext('2d'); c.scale(S, S);
     paperBase(c, P);
+    // the inside of both folds is a concave corner: a soft band of shade either side of each crease
+    c.save(); outline(c); c.clip();
+    for (const [y, a] of [[C1, .13], [C2, .09]]) { const g = c.createLinearGradient(0, y - 16, 0, y + 16); g.addColorStop(0, 'rgba(43,26,58,0)'); g.addColorStop(.5, `rgba(43,26,58,${a})`); g.addColorStop(1, 'rgba(43,26,58,0)'); c.fillStyle = g; c.fillRect(0, y - 16, W, 32); }
+    c.restore();
     c.save(); c.clip(new Path2D(WINP)); c.fillStyle = O.deep; c.fillRect(0, 0, W, H);   // the window: flat deep tone, no inner shadow
     c.globalCompositeOperation = 'multiply'; c.globalAlpha = .25; c.drawImage(P, 0, 0, W, H); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
     c.restore();
@@ -123,7 +127,7 @@ export async function createCard3D(o) {
   ren.outputColorSpace = T.SRGBColorSpace; ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFShadowMap; ren.setClearColor(0x000000, 0);
   const scene = new T.Scene();
   const cam = new T.PerspectiveCamera(2 * Math.atan(SH / 2 / 1150) * 180 / Math.PI, SW / SH, 10, 4000); cam.position.set(0, 0, 1150);
-  scene.add(new T.HemisphereLight(0xffffff, 0xEADCE2, 1.3));
+  const hemi = new T.HemisphereLight(0xffffff, 0xEADCE2, 1.3); scene.add(hemi);
   const world = new T.Group(); scene.add(world);        // the whole card and its light: identity when floating, the anchor when placed
   const key = new T.DirectionalLight(0xFFF6EE, 1.9); key.position.set(-560, 640, 560); key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048); const sc = key.shadow.camera; sc.left = -420; sc.right = 420; sc.top = 420; sc.bottom = -420; sc.near = 200; sc.far = 2400;
@@ -136,17 +140,35 @@ export async function createCard3D(o) {
 
   const [P, LOGO] = await Promise.all([img('ui/img/w/paper.jpg'), img('ui/img/w/logo-wordmark.svg'), document.fonts.load("800 54px 'Bricolage Grotesque'"), document.fonts.load(SUBF)]);
   const tex = cv => { const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
-  const paperMat = cv => new T.MeshStandardMaterial({ map: tex(cv), alphaTest: .5, roughness: .86, metalness: 0, side: T.DoubleSide });
+  // the paper's own fibres and pressed blossoms as real relief, so the studio light rakes across them
+  const normalFrom = P => {
+    const w = W * S, h = H * S, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d');
+    c.drawImage(P, 0, 0, w, h); const src = c.getImageData(0, 0, w, h).data, out = c.createImageData(w, h), d = out.data, L = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) L[i] = (src[i * 4] * .3 + src[i * 4 + 1] * .59 + src[i * 4 + 2] * .11) / 255;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const at = (xx, yy) => L[Math.min(h - 1, Math.max(0, yy)) * w + Math.min(w - 1, Math.max(0, xx))];
+      const dx = (at(x + 1, y) - at(x - 1, y)) * 2.2, dy = (at(x, y + 1) - at(x, y - 1)) * 2.2, k = 1 / Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
+      d[i] = (-dx * k * .5 + .5) * 255; d[i + 1] = (dy * k * .5 + .5) * 255; d[i + 2] = (k * .5 + .5) * 255; d[i + 3] = 255;
+    }
+    c.putImageData(out, 0, 0); const t = new T.CanvasTexture(cv); t.anisotropy = 8; return t;
+  };
+  // fine sensor grain on the card and person, so they sit in a phone camera's picture instead of looking pasted on
+  const GRAIN = { value: 0 }, GSTR = { value: QS.get('grain') !== null ? +QS.get('grain') : .03 };
+  const grainy = m => { m.onBeforeCompile = sh0 => { sh0.uniforms.uGT = GRAIN; sh0.uniforms.uGS = GSTR;
+    sh0.fragmentShader = 'uniform float uGT; uniform float uGS;\n' + sh0.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  { vec2 q = gl_FragCoord.xy + vec2(uGT * 37.0, uGT * 91.0); float n = fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); gl_FragColor.rgb += (n - .5) * uGS; }'); }; return m; };
+  let NRM = null;
+  const paperMat = cv => grainy(new T.MeshStandardMaterial({ map: tex(cv), normalMap: NRM, normalScale: new T.Vector2(.55, .55), alphaTest: .5, roughness: .86, metalness: 0, side: T.DoubleSide }));
+  NRM = QS.get('relief') === '0' ? null : normalFrom(P);
   const sh = { O };
   sh.back = new T.Mesh(surfGeo(1), paperMat(backTex(P)));
   sh.front = new T.Mesh(surfGeo(-1), paperMat(frontTex(P, LOGO)));
-  sh.edge = new T.Mesh(edgeGeo(), new T.MeshStandardMaterial({ color: new T.Color(O.deep), roughness: .9, side: T.DoubleSide }));
+  sh.edge = new T.Mesh(edgeGeo(), grainy(new T.MeshStandardMaterial({ color: new T.Color(O.deep).lerp(new T.Color('#FFF8F4'), QS.get('core') === '0' ? 0 : .32), roughness: .9, side: T.DoubleSide })));   // card stock has a paler core at its cut edge
   for (const m of [sh.back, sh.front, sh.edge]) { m.castShadow = true; m.receiveShadow = true; B.add(m); }
   sh.capCv = document.createElement('canvas'); sh.capCv.width = W * S; sh.capCv.height = 60 * S; drawCap(sh.capCv, null); sh.capT = tex(sh.capCv);
   sh.cap = new T.Mesh(new T.PlaneGeometry(W, 60), new T.MeshStandardMaterial({ map: sh.capT, transparent: true, roughness: .86, opacity: 0, depthWrite: false }));
   sh.cap.receiveShadow = true; B.add(sh.cap);
   sh.pcv = document.createElement('canvas'); sh.pcv.width = 420; sh.pcv.height = 504; sh.pT = tex(sh.pcv);
-  sh.person = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshStandardMaterial({ map: sh.pT, alphaTest: .5, roughness: .9, metalness: 0, side: T.FrontSide }));
+  sh.person = new T.Mesh(new T.PlaneGeometry(1, 1), grainy(new T.MeshStandardMaterial({ map: sh.pT, transparent: true, alphaTest: .06, roughness: .9, metalness: 0, side: T.FrontSide })));   // the cut-out's own soft edge, not a jagged threshold
   sh.person.castShadow = true; sh.person.material.shadowSide = T.DoubleSide; sh.person.receiveShadow = false; B.add(sh.person);
   sh.env = new T.Mesh(new T.PlaneGeometry(120, 78), new T.MeshStandardMaterial({ map: tex(envTex()), alphaTest: .5, roughness: .7 }));
   sh.env.castShadow = true; sh.env.material.shadowSide = T.DoubleSide; sh.env.visible = false; B.add(sh.env);
@@ -383,6 +405,24 @@ export async function createCard3D(o) {
     if (now - xrFirst > 2000) fallBack();
   };
 
+  // ---------- match the room: the camera picture's overall brightness and colour nudge the studio light (gently, never per frame)
+  const RM = { k: 1, c: new T.Color(1, 1, 1), t: 0, cv: null }, WHITE = new T.Color(1, 1, 1);
+  const roomTick = now => {
+    const v = o.room && o.room(); if (!v || QS.get('match') === '0') return;
+    if (now - RM.t > 400 && v.readyState >= 2 && v.videoWidth) {
+      RM.t = now; if (!RM.cv) { RM.cv = document.createElement('canvas'); RM.cv.width = 16; RM.cv.height = 16; }
+      try {
+        const c = RM.cv.getContext('2d', { willReadFrequently: true }); c.drawImage(v, 0, 0, 16, 16); const d = c.getImageData(0, 0, 16, 16).data;
+        let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const n = d.length / 4 * 255; r /= n; g /= n; b /= n;
+        const lum = r * .3 + g * .59 + b * .11; RM.kT = Math.max(.72, Math.min(1.08, .62 + lum * .9)); const m = Math.max(r, g, b, .01); RM.cT = new T.Color(r / m, g / m, b / m);
+      } catch {}
+    }
+    if (RM.kT != null) { RM.k += (RM.kT - RM.k) * .03; RM.c.lerp(RM.cT, .03); }
+    const tint = WHITE.clone().lerp(RM.c, .14);
+    hemi.intensity = 1.3 * RM.k; key.intensity = 1.9 * RM.k; fill.intensity = .35 * RM.k;
+    hemi.color.copy(tint); key.color.setHex(0xFFF6EE).multiply(WHITE.clone().lerp(RM.c, .08));
+  };
+
   // ---------- the loop ----------
   let last = performance.now();
   const tick = (now, frame) => {
@@ -395,6 +435,7 @@ export async function createCard3D(o) {
     const n = Math.max(1, Math.round(dt * 240)); for (let i = 0; i < n; i++) step(dt / n);
     if (M.mode === 'placed') M.placedT = (M.placedT || 0) + dt;
     if (M.wait || M.gate) { rig.visible = false; sh.ground.visible = false; ren.render(scene, cam); return; }
+    GRAIN.value = (GRAIN.value + 1.618) % 97; roomTick(now);
     rig.visible = true; pose(); canvas.style.opacity = Math.min(1, M.arr.x * 1.6); ren.render(scene, cam);
   };
   ren.setAnimationLoop(tick);
