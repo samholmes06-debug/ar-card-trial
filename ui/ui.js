@@ -3,12 +3,12 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=160';
-import { WALK2 } from './walk2.js?v=160';
-import { openStage } from './stage.js?v=160';
+import { WALK, FR } from './walk.js?v=161';
+import { WALK2 } from './walk2.js?v=161';
+import { openStage } from './stage.js?v=161';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v160';
+const VER = 'v161';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -16,7 +16,7 @@ const T = el => (el.textContent || '').replace(/\s+/g, ' ').trim();
 const buzz = (p = 8) => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
 const QS = new URLSearchParams(location.search);
 const FREE = (() => { try { return !!localStorage.getItem('arcard-free'); } catch { return false; } })();
-const android = /Android/i.test(navigator.userAgent);
+const android = /[?&]os=android/i.test(location.search) ? true : /[?&]os=ios/i.test(location.search) ? false : /Android/i.test(navigator.userAgent);   // ?os=android or ?os=ios to preview the other platform
 
 // ---------- drawing a mock-up page ----------
 const stage = $('stage');
