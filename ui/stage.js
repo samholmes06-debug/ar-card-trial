@@ -5,7 +5,7 @@
 // Live parts in place of the walkthrough's pictures: Mum's camera behind everything and under the window's glass
 // (blueprint glass values, FIXED), the sender cut out by the engine in the window, the ring following the video,
 // the note written on from the sender's own words.
-import { WALK2 } from './walk2.js?v=177';
+import { WALK2 } from './walk2.js?v=178';
 
 const SD = 24.2;                       // the walkthrough's loop, in seconds (22 s plus the 2.2 s Ready hold)
 const C_RING = 2 * Math.PI * 20.5;
@@ -118,15 +118,18 @@ export function openStage(o) {
   root.style.background = 'transparent'; inner.style.background = 'transparent'; if (o.route === 'A') inner.style.perspective = '1100px';
   // clip, not hidden: nothing (focus, a tap near the edge) can ever scroll the stage
   [root, inner].forEach(n => { n.style.overflow = 'clip'; });
+  // on phones a little wider than the drawing, the preview bar and the gift moment's dimming still run to both edges of the screen
+  root.style.overflowX = inner.style.overflowX = 'visible';
+  qa(inner, '.xBDark, .xBVeil, .xBDim').forEach(n => { n.style.left = n.style.right = '-60px'; n.style.width = 'auto'; });
 
   // ---- fit: the whole 390 x 780 drawing on screen, never scrolling; taller phones get more room at the bottom
-  let Z = 1;
+  let Z = 1, c3H = 780, c3Fit = null;
   const fit = () => {
     const W = host.clientWidth, H = host.clientHeight; if (!W || !H) return;
     Z = Math.min(W / 390, H / 780);
     art.style.transform = `scale(${Z})`; art.style.left = ((W - 390 * Z) / 2) + 'px';
     const h = H / Z; art.style.height = h + 'px'; root.style.height = h + 'px';
-    placeGlass(); if (c3) c3.fit(Z);
+    placeGlass(); c3H = h; if (c3Fit) c3Fit();
   };
 
   // ---- the backdrop: Mum's camera (dimmed like the walkthrough's room), or the blush backdrop
@@ -314,11 +317,11 @@ export function openStage(o) {
     Object.assign(winBox, { w: 330, h: 396, headK: breakOut ? 38 / 396 : 90 / 396 });
     cSim = { world, card: cq('.cCard'), hint: cq('.cHint'), CT, isD, DD, LL, pHost, breakOut };
   }
-  // ---- trial D (T04, step-out-v4/BUILD-TRIAL.md): the real 3D card (three.js r188, ui/card3d.js). On Android it first looks for a flat
-  // surface (WebXR hit test, 2 s, silently) and stands the card on it at real size; otherwise it floats in front of Mum.
+  // ---- trial D (T04, step-out-v4/BUILD-TRIAL.md): the real 3D card (three.js r188, ui/card3d.js), floating in front of Mum.
+  // Turned over and folded, it settles into the middle of the free screen.
   const is4 = !!(routeOn && o.route === 'D');
-  let c3 = null, c3Decided = false, c3Dead = false, c3Badge = null, c3Hint = null;
-  const c3raw = is4 ? Object.assign(document.createElement('canvas'), { width: 420, height: 504 }) : null;
+  let c3 = null, c3EnvX = 0, c3Dead = false, c3Badge = null, c3Hint = null;
+  const c3raw = is4 ? Object.assign(document.createElement('canvas'), { width: 630, height: 756 }) : null;
   if (is4) {
     const CO4 = { mothersday: ['#FBE3EA', '#FFF1F5', '#F2BCCB', '#E9A3B6'], xmas: ['#E2F2E7', '#F2FAF4', '#BFE1CB', '#9FD0B1'] };
     const [bg4, hi4, deep4, deeper4] = CO4[e.st && e.st.occ] || CO4.mothersday;
@@ -330,7 +333,7 @@ export function openStage(o) {
     t2.after(c3host);
     Object.assign(winBox, { w: 330, h: 396, headK: breakOut ? 38 / 396 : 90 / 396 });
     const rctx = c3raw.getContext('2d');
-    c3raw.afterRender = cv => { rctx.clearRect(0, 0, 420, 504); rctx.drawImage(cv, 0, 0, 420, 504); };
+    c3raw.afterRender = cv => { rctx.clearRect(0, 0, 630, 756); rctx.drawImage(cv, 0, 0, 630, 756); };
     // the lines under the card (stand-ins until the real transcript exists: line 1 carries the real occasion and name)
     const ST = [[0.2, 1.9, `${w.head.replace(/[.!]+$/, '')}, ${w.W}!`], [2.0, 3.7, 'I know I don’t say it enough,'], [3.8, 5.4, 'but thank you for everything.'], ...(w.has ? [[5.5, 7.1, 'I’ve got you a little treat,'], [7.2, 8.4, 'so go and put your feet up.']] : [[5.5, 7.1, 'I hope you have a lovely day,'], [7.2, 8.4, 'so go and put your feet up.']]), [8.5, 10.6, 'Love you loads x']];
     const PAUSE = '<rect x="6.5" y="5" width="4" height="14" rx="1.4" fill="#fff"/><rect x="13.5" y="5" width="4" height="14" rx="1.4" fill="#fff"/>';
@@ -344,42 +347,23 @@ export function openStage(o) {
     const hintSwipe = '<svg width="20" height="12" viewBox="0 0 20 12"><path d="M18 6H2M6 1.5 1.5 6 6 10.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Swipe to turn it over';
     c3Hint.innerHTML = hintSwipe;
     inner.append(c3Badge, c3Hint);
+    const c3Top = o.mode === 'preview' ? 96 : 60;       // the preview bar, or Mum's round buttons, cover the top
+    c3Fit = () => {   // the card's layer fills the whole screen height, and the pill sits near the bottom of it
+      c3host.style.height = c3H + 'px'; c3Hint.style.top = (c3H - 104) + 'px';
+      if (c3) c3.fit(Z, c3H, c3Top);
+    };
+    c3Fit();
     let badgeT = 0;
     const showBadge = (k, hold) => {
+      if (c3) c3Badge.style.top = (c3.screenY(0) - 32) + 'px';   // on the person, wherever the card is
       c3Badge.firstChild.innerHTML = k === 'play' ? PLAY : k === 'pause' ? PAUSE : AGAIN; c3Badge.style.opacity = 1; c3Badge.style.transform = 'none';
       clearTimeout(badgeT); if (!hold) badgeT = setTimeout(() => { c3Badge.style.opacity = 0; c3Badge.style.transform = 'scale(.9)'; }, 700);
     };
     const hideBadge = () => { clearTimeout(badgeT); c3Badge.style.opacity = 0; c3Badge.style.transform = 'scale(.9)'; };
+    // watching again with the envelope out: it drops clear of the subtitles, and its words wait until the end
+    setInterval(() => { if (!host.isConnected || !env || !c3 || !c3.M.envHand) return; const again = state === 'replaying' || state === 'replayPaused'; env.style.translate = `${c3EnvX}px ${again ? 34 : 0}px`; const sp = envTxt && envTxt.querySelector('span'); if (sp) { sp.style.transition = 'opacity .25s'; sp.style.opacity = again ? 0 : 1; } }, 150);
     // paused badge stays while paused; any other change hides it
     setInterval(() => { if (!host.isConnected) return; if (!['paused', 'replayPaused'].includes(state)) { if (c3Badge.dataset.k === 'hold') { c3Badge.dataset.k = ''; hideBadge(); } } }, 200);
-    const bgWas = host.style.background;
-    // The AR session owns the phone's camera while it looks for a surface, so the page's own camera stream stalls (it froze for a few
-    // seconds when the session ended). Let it go before the session starts, hold the last picture still, and open it again at once.
-    let camStill = null;
-    const camHold = () => {
-      try {
-        if (!camV || camStill || !camV.videoWidth) return;
-        const c = document.createElement('canvas'); c.width = camV.videoWidth; c.height = camV.videoHeight; c.getContext('2d').drawImage(camV, 0, 0);
-        camStill = c; c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.78)'; camV.after(c);
-      } catch {}
-      if (o.stream) o.stream.getTracks().forEach(t => t.stop());
-    };
-    let reBusy = false;
-    const reacquire = async () => {
-      if (!camV || reBusy) return; reBusy = true;
-      for (let k = 0; k < 3; k++) {
-        try {
-          const st2 = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-          if (!host.isConnected) { st2.getTracks().forEach(t => t.stop()); return; }
-          o.stream = st2; camV.srcObject = st2;
-          camV.onplaying = () => { camV.onplaying = null; if (camStill) { camStill.remove(); camStill = null; } };
-          camV.play().catch(() => {}); glassV.forEach(v => { v.srcObject = st2; v.play().catch(() => {}); });
-          reBusy = false; return;
-        } catch (err) { console.warn('camera again', err); await new Promise(r => setTimeout(r, 400)); }
-      }
-      if (camStill) { camStill.remove(); camStill = null; }
-      reBusy = false;
-    };
     const cbs = {
       buzz,
       noStep: !breakOut,
@@ -394,32 +378,27 @@ export function openStage(o) {
       landed: () => { c3Hint.style.opacity = 0; },
       tap: () => {
         if (!['ready', 'playing', 'paused', 'replaying', 'replayPaused', 'ended', 'envelope'].includes(state)) return;
+        if (state === 'envelope' && c3 && w.has && !c3.M.envHand) return;   // the envelope is still on its way up: a tap now would lose it
         const was = state; ringTap();
         if (was === 'ready') return;
         if (state === 'paused' || state === 'replayPaused') { showBadge('pause', true); c3Badge.dataset.k = 'hold'; setTimeout(() => { if (c3Badge.dataset.k === 'hold') c3Badge.firstChild.innerHTML = PLAY; }, 350); }
         else { c3Badge.dataset.k = ''; showBadge(was === 'ended' || was === 'envelope' ? 'again' : 'play'); }
       },
-      xr: active => {   // inside the session the phone's own camera is the room: the page behind the card turns clear
-        if (active) { camHold(); host.style.background = 'transparent'; if (camV) camV.style.visibility = 'hidden'; glassV.forEach(v => { v.style.visibility = 'hidden'; }); }
-        else { host.style.background = bgWas || '#2B1A3A'; if (camV) camV.style.visibility = ''; glassV.forEach(v => { v.style.visibility = ''; }); reacquire(); }
-      },
-      ended: () => { reacquire(); },
     };
-    // load the 3D module and look for a surface straight away (a real tap is still fresh); the card appears when the message is ready
-    import('./card3d.js?v=177').then(async m => {
+    // load the 3D module straight away; the card appears when the message is ready
+    import('./card3d.js?v=178').then(async m => {
       c3 = await m.createCard3D({
         host: c3host, occ: { o: w.head.replace(/[.!]+$/, ''), n: w.W, bg: bg4, hi: hi4, deep: deep4, deeper: deeper4 }, raw: c3raw,
-        getT: () => { const v = e.video, tr = e.trim; if (!v || !tr) return 0; if (['ended', 'envelope', 'opening', 'card', 'gift'].includes(state)) return null; const end = Math.min(tr.tout, isFinite(v.duration) && v.duration > 0 ? v.duration : tr.tout); return Math.max(0, v.currentTime - tr.tin) * 10.6 / Math.max(1, end - tr.tin); }, subs: new URLSearchParams(location.search).get('subs') === '0' ? [] : ST,
-        cb: cbs, reduce: reduce(), Z, stageW: 390, stageH: 780, xrRoot: host, pump: () => { try { e.win.pump(); } catch {} }, room: () => camV,
+        getT: () => { const v = e.video, tr = e.trim; if (!v || !tr) return 0; if (['ended', 'envelope', 'opening', 'card', 'gift', 'prevend'].includes(state)) return null; const end = Math.min(tr.tout, isFinite(v.duration) && v.duration > 0 ? v.duration : tr.tout); return Math.max(0, v.currentTime - tr.tin) * 10.6 / Math.max(1, end - tr.tin); }, subs: new URLSearchParams(location.search).get('subs') === '0' ? [] : ST,
+        cb: cbs, reduce: reduce(), Z, stageW: 390, stageH: c3H, top: c3Top, room: () => camV,
       });
       c3.touch.style.zIndex = 1; window.__c3 = c3;
-      await c3.begin(); c3Decided = true;
     }).catch(err => { console.warn('card3d', err); c3Dead = true; });
-    // show the arrival once the message is ready and the surface question is settled; the hint appears after it has landed
+    // show the arrival once the message is ready; the hint appears after it has landed
     { let n = 0; const iv = setInterval(() => {
         if (!host.isConnected || ++n > 400) { clearInterval(iv); return; }
         if (c3Dead) { clearInterval(iv); toast('The 3D card could not start on this phone.', 3000); setTimeout(() => exit('fail'), 400); return; }
-        if (state === 'ready' && c3 && c3Decided) {
+        if (state === 'ready' && c3) {
           clearInterval(iv); c3.release();
           const iv2 = setInterval(() => {
             if (!host.isConnected) { clearInterval(iv2); return; }
@@ -469,7 +448,7 @@ export function openStage(o) {
   // ---- the preview's dark bar drops in once with a little bounce (the walkthrough's loop repeats it; the app doesn't)
   const banner = root.querySelector('.wBanner');
   if (banner) {
-    banner.style.animation = 'none';
+    banner.style.animation = 'none'; banner.style.boxShadow = '-40px 0 0 #2B1A3A, 40px 0 0 #2B1A3A';
     banner.animate([{ transform: 'translateY(-105%)' }, { transform: 'none' }], { duration: 600, delay: 600, easing: 'cubic-bezier(.34,1.5,.64,1)', fill: 'backwards' });
   }
   const bannerAway = () => { if (banner) banner.animate([{ transform: 'none' }, { transform: 'translateY(-105%)' }], { duration: 400, easing: 'cubic-bezier(.3,0,.8,.15)', fill: 'forwards' }); };
@@ -574,10 +553,10 @@ export function openStage(o) {
   }
   // "Ready when you are": one white pill on the held picture; tapping it, or anywhere on the frame, starts the message
   const pill = inner.querySelector('.xBReady button'), rdy = pill && pill.closest('.xBReady'), tint = inner.querySelector('.xBPaused');
-  const pillWords = () => myMute ? 'Turn your sound up' : 'Play Sam’s message';
+  const pillWords = () => myMute ? 'Turn your sound up' : `Play ${w.M}’s message`;
   const paintReady = () => {
-    if (!pill) return; const t = [...pill.childNodes].reverse().find(n => n.nodeType === 3); const w = pillWords();
-    if (t) t.nodeValue = w; pill.setAttribute('aria-label', myMute ? 'Turn your sound up, then play' : 'Play Sam’s message');
+    if (!pill) return; const t = [...pill.childNodes].reverse().find(n => n.nodeType === 3); const words = pillWords();
+    if (t) t.nodeValue = words; pill.setAttribute('aria-label', myMute ? 'Turn your sound up, then play' : `Play ${w.M}’s message`);
   };
   async function startReady() {
     if (state !== 'ready') return;
@@ -670,7 +649,7 @@ export function openStage(o) {
     if (c3) {   // trial D (3D card): the envelope slides out from under the stand, then the app's own envelope takes over at the same spot
       c3.envUp();
       for (let i = 0; i < 80 && !c3.envSettled() && state === 'envelope'; i++) await new Promise(r => setTimeout(r, 50));
-      if (state !== 'envelope') return;
+      if (!host.isConnected || state !== 'envelope') return;
       const r = c3.envRect();
       set(['xBEnv'], 13.4);
       const sv = [...env.querySelectorAll('svg')].map(x => x.getBoundingClientRect()).filter(q => q.width);
@@ -681,9 +660,10 @@ export function openStage(o) {
         env.style.top = (parseFloat(env.style.top) + ((r.top + r.height / 2) - (t + b) / 2) / k) + 'px';
       }
       if (envTxt) {
-        envTxt.style.top = '678px';
+        { const hr = host.getBoundingClientRect(); envTxt.style.top = Math.min(c3H - 58, (r.bottom - hr.top) / Z + 18) + 'px'; }   // just under the envelope
         if (!envTxt.querySelector('span')) { const sp = document.createElement('span'); sp.textContent = envTxt.textContent; sp.style.cssText = "display:inline-block;height:40px;padding:0 18px;border-radius:20px;background:rgba(43,26,58,.88);color:#fff;font:600 14px/40px 'DM Sans',sans-serif;text-shadow:none"; envTxt.textContent = ''; envTxt.append(sp); }
       }
+      env.style.transition = 'translate .45s cubic-bezier(.3,1.2,.5,1)'; { const hr = host.getBoundingClientRect(); c3EnvX = (hr.left + hr.width / 2 - (r.left + r.width / 2)) / Z; }   // it settles dead centre, whatever the lean was
       c3.handEnv();
       await play(['xBEnvTxt'], 12.6, 13.4);
       env.style.pointerEvents = 'auto'; buzz(6); return;
@@ -775,6 +755,7 @@ export function openStage(o) {
     // the ring is the replay control now (full coral ring, replay icon); a tap plays the whole preview again
     set(['xBIcPause', 'xBIcPlay', 'xBPaused'], 12.7); (anims.xBIcRe || []).forEach(a => { a.currentTime = 12.7 * 1000; }); if (ringC) ringC.style.strokeDashoffset = 0; if (ringBox) { ringBox.setAttribute('aria-label', 'Play the preview again'); ringBox.style.pointerEvents = 'auto'; }
     if (banner) banner.remove();
+    if (c3) c3.shrink();
     const pe = WALK2.prevend; const i = pe.indexOf('<div style="position: absolute; inset: 0; z-index: 26">');
     if (i >= 0) {
       const wrap = document.createElement('div'); wrap.innerHTML = pe.slice(i); const panel = wrap.firstElementChild;
