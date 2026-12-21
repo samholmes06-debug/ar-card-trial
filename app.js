@@ -2786,7 +2786,7 @@ async function startWindow(o) {
   WIN.hold = false;
   if (G.on || !video) return false;
   if (!renderer) initThree();
-  WIN.on = true; WIN.onEnd = o.onEnd || null; buildWorld();
+  WIN.on = true; WIN.onEnd = o.onEnd || null; WIN.after = o.afterRender || null; buildWorld();
   world.visible = true; world.position.set(0, 0, 0); world.rotation.set(0, 0, 0); propsRoot.visible = false; if (envelope) envelope.visible = false;
   for (const m of arSh) m.visible = false; if (shadowCast && shadowCast.m) shadowCast.m.visible = false;
   scene.background = null;
@@ -3613,6 +3613,7 @@ function render(t, frame) {
     if (video) lastVT = video.currentTime;
   }
   renderer.render(scene, camera);
+  if (WIN.on && WIN.after) { try { WIN.after(renderer.domElement); } catch {} }   // trial D: the stage copies the cut-out onto its own 3D card
   if (frame) {
     if (bRecShown === null) { bRecShown = !G.on && arRecSupported(frame); $('bRec').hidden = !bRecShown; }
     if (arRec) arRecFrame(frame);
@@ -4031,7 +4032,7 @@ window.ENG = {
   open() { openEnvelope(); },
   watch() { $('oWatch').click(); },
   exitAR() { if (session) session.end(); },
-  win: { start: startWindow, get canvas() { return WIN.on ? renderer.domElement : null; }, stop: stopWindow, get on() { return WIN.on; }, get can() { return !G.on && !!video; }, thanks() { stopWindow(); showThanks(); }, setMuted(m) { WIN.auto = false; userMuted = m; if (video) video.muted = m; return m; }, get muted() { return userMuted || WIN.auto; }, unlock() { if (!WIN.on) return; try { audioCtx && audioCtx.resume(); } catch {} WIN.auto = false; if (video) { video.muted = userMuted; if (video.paused && phase === 'msg' && !WIN.hold) video.play().catch(() => {}); } return { muted: userMuted, ctx: audioCtx && audioCtx.state }; }, wake() { if (!WIN.on) return; try { audioCtx && audioCtx.resume(); } catch {} WIN.auto = false; if (video) video.muted = userMuted || !!WIN.hold; }, hush(on) { WIN.hold = !!on; if (on && video) { video.pause(); video.muted = true; } else if (video) video.muted = userMuted; }, replay() { if (!WIN.on) return; WIN.hold = false; phase = 'msg'; try { audioCtx && audioCtx.resume(); } catch {} video.muted = userMuted; video.currentTime = trim.tin; video.play().catch(() => { video.muted = true; WIN.auto = true; video.play().catch(() => {}); }); } },
+  win: { start: startWindow, pump() { if (WIN.on && renderer) render(performance.now(), null); }, get canvas() { return WIN.on ? renderer.domElement : null; }, stop: stopWindow, get on() { return WIN.on; }, get can() { return !G.on && !!video; }, thanks() { stopWindow(); showThanks(); }, setMuted(m) { WIN.auto = false; userMuted = m; if (video) video.muted = m; return m; }, get muted() { return userMuted || WIN.auto; }, unlock() { if (!WIN.on) return; try { audioCtx && audioCtx.resume(); } catch {} WIN.auto = false; if (video) { video.muted = userMuted; if (video.paused && phase === 'msg' && !WIN.hold) video.play().catch(() => {}); } return { muted: userMuted, ctx: audioCtx && audioCtx.state }; }, wake() { if (!WIN.on) return; try { audioCtx && audioCtx.resume(); } catch {} WIN.auto = false; if (video) video.muted = userMuted || !!WIN.hold; }, hush(on) { WIN.hold = !!on; if (on && video) { video.pause(); video.muted = true; } else if (video) video.muted = userMuted; }, replay() { if (!WIN.on) return; WIN.hold = false; phase = 'msg'; try { audioCtx && audioCtx.resume(); } catch {} video.muted = userMuted; video.currentTime = trim.tin; video.play().catch(() => { video.muted = true; WIN.auto = true; video.play().catch(() => {}); }); } },
   winGift,
   fallToWindow() { if (!session) return false; WINNEXT = true; session.end(); return true; },
   pause() { if (!video) return; if (video.paused) video.play().catch(() => {}); else video.pause(); },

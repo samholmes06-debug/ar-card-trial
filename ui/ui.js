@@ -2,13 +2,13 @@
 // (ui/screens.js, made by ui/gen/build.py). This file only puts in the real names, numbers
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
-import { SCREENS } from './screens.js?v=171';
-import { WALK, FR } from './walk.js?v=171';
-import { WALK2 } from './walk2.js?v=171';
-import { openStage } from './stage.js?v=171';
+import { SCREENS } from './screens.js?v=172';
+import { WALK, FR } from './walk.js?v=172';
+import { WALK2 } from './walk2.js?v=172';
+import { openStage } from './stage.js?v=172';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v171';
+const VER = 'v172';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -1285,7 +1285,7 @@ WIRE.rcam = r => {
 let lastCam = true;
 // open the stage. The tap that got us here unlocks sound, and (iPhone) asks for motion in the same go, for the tilt
 // trial routes for Mum's moment (design thread, 21 Dec): ?route=A, B or C, or the test toggle on Mum's arrival; none = today's stage
-function routeNow() { const q = (QS.get('route') || '').toUpperCase(); if (q === 'A' || q === 'B' || q === 'C' || q === 'D') return q; if (q === 'T' || q === 'NONE') return ''; try { const r = localStorage.getItem('dt-route'); return r === 'A' || r === 'B' || r === 'C' || r === 'D' ? r : ''; } catch { return ''; } }
+function routeNow() { const q = (QS.get('route') || '').toUpperCase(); if (q === 'A' || q === 'B' || q === 'C' || q === 'D' || q === 'D1') return q; if (q === 'T' || q === 'NONE') return ''; try { const r = localStorage.getItem('dt-route'); return r === 'A' || r === 'B' || r === 'C' || r === 'D' || r === 'D1' ? r : ''; } catch { return ''; } }
 function routeToggle(r) {
   if (!FREE) return; const cur = routeNow(), bar = document.createElement('div');
   bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Try a route for this screen (test build)');
