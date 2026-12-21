@@ -1,13 +1,13 @@
 // The framed stage (walkthrough screen 65 "Sam in the frame, then the gift", 66 "No camera? A cosy backdrop",
 // 28/29 "See it as Mum will"). Built from the walkthrough's OWN markup (ui/walk2.js), so it is identical to it:
-// the walkthrough shows the stage as a 22 second loop, and here the same keyframes are played in pieces, each piece
+// the walkthrough shows the stage as a 24.2 second loop, and here the same keyframes are played in pieces, each piece
 // started by what really happens (the video ends, Mum taps the envelope, Mum taps See my gift).
 // Live parts in place of the walkthrough's pictures: Mum's camera behind everything and under the window's glass
 // (blueprint glass values, FIXED), the sender cut out by the engine in the window, the ring following the video,
 // the note written on from the sender's own words.
-import { WALK2 } from './walk2.js?v=168';
+import { WALK2 } from './walk2.js?v=169';
 
-const SD = 22;                         // the walkthrough's loop, in seconds
+const SD = 24.2;                       // the walkthrough's loop, in seconds (22 s plus the 2.2 s Ready hold)
 const C_RING = 2 * Math.PI * 20.5;
 const MARK = "400 38px 'Delicious Handrawn'";
 try { document.fonts.load(MARK); } catch {}
@@ -154,10 +154,11 @@ export function openStage(o) {
     v.setAttribute('style', im.getAttribute('style')); v.style.objectFit = 'cover';
     v.srcObject = o.stream; im.replaceWith(v); v.play().catch(() => {}); glassV.push(v);
   });
+  const glassAt = { x: 34 + 12, y: 116 + 12 };
   function placeGlass() {
     if (!glassV.length || !win) return;
     // line the glass's room up with the room behind the frame (frame at rest, before any scaling)
-    let x = 34 + 12, y = 116 + 12;
+    const x = glassAt.x, y = glassAt.y;
     const W = host.clientWidth / Z, H = host.clientHeight / Z, ax = parseFloat(art.style.left) / Z || 0;
     glassV.forEach((v, i) => { const d = i ? 24 : 0; v.style.left = (-(x + ax) - d) + 'px'; v.style.top = (-y - d) + 'px'; v.style.width = W + 'px'; v.style.height = H + 'px'; });
   }
@@ -167,19 +168,74 @@ export function openStage(o) {
   if (person) { const im = person.querySelector('img'); if (im) im.replaceWith(pHost); else person.append(pHost); }
 
 
-  // ---- trial routes: flat hills in the window. The person sits between the back hill and the mid and front hills, which always cover the crop line
-  let hillLayers = [], tiltWrap = null;
-  const addHills = () => {
-    const ww = 298, wh = 386, hb = Math.round(wh * .36), hf = Math.round(wh * .2);
-    const back = hillsSvg(ww, hb, 'back'), mid = hillsSvg(ww, Math.round(hf * 1.45), 'mid'), front = hillsSvg(ww, hf, 'front');
-    person.style.zIndex = '2'; back.style.zIndex = '1'; mid.style.zIndex = '3'; front.style.zIndex = '4';
-    const fl = [blossom(ww * .36, wh - hf * 1.3, 18), blossom(14, wh - hf * .62, 24), blossom(44, wh - hf * .4, 14), blossom(ww - 48, wh - hf * .72, 22), blossom(ww * .52, wh - hf * .3, 13)];
-    fl.forEach(b => { b.style.zIndex = '5'; });
-    win.append(back, mid, front, ...fl);
-    return [[back, 3], [person, 6], [mid, 10], [front, 14], ...fl.map(b => [b, 14])];
-  };
+  // ---- trial routes (design thread, BUILD-TRIAL.md). The person's head breaks out over the top edge when 1 or 2 people
+  // are in shot (heads counted on the cut-out) and the whole head is in the video; otherwise everyone stays inside.
+  let hillLayers = [], tiltWrap = null, bPop = null, peek = null;
+  const PINK = '#FBE3EA';
   const routeOn = (o.route === 'A' || o.route === 'B') && o.mode !== 'sheet' && o.mode !== 'again' && win && person;
-  if (routeOn) hillLayers = addHills();
+  const stt = e.stats;
+  const breakOut = !!(routeOn && stt && stt.top > 0.02 && !(stt.heads >= 3));
+  const winBox = { w: 298, h: 386, headK: 0 };
+  const flb = (x, y, s) => { const b = blossom(x + s / 2, y + s / 2, s / 2); b.style.filter = 'drop-shadow(0 3px 3px rgba(90,30,50,.28))'; return b; };
+  const frameEl = win && win.parentElement;
+  if (routeOn && o.route === 'A') {
+    // A: back hill in the window, the person in a layer above the frame (clipped to the window plus the space over
+    // the top edge), then the mid and front hills over the person, so no crop line ever shows
+    const ww = 298, wh = 386, hb = Math.round(wh * .36), hf = Math.round(wh * .2), OV = breakOut ? 90 : 0;
+    const back = hillsSvg(ww, hb, 'back'); win.append(back);
+    const L = document.createElement('div'); L.setAttribute('aria-hidden', 'true');
+    L.style.cssText = 'position:absolute;left:0;top:0;width:322px;height:474px;pointer-events:none;z-index:5;' +
+      (breakOut ? `clip-path:polygon(12px ${12 + wh}px,12px 12px,0 12px,0 -90px,322px -90px,322px 12px,310px 12px,310px ${12 + wh}px)` : 'clip-path:inset(12px 12px 76px 12px round 20px)');
+    person.style.cssText = `position:absolute;left:12px;top:${12 - OV}px;width:${ww}px;height:${wh + OV}px`;
+    L.append(person);
+    const T = document.createElement('div'); T.setAttribute('aria-hidden', 'true');
+    T.style.cssText = `position:absolute;left:12px;top:12px;width:${ww}px;height:${wh}px;overflow:hidden;border-radius:20px;pointer-events:none;z-index:6`;
+    const mid = hillsSvg(ww, Math.round(hf * 1.45), 'mid'), front = hillsSvg(ww, hf, 'front');
+    const fl = [blossom(ww * .36, wh - hf * 1.3, 18), blossom(14, wh - hf * .62, 24), blossom(44, wh - hf * .4, 14), blossom(ww - 48, wh - hf * .72, 22), blossom(ww * .52, wh - hf * .3, 13)];
+    T.append(mid, front, ...fl);
+    frameEl.append(L, T);
+    hillLayers = [[back, 3], [person, 6], [mid, 10], [front, 14], ...fl.map(b => [b, 14])];
+    Object.assign(winBox, { h: wh + OV, headK: breakOut ? (OV - 24) / (wh + OV) : 0 });
+  }
+  if (routeOn && o.route === 'B') {
+    // B: the real pop-up card. The caption strip lies flat as the base, the window stands up, and the hills and the
+    // person stand at different depths in front of it (BUILD-TRIAL.md, popB)
+    const pw = 300, ph = 330, baseH = 170, hb = Math.round(ph * .38), hf = Math.round(ph * .24);
+    const t2 = inner.querySelector('.xBT2');
+    const rig = document.createElement('div'); rig.style.cssText = 'position:absolute;inset:0;perspective:1100px;perspective-origin:50% 30%;pointer-events:none;opacity:0';   // fades on the rig: opacity on the pop itself would flatten its 3D
+    const pop = document.createElement('div');
+    pop.style.cssText = `position:absolute;left:45px;top:150px;width:${pw}px;height:${ph}px;transform-style:preserve-3d;transform-origin:50% 100%;transform:rotateX(-24deg);pointer-events:auto`;
+    const div = css => { const n = document.createElement('div'); n.style.cssText = css; return n; };
+    const base = div(`position:absolute;left:0;top:${ph}px;width:${pw}px;height:${baseH}px;transform-origin:50% 0;transform:rotateX(90deg);border-radius:4px 4px 28px 28px;background:${PINK};box-shadow:inset 0 14px 18px -12px rgba(120,50,70,.25);pointer-events:auto`);
+    const capRow = frameEl && [...frameEl.children].find(n => n !== win && n.querySelector && n.querySelector('.xBRingW'));
+    if (capRow) { capRow.style.top = (baseH - 70) + 'px'; capRow.style.bottom = '0'; base.append(capRow); }
+    const panel = div(`position:absolute;inset:0;border-radius:28px 28px 4px 4px;background:${PINK};box-shadow:0 1px 0 #F3CFD9`);
+    Object.assign(win.style, { left: '12px', top: '12px', width: (pw - 24) + 'px', height: (ph - 12) + 'px', borderRadius: '18px 18px 0 0' });
+    const backH = div(`position:absolute;left:12px;bottom:0;width:${pw - 24}px;height:${hb}px;transform:translateZ(14px);transform-origin:50% 100%`);
+    backH.append(hillsSvg(pw - 24, hb, 'back'));
+    const pl = div(`position:absolute;left:12px;top:-70px;width:${pw - 24}px;height:${ph + 70}px;overflow:hidden;transform:translateZ(30px);pointer-events:none`);
+    person.style.cssText = `position:absolute;left:0;top:0;width:${pw - 24}px;height:${ph + 70}px`;
+    pl.append(person);
+    const midH = div(`position:absolute;left:12px;bottom:0;width:${pw - 24}px;height:${Math.round(hf * 1.4)}px;transform:translateZ(44px);transform-origin:50% 100%`);
+    midH.append(hillsSvg(pw - 24, Math.round(hf * 1.4), 'mid'));
+    // the envelope's corner peeks from behind the front hill while the message plays
+    peek = div(`position:absolute;left:${pw - 84}px;bottom:${Math.round(hf * .62 + 30)}px;width:64px;height:42px;transform:translateZ(46px) rotate(14deg);pointer-events:none`);
+    peek.innerHTML = '<svg width="64" height="42" viewBox="0 0 64 42"><rect x="1" y="1" width="62" height="40" rx="5" fill="#F5E9D8" stroke="#E6D6C0" stroke-width="1.5"/><path d="M3 4 L32 24 L61 4" fill="none" stroke="#E6D6C0" stroke-width="1.5"/></svg>';
+    const frontH = div(`position:absolute;left:0;bottom:0;width:${pw}px;height:${hf}px;transform:translateZ(58px);transform-origin:50% 100%`);
+    frontH.append(hillsSvg(pw, hf, 'front'), flb(10, hf * .18, 30), flb(48, hf * .42, 16), flb(pw - 50, hf * .02, 28), flb(pw * .5, hf * .5, 14));
+    if (!w.has) peek.remove();
+    pop.append(base, panel, win, backH, pl, midH, peek, frontH, flb(-14, -12, 32), flb(pw - 18, 70, 22));
+    rig.append(pop);
+    if (frameEl) frameEl.style.display = 'none';
+    t2.append(rig);
+    ['xBT1', 'xBT3', 'xBT4'].forEach(c => { const n = inner.querySelector('.' + c); if (n) n.style.display = 'none'; });
+    const env0 = inner.querySelector('.xBEnv'); if (env0) { env0.style.top = (parseFloat(env0.style.top) - 221) + 'px'; env0.style.rotate = '-5deg'; }
+    const envT = inner.querySelector('.xBEnvTxt'); if (envT) envT.style.top = '606px';   // under the base, clear of the hills
+    bPop = { rig, pop, backH, pl, midH, frontH, peek };
+    tiltWrap = pop;
+    Object.assign(winBox, { w: pw - 24, h: ph + 70, headK: breakOut ? 50 / (ph + 70) : 94 / (ph + 70) });
+    glassAt.x = 57; glassAt.y = 162;
+  }
 
   // ---- the flowers follow the frame
   ['xBT1', 'xBT3', 'xBT4'].forEach(c => { const n = inner.querySelector('.' + c); if (n) frameFlowers(n, fr); });
@@ -218,14 +274,14 @@ export function openStage(o) {
   // the note, written on letter by letter (blueprint: soft mask, ~190 px/s, 0.11 s between words, starts as the card lands)
   const noteEl = inner.querySelector('.xBNote');
   const letters = [];
-  let noteEnd = 14.0;
+  let noteEnd = 16.2;
   if (noteEl) {
     if (!w.note) noteEl.parentElement.remove();
     else {
       noteEl.textContent = '';
       noteEl.style.whiteSpace = 'normal'; noteEl.style.maxWidth = '322px';
       const mc = document.createElement('canvas').getContext('2d'); mc.font = MARK;
-      let t = 14.0;
+      let t = 16.2;
       w.note.split(/\s+/).filter(Boolean).forEach((word, wi, all) => {
         const ws = document.createElement('span'); ws.style.whiteSpace = 'nowrap';
         for (const ch of word) {
@@ -247,7 +303,7 @@ export function openStage(o) {
       });
     }
   }
-  const HOLD = Math.max(17.0, noteEnd + 0.4);      // the card floats still here until Mum taps See my gift
+  const HOLD = Math.max(19.2, noteEnd + 0.4);      // the card floats still here until Mum taps See my gift
 
   // play a stretch of the timeline for some of the pieces
   const runs = new Set();
@@ -358,10 +414,10 @@ export function openStage(o) {
     if (!host.isConnected) return;
     cur.x += (tgt.x - cur.x) * 0.08; cur.y += (tgt.y - cur.y) * 0.08;
     if (!reduce()) for (const [n, a, ay] of LAYERS) n.style.translate = `${(-cur.x * a).toFixed(2)}px ${(cur.y * ay).toFixed(2)}px`;
-    if (hillLayers.length) {   // route A: the frame leans (up to 3 degrees); back hill 3px, person 6, mid 10, front 14, against the lean
+    if (hillLayers.length || tiltWrap) {   // route A: the frame leans (up to 3 degrees); back hill 3px, person 6, mid 10, front 14, against the lean
       if (tiltWrap) {   // route B: the card stands up on a tilted base, and leans up to 8 degrees
         if (reduce()) tiltWrap.style.transform = 'rotateX(-24deg)';
-        else { tiltWrap.style.transform = `rotateX(${(-24 + cur.y * 4).toFixed(2)}deg) rotateY(${(cur.x * 8).toFixed(2)}deg)`; hillLayers.forEach(([n, a]) => { n.style.translate = `${(cur.x * a * 1.6).toFixed(2)}px 0`; }); }
+        else tiltWrap.style.transform = `rotateX(${(-24 + cur.y * 4).toFixed(2)}deg) rotateY(${(cur.x * 8).toFixed(2)}deg)`;   // depth comes from translateZ, so no hill lean
       } else {
       const fr2 = inner.querySelector('.xBT2');
       if (reduce()) { if (fr2) fr2.style.rotate = ''; hillLayers.forEach(([n]) => { n.style.translate = ''; }); }
@@ -396,7 +452,8 @@ export function openStage(o) {
   async function envelopeArrives() {
     if (!env || state === 'opening' || state === 'card' || state === 'gift') return;
     state = 'envelope';
-    await play(['xBEnv', 'xBEnvTxt'], 10.0, 11.2);
+    if (peek && peek.isConnected) peek.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' });
+    await play(['xBEnv', 'xBEnvTxt'], 12.2, 13.4);
     env.style.pointerEvents = 'auto'; buzz(6);
   }
   async function openEnv() {
@@ -405,14 +462,14 @@ export function openStage(o) {
     state = 'opening'; env.style.pointerEvents = 'none'; e.win.hush(true);   // the message stays silent and still while the gift is open
     buzz(10);                                         // envelope opens: a light tap
     if (ringBox) ringBox.style.pointerEvents = 'none';
-    setTimeout(() => { if (host.isConnected) buzz([12, 50, 18]); }, (12.4 - 11.2) * 1000);   // card pops out: a success tap
-    // See my gift works as soon as it has risen into place (15.6 s on the walkthrough's loop)
-    setTimeout(() => { if (state === 'opening') { state = 'card'; giftBtnOn(); } }, (15.6 - 11.2) * 1000);
+    setTimeout(() => { if (host.isConnected) buzz([12, 50, 18]); }, (14.6 - 13.4) * 1000);   // card pops out: a success tap
+    // See my gift works as soon as it has risen into place (17.8 s on the walkthrough's loop, when the button is up)
+    setTimeout(() => { if (state === 'opening') { state = 'card'; giftBtnOn(); } }, (17.8 - 13.4) * 1000);
     const names = ['xBEnv', 'xBEnvTxt', 'xBFlapF', 'xBFlapB', 'xBInCard', 'xBCard', 'xBDark', 'xBVeil', 'xBBack', 'xBBtn', 'xBLetters', 'xBNote'];
-    // the walkthrough holds the button's press at 17.0; a long note just holds a little longer before it
-    // everything stops where the walkthrough holds (17.0, just before the button's press); a long note keeps writing
-    const p1 = play(names.filter(n => n !== 'xBLetters'), 11.2, 17.0);
-    const p2 = play(['xBLetters'], 11.2, HOLD);
+    // the walkthrough holds the button's press at 19.2; a long note just holds a little longer before it
+    // everything stops where the walkthrough holds (19.2, just before the button's press); a long note keeps writing
+    const p1 = play(names.filter(n => n !== 'xBLetters'), 13.4, 19.2);
+    const p2 = play(['xBLetters'], 13.4, HOLD);
     await p1; if (state === 'opening') { state = 'card'; giftBtnOn(); } await p2;
     if (btn && state === 'card') btn.focus({ preventScroll: true });
   }
@@ -422,11 +479,11 @@ export function openStage(o) {
     ev.stopPropagation(); if (state !== 'card') return;
     state = 'gift'; buzz(8); paintSound(); e.win.hush(true);
     runs.forEach(r => { r.stop = true; });
-    set(['xBEnv', 'xBEnvTxt', 'xBFlapF', 'xBFlapB', 'xBInCard', 'xBCard', 'xBDark', 'xBVeil', 'xBBack', 'xBBtn', 'xBNote'], 17.0);
+    set(['xBEnv', 'xBEnvTxt', 'xBFlapF', 'xBFlapB', 'xBInCard', 'xBCard', 'xBDark', 'xBVeil', 'xBBack', 'xBBtn', 'xBNote'], 19.2);
     try { e.winGift && e.winGift(); } catch {}
     (anims.xBLetters || []).forEach(a => { a.currentTime = a.effect.getTiming().duration; });
     bannerAway();                                     // the gift card rises to the top, where the preview bar sits
-    await play(['xBBtn', 'xBNote', 'xBCard', 'xBSheet', 'xBDim', 'xBTop'], 17.0, 18.4);
+    await play(['xBBtn', 'xBNote', 'xBCard', 'xBSheet', 'xBDim', 'xBTop'], 19.2, 20.6);
   };
   // the sheet's own buttons
   if (sheet) {
@@ -491,49 +548,53 @@ export function openStage(o) {
   set(Object.keys(anims), 0);
   // ---- trial route B: Mum first sees a closed card. Tapping it opens it, the person pops up, then the message plays
   const setupB = () => {
-    const t2 = inner.querySelector('.xBT2');
-    if (t2) {
-      const rig = document.createElement('div'); rig.style.cssText = 'position:absolute;inset:0;perspective:1100px;perspective-origin:50% 30%';
-      tiltWrap = document.createElement('div'); tiltWrap.style.cssText = 'position:absolute;inset:0;transform-origin:50% 78%;transform-style:preserve-3d;transform:rotateX(-24deg);opacity:0';
-      t2.parentElement.insertBefore(rig, t2); rig.append(tiltWrap); tiltWrap.append(t2);
-      const OCCF = { mothersday: 'a-mothers-day', fathersday: 'a-fathers-day', birthday: 'a-birthday', anniversary: 'a-anniversary', newbaby: 'a-new-baby', getwell: 'a-get-well-soon', xmas: 'a-christmas', wedding: 'a-wedding', moving: 'a-moving-home' };
-      const mascot = 'ui/img/w/' + (OCCF[e.st && e.st.occ] || 'a-wave') + '.svg';
-      const card = document.createElement('div');
-      card.setAttribute('role', 'button'); card.tabIndex = 0; card.setAttribute('aria-label', `Open ${w.M}’s card`);
-      card.style.cssText = 'position:absolute;left:45px;top:170px;width:300px;height:400px;border-radius:30px;background:#FBE3EA;box-shadow:0 24px 40px -10px rgba(10,4,18,.5);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;transform-origin:50% 100%;pointer-events:auto;cursor:pointer;z-index:30';
-      card.innerHTML = `<img src="${mascot}" alt="" style="width:132px;height:132px"><div style="font:800 40px/1.05 'Bricolage Grotesque',sans-serif;color:#2B1A3A;letter-spacing:-.02em">For ${w.W}<span style="color:#F2475F">.</span></div><div style="font:500 15px 'DM Sans',sans-serif;color:#8A5A6A">from ${w.M}</div>`;
-      const open = document.createElement('button'); open.type = 'button'; open.textContent = `Open ${w.M}’s card`;
-      open.style.cssText = "position:absolute;left:45px;right:45px;top:604px;height:56px;border:none;border-radius:28px;background:#FDB52F;color:#2B1A3A;font:700 17px 'DM Sans',sans-serif;pointer-events:auto;z-index:31";
-      root.append(card, open);
-      const hold = () => { [rdy, tint].forEach(n => { if (n) n.style.visibility = 'hidden'; }); };
-      hold();
-      let opened = false;
-      const doOpen = () => {
-        if (opened) return; opened = true; buzz(8); open.remove();
-        const ease = 'cubic-bezier(.16,1,.3,1)', rd = reduce();
-        card.animate(rd ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: 'rotateX(0)', opacity: 1 }, { transform: 'rotateX(-90deg)', opacity: 0 }], { duration: rd ? 200 : 1400, easing: ease, fill: 'forwards' }).finished.then(() => card.remove());
-        tiltWrap.animate([{ opacity: 0, translate: '0 60px' }, { opacity: 1, translate: '0 0' }], { duration: rd ? 200 : 900, delay: rd ? 0 : 550, easing: ease, fill: 'both' });
-        hillLayers.forEach(([n, a], i) => { if (!rd) n.animate([{ opacity: 0, translate: `0 ${50 + i * 8}px` }, { opacity: 1, translate: '0 0' }], { duration: 750, delay: 650 + i * 90, easing: ease, fill: 'backwards' }); });
-        setTimeout(() => { if (rdy) rdy.style.visibility = ''; if (tint) tint.style.visibility = ''; if (pill.isConnected && state === 'ready') pill.click(); }, rd ? 300 : 1500);
-      };
-      card.onclick = doOpen; open.onclick = doOpen; card.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') doOpen(); };
-    }
+    if (!bPop) return;
+    const OCCF = { mothersday: 'a-mothers-day', fathersday: 'a-fathers-day', birthday: 'a-birthday', anniversary: 'a-anniversary', newbaby: 'a-new-baby', getwell: 'a-get-well-soon', xmas: 'a-christmas', wedding: 'a-wedding', moving: 'a-moving-home' };
+    const mascot = 'ui/img/w/' + (OCCF[e.st && e.st.occ] || 'a-wave') + '.svg';
+    const card = document.createElement('div');
+    card.setAttribute('role', 'button'); card.tabIndex = 0; card.setAttribute('aria-label', `Open ${w.M}’s card`);
+    card.style.cssText = `position:absolute;left:45px;top:170px;width:300px;height:400px;border-radius:30px;background:${PINK};box-shadow:0 1px 0 #F3CFD9,0 2px 0 #ECC2CE,0 3px 0 #E4B6C4,0 24px 40px -10px rgba(30,12,24,.42);display:flex;flex-direction:column;align-items:center;justify-content:center;transform-origin:50% 100%;pointer-events:auto;cursor:pointer;z-index:30`;
+    card.innerHTML = `<img src="${mascot}" alt="" style="width:132px;height:132px;margin-top:-10px"><div style="font:800 40px/1.05 'Bricolage Grotesque',sans-serif;color:#2B1A3A;letter-spacing:-.025em;margin-top:14px">For ${w.W}<span style="color:#F2475F">.</span></div><div style="font:500 15px 'DM Sans',sans-serif;color:#8A5A6A;margin-top:4px">from ${w.M}</div>`;
+    card.append(flb(-12, -10, 32), flb(300 - 26, 40, 22), flb(300 - 30, 400 - 40, 28), flb(14, 400 - 30, 18));   // only the card's own blossoms
+    const open = document.createElement('button'); open.type = 'button'; open.textContent = `Open ${w.M}’s card`;
+    open.style.cssText = "position:absolute;left:45px;right:45px;top:604px;height:56px;border:none;border-radius:28px;background:#FDB52F;color:#2B1A3A;font:700 17px 'DM Sans',sans-serif;pointer-events:auto;z-index:31";
+    root.append(card, open);
+    [rdy, tint].forEach(n => { if (n) n.style.visibility = 'hidden'; });
+    let opened = false;
+    const doOpen = () => {
+      if (opened) return; opened = true; buzz(8); open.remove();
+      const ease = 'cubic-bezier(.16,1,.3,1)', rd = reduce();
+      // the cover folds down and away, then each layer stands up in turn: back hill, person, mid hill, front hill
+      card.animate(rd ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: 'perspective(1100px) rotateX(0)', opacity: 1, offset: 0 }, { opacity: 1, offset: .7 }, { transform: 'perspective(1100px) rotateX(-90deg)', opacity: 0 }], { duration: rd ? 200 : 900, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }).finished.then(() => card.remove());
+      bPop.rig.animate([{ opacity: 0 }, { opacity: 1 }], { duration: rd ? 200 : 300, delay: rd ? 0 : 450, fill: 'both' });
+      if (!rd) {
+        const up = (n, z, at) => n.animate([{ transform: `translateZ(${z}px) rotateX(-90deg)` }, { transform: `translateZ(${z}px) rotateX(0)` }], { duration: 750, delay: at, easing: ease, fill: 'backwards' });
+        up(bPop.backH, 14, 550); up(bPop.midH, 44, 750); up(bPop.frontH, 58, 950);
+        bPop.pl.animate([{ transform: 'translateZ(30px) translateY(140px)' }, { transform: 'translateZ(30px) translateY(0)' }], { duration: 650, delay: 650, easing: ease, fill: 'backwards' });
+        if (bPop.peek && bPop.peek.isConnected) bPop.peek.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 1100, fill: 'backwards' });
+      }
+      setTimeout(() => {   // the message starts by itself; the Play pill only shows if the phone held the sound back
+        if (tint) tint.style.visibility = ''; if (pill.isConnected && state === 'ready') pill.click();
+        setTimeout(() => { if (rdy && state === 'ready') rdy.style.visibility = ''; }, 120);
+      }, rd ? 300 : 1500);
+    };
+    card.onclick = doOpen; open.onclick = doOpen; card.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') doOpen(); };
   };
   if (o.route === 'B' && routeOn && pill) { let n = 0; const iv = setInterval(() => { if (!host.isConnected || ++n > 60) { clearInterval(iv); return; } if (state === 'ready') { clearInterval(iv); setupB(); } }, 50); }
   traf = requestAnimationFrame(tiltStep);
   if (o.mode === 'sheet') {
     // the gift sheet again, from "That was from Sam"
-    Object.values(anims).flat().forEach(a => { a.currentTime = 17.0 * 1000; });
+    Object.values(anims).flat().forEach(a => { a.currentTime = 19.2 * 1000; });
     (anims.xBLetters || []).forEach(a => { a.currentTime = a.effect.getTiming().duration; });
-    set(['xBCover'], 1.0); set(['xBIn'], 1.25); set(['xBEnv'], 13.2); set(['xBEnvTxt'], 12.0); set(['xBRingW'], 4.0); if (rdy) rdy.remove();
+    set(['xBCover'], 1.0); set(['xBIn'], 1.25); set(['xBEnv'], 15.4); set(['xBEnvTxt'], 14.2); set(['xBRingW'], 4.0); if (rdy) rdy.remove();
     state = 'gift';
-    play(['xBBtn', 'xBNote', 'xBCard', 'xBSheet', 'xBDim', 'xBTop'], 17.0, 18.4);
+    play(['xBBtn', 'xBNote', 'xBCard', 'xBSheet', 'xBDim', 'xBTop'], 19.2, 20.6);
     return { exit, host };
   }
   (async () => {
     const intro = play(['xBCover', 'xBIn'], 0, 1.25);
     const ok = await e.win.start({
-      host: pHost, w: Math.round(298 * Z), h: Math.round(386 * Z),
+      host: pHost, w: Math.round(winBox.w * Z), h: Math.round(winBox.h * Z), headK: winBox.headK,
       onEnd: () => {
         if (!host.isConnected) return;
         const was = state;

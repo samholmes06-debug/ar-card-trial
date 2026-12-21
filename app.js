@@ -1049,14 +1049,21 @@ function cutOut(seg) {
 // shot, not walking towards or away from the camera) as the automatic trim.
 function scanFrames() {
   for (const f of frames) {
-    let top = -1, bot = -1, sx = 0, n = 0;
+    let top = -1, bot = -1, sx = 0, n = 0, lx = MS, rx = -1;
     for (let y = 0; y < MS; y++) {
       let c = 0;
-      for (let x = 0; x < MS; x++) { if (f.m[y * MS + x] > 128) { c++; sx += x; n++; } }
+      for (let x = 0; x < MS; x++) { if (f.m[y * MS + x] > 128) { c++; sx += x; n++; if (x < lx) lx = x; if (x > rx) rx = x; } }
       if (c > 2) { if (top < 0) top = y; bot = y; }
     }
     if (top < 0 || n < 150) { f.box = null; f.head = null; continue; }
-    f.box = { top, bot, cx: sx / n };
+    // how many heads: separate runs of the cut-out a little below the top (1 or 2 people break out of the trial frames, 3+ stay inside)
+    let heads = 0;
+    for (const k of [0.06, 0.1]) {
+      const y = Math.min(MS - 1, top + Math.round((bot - top) * k)); let runs = 0, len = 0, gap = 9;
+      for (let x = 0; x <= MS; x++) { const on = x < MS && f.m[y * MS + x] > 128; if (on) { if (len === 0 && gap >= 2) runs++; len++; gap = 0; } else { if (len) len = 0; gap++; } }
+      heads = Math.max(heads, runs);
+    }
+    f.box = { top, bot, cx: sx / n, wid: (rx - lx + 1) / MS, heads };
     // The head is the top of the body column, not just the highest thing in the cut-out
     // (a toy or a bit of furniture behind them can sneak in). Find the body's middle from
     // the lower half, then the first rows with something solid above it.
@@ -1142,7 +1149,7 @@ function measure(tin = 0, tout = 1e9) {
   const fs = full.length >= 3 ? full : all;
   if (fs.length < 3) return null;
   const bot = med(fs.map(f => f.box.bot));
-  return { top: med(fs.map(f => f.box.top)) / MS, bot: (bot + 1) / MS, cx: med(fs.map(f => f.box.cx)) / MS, cropped: bot >= MS - 3 };
+  return { top: med(fs.map(f => f.box.top)) / MS, bot: (bot + 1) / MS, cx: med(fs.map(f => f.box.cx)) / MS, cropped: bot >= MS - 3, wid: med(fs.map(f => f.box.wid || 0)), heads: med(fs.map(f => f.box.heads || 1)) };
 }
 
 
@@ -2790,7 +2797,11 @@ async function startWindow(o) {
   // waist up: a little room above the head, cut at about the belly button
   // a clip filmed waist up (the person runs off the bottom of the video) fills the window head to the cut, edge hidden
   const cutOff = stats && stats.bot > 0.95;
-  const top = h * 1.07, bot = cutOff ? -h * 0.01 : h * 0.5, fov = 30;
+  const bot = cutOff ? -h * 0.01 : h * 0.5, fov = 30;
+  // o.headK: where the top of the head sits, as a share of the picture's height from the top (the trial routes
+  // draw the person taller than the window, so the head can break out over the frame's top edge)
+  const hk = o.headK > 0 && o.headK < 0.6 ? o.headK : 0;
+  const top = hk ? (h - hk * bot) / (1 - hk) : h * 1.07;
   camera.fov = fov; camera.aspect = W / H; camera.near = 0.05; camera.updateProjectionMatrix();
   // the sender's own framing (Edit video, Framing): zoom about the middle, then move the picture
   const fz = st.framing || { dx: 0, dy: 0, s: 1 }, V = (top - bot) / fz.s;
