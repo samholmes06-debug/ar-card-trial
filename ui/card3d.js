@@ -184,7 +184,14 @@ export async function createCard3D(o) {
 
   // ---------- motion ----------
   const DEV = { on: false, y: 0, p: 0, b: null };
-  const onOri = ev => { if (ev.gamma == null) return; if (!DEV.b) DEV.b = { g: ev.gamma, b: ev.beta }; const cl = (v, m) => Math.max(-m, Math.min(m, v)); DEV.y = DEV.y * .85 + cl(ev.gamma - DEV.b.g, 14) * .15; DEV.p = DEV.p * .85 + cl(ev.beta - DEV.b.b, 10) * .15; DEV.on = true; };
+  // tilt follows MOVEMENT of the phone only: the neutral pose is a slow average of how it is held, so held steady the card sits square-on
+  const onOri = ev => {
+    if (ev.gamma == null || ev.beta == null) return;
+    const cl = (v, m) => Math.max(-m, Math.min(m, v));
+    if (!DEV.b) DEV.b = { g: ev.gamma, b: ev.beta };
+    DEV.b.g += (ev.gamma - DEV.b.g) * .006; DEV.b.b += (ev.beta - DEV.b.b) * .006;
+    DEV.y = DEV.y * .85 + cl(ev.gamma - DEV.b.g, 12) * .15; DEV.p = DEV.p * .85 + cl(ev.beta - DEV.b.b, 9) * .15; DEV.on = true;
+  };
   addEventListener('deviceorientation', onOri);
   const M = { ang: Spring(0, 170, 19), lift: Spring(0, 140, 20), arr: Spring(0, 90, 13), fold: Spring(0, 40, 12.6), stp: Spring(0, 62, 14.5), env: Spring(0, 46, 11),
     t: 0, tw: 0, dragging: false, user: false, landed: false, playT: -1, playing: false, wait: true, gate: true, mode: 'float' };
@@ -213,7 +220,7 @@ export async function createCard3D(o) {
   let lastTT = undefined;
   const pose = () => {
     const t = M.t;
-    let yaw, pit; if (reduce) { yaw = 0; pit = 0; } else if (DEV.on) { yaw = DEV.y; pit = DEV.p; } else { yaw = 7 * Math.sin(t * .52) + 2.2 * Math.sin(t * 1.31 + .7); pit = 3.6 * Math.sin(t * .41 + 1.2) + 1.2 * Math.sin(t * 1.07); }
+    let yaw, pit; if (reduce) { yaw = 0; pit = 0; } else if (DEV.on) { yaw = DEV.y; pit = DEV.p; } else { yaw = 3.2 * Math.sin(t * .52) + 1 * Math.sin(t * 1.31 + .7); pit = 1.6 * Math.sin(t * .41 + 1.2) + .5 * Math.sin(t * 1.07); }
     if (QS.get('yaw') !== null) { yaw = +QS.get('yaw'); pit = +(QS.get('pit') || 0); }
     const ar = M.arr.x, lf = M.lift.x, f = Math.max(0, M.fold.x), st1 = Math.max(0, M.stp.x), e = Math.max(0, M.env.x), a = M.ang.x;
     // fold: crease 1 forward, crease 2 up (slightly behind), as one sheet
@@ -226,7 +233,7 @@ export async function createCard3D(o) {
     } else {
       // floating: arrival, lift, tilt; lift the card a touch as it folds so the stand stays in frame
       rig.position.set(0, -(1 - ar) * 60 + lf * 10 + f * 36, lf * 70 + (1 - ar) * -120);
-      rig.rotation.set((-(1 - ar) * 22 - pit * 1.1 + f * -6) * Math.PI / 180, 0, 0);
+      rig.rotation.set((-(1 - ar) * 22 - pit * 1.1) * Math.PI / 180, 0, 0);
       rig.scale.setScalar(.94 + .06 * ar);
     }
     B.rotation.set(0, Math.PI - (a - (M.mode === 'placed' ? 0 : yaw * 1.1)) * Math.PI / 180, 0);
