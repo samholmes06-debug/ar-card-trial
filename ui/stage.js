@@ -5,7 +5,7 @@
 // Live parts in place of the walkthrough's pictures: Mum's camera behind everything and under the window's glass
 // (blueprint glass values, FIXED), the sender cut out by the engine in the window, the ring following the video,
 // the note written on from the sender's own words.
-import { WALK2 } from './walk2.js?v=170';
+import { WALK2 } from './walk2.js?v=171';
 
 const SD = 24.2;                       // the walkthrough's loop, in seconds (22 s plus the 2.2 s Ready hold)
 const C_RING = 2 * Math.PI * 20.5;
@@ -172,7 +172,7 @@ export function openStage(o) {
   // are in shot (heads counted on the cut-out) and the whole head is in the video; otherwise everyone stays inside.
   let hillLayers = [], tiltWrap = null, bPop = null, peek = null;
   const PINK = '#FBE3EA';
-  const routeOn = (o.route === 'A' || o.route === 'B' || o.route === 'C') && o.mode !== 'sheet' && o.mode !== 'again' && win && person;
+  const routeOn = (o.route === 'A' || o.route === 'B' || o.route === 'C' || o.route === 'D') && o.mode !== 'sheet' && o.mode !== 'again' && win && person;
   const stt = e.stats;
   const breakOut = !!(routeOn && stt && stt.top > 0.02 && !(stt.heads >= 3));
   const winBox = { w: 298, h: 386, headK: 0 };
@@ -240,7 +240,8 @@ export function openStage(o) {
   // ---- trial C (T02, card-premium-v1/BUILD-TRIAL.md): the turn-over card. Mum swipes it over; the back is a studio
   // portrait window with the person's head past the card's top edge. Geometry, colours and springs copied from the source.
   let cSim = null;
-  if (routeOn && o.route === 'C') {
+  const isD = o.route === 'D';
+  if (routeOn && (o.route === 'C' || isD)) {
     const CO = { mothersday: ['#FBE3EA', '#FFF1F5', '#F2BCCB', '#E9A3B6'], xmas: ['#E2F2E7', '#F2FAF4', '#BFE1CB', '#9FD0B1'] };
     const [bg, hi, deep, deeper] = CO[e.st && e.st.occ] || CO.mothersday;
     const CT = 150;                                    // the card's top in the 390x780 stage (the source's 196 in 844, moved up to fit)
@@ -252,6 +253,24 @@ export function openStage(o) {
     const grain = `<div style="position:absolute;inset:0;border-radius:12px;pointer-events:none;mix-blend-mode:multiply;opacity:.55;background-image:${GRAIN}"></div>`;
     const sheen = '<div class="cSheen" style="position:absolute;inset:0;border-radius:12px;pointer-events:none;mix-blend-mode:soft-light;background:linear-gradient(112deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.75) 47%,rgba(255,255,255,0) 64%);background-size:260% 100%"></div>';
     const shade = cls => `<div class="${cls}" style="position:absolute;inset:0;border-radius:12px;pointer-events:none;background:#2B1A3A;opacity:0"></div>`;
+    // trial D: the sill folds out from the card's bottom edge, the person steps out onto it, the lip carries the caption and ring
+    const DD = 104, LL = 60;
+    const fsl = z => `<div class="dFs" style="position:absolute;inset:0;border-radius:0 0 10px 10px;background:${deep};transform:translateZ(${z}px)"></div>`;
+    const bkHTML = !isD ? '' : `<div class="dBk" style="position:absolute;left:0;top:0;width:300px;height:420px;transform-style:preserve-3d;transform:rotateY(180deg) translateZ(1.8px);pointer-events:none">
+  <div class="dFlap" style="position:absolute;left:0;top:420px;width:300px;height:${DD}px;transform-origin:50% 0;transform-style:preserve-3d;transform:rotateX(-180deg)">
+   ${[-1.2, -.6, 0].map(fsl).join('')}
+   <div class="dFs" style="position:absolute;inset:0;border-radius:0 0 4px 4px;transform:translateZ(.6px);background:linear-gradient(180deg,${deep} 0%,${bg} 30%,${hi} 100%)"><div style="position:absolute;inset:0;background:url(ui/img/w/paper.jpg) center/cover;mix-blend-mode:multiply;opacity:.45"></div><div class="dFoot" style="position:absolute;left:70px;top:${Math.round(DD * .42 - 23)}px;width:160px;height:46px;border-radius:50%;background:radial-gradient(closest-side,rgba(43,26,58,.38),rgba(43,26,58,0));opacity:0"></div></div>
+   <div class="dLip" style="position:absolute;left:0;top:${DD}px;width:300px;height:${LL}px;transform-origin:50% 0;transform-style:preserve-3d">
+    ${[-1.2, -.6, 0].map(fsl).join('')}
+    <div style="position:absolute;inset:0;transform:translateZ(.6px);backface-visibility:hidden;-webkit-backface-visibility:hidden"><div class="dFs" style="position:absolute;inset:0;border-radius:0 0 10px 10px;background:${deep}"></div></div>
+    <div class="dLipC" style="position:absolute;inset:0;transform:rotateX(180deg) translateZ(1.8px);backface-visibility:hidden;-webkit-backface-visibility:hidden"><div class="dFs" style="position:absolute;inset:0;border-radius:0 0 10px 10px;background:radial-gradient(140% 120% at 20% 0%,${hi} 0%,${bg} 60%,${deep} 150%)"></div><div style="position:absolute;inset:0;border-radius:0 0 10px 10px;background:url(ui/img/w/paper.jpg) center/cover;mix-blend-mode:multiply;opacity:.45"></div>
+     <div class="cCap" style="position:absolute;left:20px;right:70px;top:9px"></div>
+     <div class="cSheen" style="position:absolute;inset:0;border-radius:0;pointer-events:none;mix-blend-mode:soft-light;background:linear-gradient(112deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.75) 47%,rgba(255,255,255,0) 64%);background-size:260% 100%"></div></div>
+   </div>
+  </div>
+  <div class="dOut" style="position:absolute;transform-origin:50% 100%;backface-visibility:hidden;-webkit-backface-visibility:hidden"></div>
+  <div class="dEnv" style="position:absolute;left:90px;top:200px;width:120px;height:78px;backface-visibility:hidden;-webkit-backface-visibility:hidden;opacity:0"><svg viewBox="0 0 160 104" style="width:100%;height:100%;display:block;filter:drop-shadow(0 10px 14px rgba(43,26,58,.28))"><defs><linearGradient id="dEg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFCF8"/><stop offset="1" stop-color="#F3EBE4"/></linearGradient></defs><rect x="1" y="1" width="158" height="102" rx="8" fill="url(#dEg)" stroke="rgba(43,26,58,.08)"/><path d="M4 8 L80 60 L156 8" fill="none" stroke="rgba(43,26,58,.14)" stroke-width="1.5"/></svg></div>
+ </div>`;
     const world = document.createElement('div'); world.className = 'cWorld';
     world.style.cssText = 'position:absolute;inset:0;perspective:1150px;perspective-origin:50% 42%;pointer-events:none';
     world.innerHTML = `<div class="cShadow" style="position:absolute;left:70px;top:${CT + 414}px;width:250px;height:40px;border-radius:50%;background:radial-gradient(closest-side,rgba(30,18,24,.42),rgba(30,18,24,0));filter:blur(6px);opacity:0"></div>
@@ -263,10 +282,11 @@ export function openStage(o) {
  <div class="cBack" style="position:absolute;left:0;top:-90px;width:300px;height:510px;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform-style:flat;transform:rotateY(180deg) translateZ(1.8px);transform-origin:50% 300px">
   <div class="cInner" style="position:absolute;left:0;top:90px;width:300px;height:420px">${paperLayers}
    <svg style="position:absolute;inset:0" width="300" height="420" viewBox="0 0 300 420"><defs><radialGradient id="cSt" cx="50%" cy="34%" r="70%"><stop offset="0" stop-color="${hi}"/><stop offset=".45" stop-color="${deep}"/><stop offset="1" stop-color="${deeper}"/></radialGradient></defs><path d="${WINP}" fill="url(#cSt)"/><path d="${WINP}" fill="none" stroke="rgba(43,26,58,.10)" stroke-width="1"/></svg>
-   <div class="cPP" style="position:absolute;inset:0;clip-path:path('${CLIP}')"></div>
+   ${isD ? '' : `<div class="cPP" style="position:absolute;inset:0;clip-path:path('${CLIP}')"></div>
    <svg style="position:absolute;left:0;top:0;pointer-events:none" width="300" height="420"><path d="M14 300 Q150 334 286 300" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1.3"/></svg>
-   <div class="cCap" style="position:absolute;left:24px;right:86px;top:338px"></div>
+   <div class="cCap" style="position:absolute;left:24px;right:86px;top:338px"></div>`}
    ${grain}${sheen}${shade('cShadeB')}</div></div>
+ ${isD ? bkHTML : ''}
 </div>
 <div class="cHint" style="position:absolute;left:50%;top:${CT + 456}px;transform:translateX(-50%);height:40px;padding:0 18px 0 14px;border-radius:20px;background:rgba(43,26,58,.88);color:#fff;font:600 14px 'DM Sans',sans-serif;display:flex;gap:8px;align-items:center;white-space:nowrap;opacity:0;transition:opacity .35s"><svg width="20" height="12" viewBox="0 0 20 12" aria-hidden="true"><path d="M18 6H2M6 1.5 1.5 6 6 10.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Swipe to turn it over</span></div>`;
     const t2 = inner.querySelector('.xBT2');
@@ -276,27 +296,35 @@ export function openStage(o) {
     qa(inner, '.xBReady').forEach(n => { n.style.visibility = 'hidden'; });
     const cq = sel => world.querySelector(sel);
     // the person: the engine's cut-out video, 330 wide at left -15, top -60 on the card's back
-    person.style.cssText = 'position:absolute;left:-15px;top:-60px;width:330px;height:396px';
-    pHost.style.filter = 'drop-shadow(4px 10px 10px rgba(43,26,58,.16))';
-    cq('.cPP').append(person);
+    if (isD) { person.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%'; cq('.dOut').append(person); }
+    else {
+      person.style.cssText = 'position:absolute;left:-15px;top:-60px;width:330px;height:396px';
+      pHost.style.filter = 'drop-shadow(4px 10px 10px rgba(43,26,58,.16))';
+      cq('.cPP').append(person);
+    }
     // caption and ring: the stage's own (filled with the real words; the ring keeps its pause, play and replay)
     const capRow = frameEl && [...frameEl.children].find(n => n !== win && n.querySelector && n.querySelector('.xBRingW'));
     const capText = capRow && capRow.firstElementChild;
     const ringW = capRow && capRow.querySelector('.xBRingW');
     if (capText) { capText.style.cssText = 'display:flex;flex-direction:column'; cq('.cCap').append(capText); }
-    if (ringW) { ringW.style.position = 'absolute'; ringW.style.right = '22px'; ringW.style.top = '342px'; ringW.style.visibility = 'visible'; cq('.cInner').append(ringW); }
+    if (ringW) { ringW.style.position = 'absolute'; ringW.style.right = isD ? '16px' : '22px'; ringW.style.top = isD ? '7px' : '342px'; ringW.style.visibility = 'visible'; cq(isD ? '.dLipC' : '.cInner').append(ringW); }
     // the envelope comes out from behind the card's bottom edge, then sits just under it
-    const env0 = inner.querySelector('.xBEnv'); if (env0) env0.style.top = (parseFloat(env0.style.top) - 58) + 'px';
+    const env0 = inner.querySelector('.xBEnv'); if (env0 && !isD) env0.style.top = (parseFloat(env0.style.top) - 58) + 'px';
     const envT = inner.querySelector('.xBEnvTxt'); if (envT) envT.style.top = (CT + 516) + 'px';
     Object.assign(winBox, { w: 330, h: 396, headK: breakOut ? 38 / 396 : 90 / 396 });
-    cSim = { world, card: cq('.cCard'), hint: cq('.cHint'), CT };
+    cSim = { world, card: cq('.cCard'), hint: cq('.cHint'), CT, isD, DD, LL, pHost, breakOut };
   }
   const cFill = () => {   // after the app's fill: the front's message, one word per line, and the caption's coral full stops
     if (!cSim) return;
     const cap = cSim.world.querySelector('.cCap'), spans = cap ? qa(cap, 'span') : [];
     const title = spans[0] ? T(spans[0]).replace(/[.!]+$/, '') : 'Happy ' + w.W;
     if (spans[0]) { spans[0].style.cssText = "font:800 22px/1.05 'Bricolage Grotesque',sans-serif;letter-spacing:-.025em;color:#2B1A3A"; spans[0].innerHTML = ''; spans[0].append(title, Object.assign(document.createElement('span'), { textContent: '.', style: 'color:#F2475F' })); }
-    if (spans[1]) spans[1].style.cssText = "display:block;font:500 13px 'DM Sans',sans-serif;opacity:.62;margin-top:7px;color:#2B1A3A";
+    if (cSim.isD) {   // the lip carries only the caption, and a long name steps down to fit two lines
+      if (spans[1]) spans[1].remove();
+      const mc2 = document.createElement('canvas').getContext('2d'); mc2.font = "800 22px 'Bricolage Grotesque'";
+      const wd = mc2.measureText(title + '.').width, avail = 210;
+      if (spans[0]) spans[0].style.fontSize = (wd > avail * 2 * .9 ? 16 : wd > avail ? 19 : 22) + 'px';
+    } else if (spans[1]) spans[1].style.cssText = "display:block;font:500 13px 'DM Sans',sans-serif;opacity:.62;margin-top:7px;color:#2B1A3A";
     const msg = cSim.world.querySelector('.cMsg');
     const words = title.split(/\s+/);
     // shrink the type if the longest word (a long name) would run past the card
@@ -524,6 +552,29 @@ export function openStage(o) {
   async function envelopeArrives() {
     if (!env || state === 'opening' || state === 'card' || state === 'gift') return;
     state = 'envelope';
+    if (cSim && cSim.S && cSim.isD) {   // trial D: the envelope rises from behind the lip to Mum's chest height; then the app's envelope takes over exactly there
+      const S = cSim.S; S.env.target = 1;
+      for (let i = 0; i < 60 && S.env.x < .985 && state === 'envelope'; i++) await new Promise(r => setTimeout(r, 50));
+      if (state !== 'envelope') return;
+      const de = cSim.world.querySelector('.dEnv'), dr = de.getBoundingClientRect();
+      set(['xBEnv'], 13.4);
+      const sv = [...env.querySelectorAll('svg')].map(x => x.getBoundingClientRect()).filter(r => r.width);
+      if (sv.length) {
+        const l = Math.min(...sv.map(r => r.left)), r2 = Math.max(...sv.map(r => r.right)), t = Math.min(...sv.map(r => r.top)), b = Math.max(...sv.map(r => r.bottom));
+        const k = (host.getBoundingClientRect().width / 390) || 1, sc2 = dr.width / (r2 - l);
+        env.style.transformOrigin = '0 0';
+        env.style.left = (parseFloat(env.style.left) + ((dr.left + dr.width / 2) - (l + r2) / 2) / k) + 'px';
+        env.style.top = (parseFloat(env.style.top) + ((dr.top + dr.height / 2) - (t + b) / 2) / k) + 'px';
+        void sc2;
+      }
+      if (envTxt) {   // the words sit low on a pill, clear of the face and readable over any room
+        envTxt.style.top = '678px';
+        if (!envTxt.querySelector('span')) { const sp = document.createElement('span'); sp.textContent = envTxt.textContent; sp.style.cssText = "display:inline-block;height:40px;padding:0 18px;border-radius:20px;background:rgba(43,26,58,.88);color:#fff;font:600 14px/40px 'DM Sans',sans-serif;text-shadow:none"; envTxt.textContent = ''; envTxt.append(sp); }
+      }
+      S.envDone = true; de.style.opacity = 0;
+      await play(['xBEnvTxt'], 12.6, 13.4);
+      env.style.pointerEvents = 'auto'; buzz(6); return;
+    }
     if (cSim && cSim.S) {   // trial C: the envelope slides out from behind the card on a spring, and the card lifts
       set(['xBEnv'], 13.4); env.style.translate = '0 -118px'; cSim.S.env.target = 1;
       await new Promise(r => setTimeout(r, 700)); if (state !== 'envelope') return;
@@ -659,11 +710,31 @@ export function openStage(o) {
     card.onclick = doOpen; open.onclick = doOpen; card.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') doOpen(); };
   };
   // ---- trial C: the springs (source: card-premium-v1/index.html), integrated at 240 Hz
+  // trial D, one frame: the sill and lip angles, Sam stepping out of the window onto the sill, the shadow, the envelope's rise
+  const dLast = { st: -1 };
+  const renderD = (S, q) => {
+    const DD = cSim.DD, f = S.fold.x, lp = S.lip.x, st = Math.max(0, S.stp.x), e = Math.max(0, S.env.x);
+    q('.dFlap').style.transform = `rotateX(${-180 + f * 270}deg)`;   // tucked exactly flat behind the card, so no edge pokes through the front
+    q('.dLip').style.transform = `rotateX(${Math.max(0, lp) * 90}deg)`;
+    const W0 = 330, W1 = 372, x0 = -15, y0 = -60, w = W0 + (W1 - W0) * st, h = w * 1.2;
+    const bottom = (y0 + 396) + (425 - (y0 + 396)) * st, lft = 150 - w / 2 + (x0 + 165 - 150) * (1 - st), tp = bottom - h;
+    const zz = .5 + DD * .42 * Math.min(1, st) + Math.sin(Math.PI * Math.min(1, st)) * 6;
+    const out = q('.dOut'), E = st * 260;
+    out.style.left = lft + 'px'; out.style.top = tp + 'px'; out.style.width = w + 'px'; out.style.height = h + 'px';
+    out.style.transform = `translateZ(${zz}px) translateY(${-Math.sin(Math.PI * Math.min(1, st)) * 10}px)`;
+    out.style.clipPath = `path('M${(14 - E - lft).toFixed(1)} ${(-400 - tp).toFixed(1)} H${(286 + E - lft).toFixed(1)} V${(300 + E - tp).toFixed(1)} Q${(150 - lft).toFixed(1)} ${(334 + E - tp).toFixed(1)} ${(14 - E - lft).toFixed(1)} ${(300 + E - tp).toFixed(1)} Z')`;
+    // Sam's shadow on the card, drawn from the cut-out itself (the engine canvas), growing as Sam steps out
+    if (Math.abs(st - dLast.st) > .004) { dLast.st = st; cSim.pHost.style.filter = st > .004 ? `drop-shadow(${(4 + st * 20).toFixed(1)}px ${(10 + st * 16).toFixed(1)}px ${(8 + st * 10).toFixed(1)}px rgba(43,26,58,${(.3 * st).toFixed(2)}))` : 'none'; }
+    q('.dFoot').style.opacity = st;
+    const ev = q('.dEnv'); ev.style.opacity = e > .01 && !S.envDone ? 1 : 0;
+    ev.style.transform = `translate3d(0,${175 - e * 125}px,${DD * .42 + 14 + e * (DD + 50 - DD * .42)}px) rotateX(${(1 - e) * 20}deg) rotateZ(${(1 - e) * -5}deg) scale(${.62 + .38 * Math.min(1, e)})`;
+  };
   const setupC = () => {
     if (!cSim) return;
     const { card, hint, world } = cSim, q = sel => world.querySelector(sel);
     const Spring = (x, k, c) => ({ x, v: 0, k, c, target: x, step(dt) { const a = -this.k * (this.x - this.target) - this.c * this.v; this.v += a * dt; this.x += this.v * dt; } });
-    const S = { ang: Spring(0, 170, 19), lift: Spring(0, 140, 20), arr: Spring(0, 90, 13), env: Spring(0, 70, 12), t: 0, dragging: false, user: false, landed: false, playT: -1, started: false };
+    const isD = cSim.isD, DD = cSim.DD;
+    const S = { ang: Spring(0, 170, 19), lift: Spring(0, 140, 20), arr: Spring(0, 90, 13), env: isD ? Spring(0, 46, 11) : Spring(0, 70, 12), fold: Spring(0, 58, 14), lip: Spring(0, 150, 15), stp: Spring(0, 62, 14.5), t: 0, dragging: false, user: false, landed: false, playT: -1, foldT: 0, stpT: 0, started: false };
     S.arr.target = 1;
     cSim.S = S;
     const rd = reduce();
@@ -698,7 +769,8 @@ export function openStage(o) {
     card.addEventListener('pointerup', up); card.addEventListener('pointercancel', up);
     card.addEventListener('click', ev => ev.stopPropagation());
     card.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && !S.landed) { ev.preventDefault(); turnNow(380); } });
-    let last = performance.now();
+    let stpGo = false, last = performance.now();
+    const QSD = new URLSearchParams(location.search), QYAW = QSD.get('yaw'), QPIT = QSD.get('pit');   // test only: fix the tilt
     const frame = now => {
       if (!host.isConnected) { removeEventListener('deviceorientation', onOri); return; }
       const dt = Math.min(.033, (now - last) / 1000); last = now;
@@ -708,28 +780,39 @@ export function openStage(o) {
         if (!S.user && S.t > 1.5 && S.t < 2.4) S.ang.target = rd ? 0 : Math.sin((S.t - 1.5) / .9 * Math.PI) * 14;   // the nudge: swipe me
         else if (!S.user && !S.dragging && S.ang.target < 90) S.ang.target = 0;
         if (!S.dragging) S.ang.step(h);
-        S.lift.step(h); S.arr.step(h); S.env.step(h);
+        S.lift.step(h); S.arr.step(h); S.env.step(h); if (isD) { S.fold.step(h); S.lip.step(h); S.stp.step(h); }
       }
       // a Play from elsewhere (Watch again, the preview's replay) turns the card itself
       if (!S.landed && S.ang.target !== 180 && state !== 'ready' && state !== 'intro') turnNow(380);
-      if (!S.landed && S.ang.target === 180 && Math.abs(S.ang.x - 180) < 6 && Math.abs(S.ang.v) < 60) { S.landed = true; S.playT = S.t + .25; card.setAttribute('aria-label', 'Sam’s message'); card.style.cursor = 'default'; }
+      if (!S.landed && S.ang.target === 180 && Math.abs(S.ang.x - 180) < 6 && Math.abs(S.ang.v) < 60) {
+        S.landed = true; card.setAttribute('aria-label', 'Sam’s message'); card.style.cursor = 'default';
+        if (isD) S.foldT = S.t + .2; else S.playT = S.t + .25;
+      }
+      if (isD) {   // landed, then: the sill folds out, the lip drops, Sam steps out, and the video starts
+        if (S.foldT && S.t >= S.foldT) { S.foldT = 0; S.fold.target = 1; }
+        if (S.fold.x > .93) S.lip.target = 1;
+        if (S.lip.x > .8 && !S.stpT) S.stpT = S.t + .1;
+        if (S.stpT && S.t >= S.stpT) { if (cSim.breakOut) S.stp.target = 1; stpGo = true; }
+        if (stpGo && !S.started && S.playT < 0 && (cSim.breakOut ? S.stp.x > .88 : S.lip.x > .95)) S.playT = S.t + .15;
+      }
       if (S.playT > 0 && S.t >= S.playT) { S.playT = -1; startMsg(); }
       // render
       const a = S.ang.x, ar = S.arr.x, lf = S.lift.x;
       let yaw, pit;
       if (rd) { yaw = 0; pit = 0; } else if (DEV.on) { yaw = DEV.y; pit = DEV.p; } else { yaw = 7 * Math.sin(S.t * .52) + 2.2 * Math.sin(S.t * 1.31 + .7); pit = 3.6 * Math.sin(S.t * .41 + 1.2) + 1.2 * Math.sin(S.t * 1.07); }
-      const idle = yaw * 1.1, idx = -pit * 1.1;
-      card.style.transform = `translate3d(0,${(1 - ar) * 60 - lf * 10 - S.env.x * 30}px,${lf * 70 + (1 - ar) * -120}px) rotateX(${(1 - ar) * 22 + idx}deg) rotateY(${-a + idle}deg) scale(${.94 + .06 * ar})`;
+      let idle = yaw * 1.1, idx = -pit * 1.1; if (QYAW !== null) { idle = +QYAW; idx = +(QPIT || 0); }
+      card.style.transform = `translate3d(0,${(1 - ar) * 60 - lf * 10 - (isD ? 0 : S.env.x * 30)}px,${lf * 70 + (1 - ar) * -120}px) rotateX(${(1 - ar) * 22 + idx + (isD ? S.fold.x * 12 : 0)}deg) rotateY(${-a + idle}deg) scale(${.94 + .06 * ar})`;
       card.style.opacity = Math.min(1, ar * 1.6);
       const ca = Math.abs(Math.cos(a * Math.PI / 180));
-      q('.cShadow').style.cssText += `;opacity:${.85 * ar};transform:translateY(${-S.env.x * 30}px) scaleX(${.25 + .75 * ca}) scale(${1 - lf * .12})`;
+      { const sh = q('.cShadow'); sh.style.opacity = .85 * ar; sh.style.transform = `translateY(${isD ? S.fold.x * 40 : -S.env.x * 30}px) scaleX(${.25 + .75 * ca}) scale(${1 - lf * .12})`; }
       const pos = (a / 180) * 100;
       world.querySelectorAll('.cSheen').forEach(x => { x.style.backgroundPosition = `${100 - pos + idle * 3}% 0`; x.style.opacity = .35 + .65 * Math.sin(Math.min(Math.PI, Math.max(0, a) / 180 * Math.PI)) + .15; });
       q('.cShadeF').style.opacity = Math.max(0, Math.sin(Math.min(90, Math.max(0, a)) * Math.PI / 180)) * .35;
       q('.cShadeB').style.opacity = Math.max(0, Math.sin(Math.min(90, Math.max(0, 180 - a)) * Math.PI / 180)) * .35;
       if (!S.started) hint.style.opacity = String(Math.min(ar, 1) * (S.ang.target === 180 ? 0 : 1) * (S.t > .6 ? 1 : 0));
+      if (isD) renderD(S, q);
       // the envelope slides out from behind the card's bottom edge
-      if (env && S.env.target) {
+      if (env && S.env.target && !isD) {
         env.style.translate = `0 ${(S.env.x - 1) * 118}px`; env.style.rotate = `${(1 - S.env.x) * -4}deg`;
         const cb = card.getBoundingClientRect().bottom - 4, er = env.getBoundingClientRect(), k = er.height / (env.offsetHeight || 1);
         env.style.clipPath = S.env.x > .98 ? '' : `inset(${Math.max(0, (cb - er.top) / k).toFixed(1)}px -60px -60px -60px)`;
@@ -738,7 +821,7 @@ export function openStage(o) {
     };
     requestAnimationFrame(frame);
   };
-  if (o.route === 'C' && routeOn) { let n = 0; const iv = setInterval(() => { if (!host.isConnected || ++n > 80) { clearInterval(iv); return; } if (state === 'ready') { clearInterval(iv); setupC(); } }, 50); }
+  if ((o.route === 'C' || o.route === 'D') && routeOn) { let n = 0; const iv = setInterval(() => { if (!host.isConnected || ++n > 80) { clearInterval(iv); return; } if (state === 'ready') { clearInterval(iv); setupC(); } }, 50); }
   if (o.route === 'B' && routeOn && pill) { let n = 0; const iv = setInterval(() => { if (!host.isConnected || ++n > 60) { clearInterval(iv); return; } if (state === 'ready') { clearInterval(iv); setupB(); } }, 50); }
   traf = requestAnimationFrame(tiltStep);
   if (o.mode === 'sheet') {
