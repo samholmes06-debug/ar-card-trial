@@ -3,12 +3,12 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=161';
-import { WALK2 } from './walk2.js?v=161';
-import { openStage } from './stage.js?v=161';
+import { WALK, FR } from './walk.js?v=162';
+import { WALK2 } from './walk2.js?v=162';
+import { openStage } from './stage.js?v=162';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v161';
+const VER = 'v162';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -135,7 +135,7 @@ function mount(host, key) {
 }
 // RULE (Sam, Dec 20): every person and photo in the walkthrough is a stand-in. In the app they never show: each one starts
 // hidden, and only the user's own picture or video (camera, video still, cut-out, standard picture) is put in its place.
-const STAND = /room_portrait3|room_wide|sender-cut|dan-cam|dan-cut|tom-cut|group-cam|group-cut|group3-cut|framed\.jpg|framed-group|framed-glass|glass-backdrop-stock/;
+const STAND = /room_portrait3|room_wide|sender-cut|dan-cam|dan-cut|tom-cut|group-cam|group-cut|group3-cut|framed\.jpg|framed-group|framed-glass|framed-neutral|glass-backdrop-stock/;
 function standIns(art) {
   qa(art, 'img').forEach(i => { if (STAND.test(i.getAttribute('src') || '')) { i.dataset.standin = '1'; i.style.visibility = 'hidden'; } });
   qa(art, '[style*="url("]').forEach(x => { if (STAND.test(x.getAttribute('style'))) x.style.backgroundImage = 'none'; });
@@ -1239,14 +1239,14 @@ WIRE.prevend = r => {
 // ---- Mum's side, from the current walkthrough (screens 62 to 67)
 // the standard picture (blueprint, screen 62): the sender cut out over one standard living room with exactly the AR glass
 function stdPic(root) {
-  const ims = qa(root, 'img[src*="framed-glass.jpg"]'); if (!ims.length) return;   // the frame carousel has one on every card
+  const ims = qa(root, 'img[src*="framed-glass.jpg"],img[src*="framed-neutral.jpg"]'); if (!ims.length) return;   // the frame carousel has one on every card
   const u = S.mode === 'recv' ? E().coverURL : (S.std || E().coverURL);
   ims.forEach(im => { if (u) { im.src = u; im.style.visibility = ''; } else im.style.visibility = 'hidden'; });   // never show the stand-in person while the real picture is still being made
 }
 async function makeStandard() {
   const e = E(), W = 660, H = 857;
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  const bg = await loadImg('ui/img/w/glass-backdrop.jpg'); if (bg) x.drawImage(bg, 0, 0, W, H); else { x.fillStyle = '#E9E1E6'; x.fillRect(0, 0, W, H); }
+  const bg = await loadImg('ui/img/w/neutral-bg.jpg'); if (bg) x.drawImage(bg, 0, 0, W, H); else { x.fillStyle = '#E9E1E6'; x.fillRect(0, 0, W, H); }
   const cs = e.cutStill;
   if (cs) {
     // the same framing as the stage: head near the top (7%), cut about mid-thigh, never at a joint
@@ -2084,7 +2084,7 @@ WIRE.framing = r => {
   // the grid lines and the edge sit over the picture: let touches through to it
   let sib = c.nextElementSibling; while (sib) { sib.style.pointerEvents = 'none'; sib = sib.nextElementSibling; }
   const from = txtHas(r.querySelector('[style*="padding: 10px 6px 12px"]') || r, 'from '); if (from && !$('fname').value.trim()) from.textContent = 'from you';
-  const x = c.getContext('2d'); let bg = null; loadImg('ui/img/w/glass-backdrop.jpg').then(i => { bg = i; draw(); });
+  const x = c.getContext('2d'); let bg = null; loadImg('ui/img/w/neutral-bg.jpg').then(i => { bg = i; draw(); });
   const cs = E().cutStill; let liveCut = null, alive = true, lv = null;
   function draw() {
     const CW = c.width, CH = c.height; x.clearRect(0, 0, CW, CH);

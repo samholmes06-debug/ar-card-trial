@@ -5,7 +5,7 @@
 // Live parts in place of the walkthrough's pictures: Mum's camera behind everything and under the window's glass
 // (blueprint glass values, FIXED), the sender cut out by the engine in the window, the ring following the video,
 // the note written on from the sender's own words.
-import { WALK2 } from './walk2.js?v=161';
+import { WALK2 } from './walk2.js?v=162';
 
 const SD = 22;                         // the walkthrough's loop, in seconds
 const C_RING = 2 * Math.PI * 20.5;
@@ -407,7 +407,8 @@ export function openStage(o) {
       if (panel) {
         // only the panel (the rest of prevend's markup is the stage again)
         const keep = panel; while (keep.nextSibling) keep.nextSibling.remove();
-        o.fill(keep); inner.append(keep);
+        o.fill(keep); if (!hasGift) { const ln = [...keep.querySelectorAll('span')].find(x => /, then a gift to open/.test(x.textContent)); if (ln) ln.textContent = ln.textContent.replace(', then a gift to open', ''); }
+        inner.append(keep);
         const yes = byText(keep, 'button', 'Love it, let’s send it'), again = byText(keep, 'button', 'Film it again');
         if (yes) yes.onclick = () => { buzz(8); exit('prev-send'); };
         if (again) again.onclick = () => { buzz(8); exit('prev-film'); };
