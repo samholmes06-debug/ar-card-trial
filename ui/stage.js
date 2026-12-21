@@ -5,7 +5,7 @@
 // Live parts in place of the walkthrough's pictures: Mum's camera behind everything and under the window's glass
 // (blueprint glass values, FIXED), the sender cut out by the engine in the window, the ring following the video,
 // the note written on from the sender's own words.
-import { WALK2 } from './walk2.js?v=167';
+import { WALK2 } from './walk2.js?v=168';
 
 const SD = 22;                         // the walkthrough's loop, in seconds
 const C_RING = 2 * Math.PI * 20.5;
@@ -59,6 +59,27 @@ function frameFlowers(svgRoot, fr) {
 const SND_ON = '<path d="M4 9.5h3.500L12 5.5v13l-4.500-4H4z"/><path d="M15.500 9a4 4 0 0 1 0 6M18 6.5a7.500 7.500 0 0 1 0 11"/>';
 const SND_OFF = '<path d="M4 9.5h3.500L12 5.5v13l-4.500-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>';
 
+// ---- the trial routes (design thread, 21 Dec): flat blossom hills in the window; the front hill always covers the crop line
+function hillsSvg(w, h, which) {
+  const f = n => Math.round(n);
+  let d, col, edge;
+  if (which === 'back') { d = `M0 ${f(h * .42)} C${f(w * .18)} ${f(h * .12)} ${f(w * .36)} ${f(h * .18)} ${f(w * .52)} ${f(h * .34)} C${f(w * .68)} ${f(h * .5)} ${f(w * .84)} ${f(h * .14)} ${w} ${f(h * .2)}`; col = '#F6CBD5'; edge = '#FBDDE4'; }
+  else if (which === 'mid') { d = `M0 ${f(h * .2)} C${f(w * .2)} ${f(h * .02)} ${f(w * .34)} ${f(h * .3)} ${f(w * .56)} ${f(h * .16)} C${f(w * .74)} ${f(h * .04)} ${f(w * .88)} ${f(h * .1)} ${w} ${f(h * .3)}`; col = '#F4C2CF'; edge = '#F9D6DF'; }
+  else { d = `M0 ${f(h * .34)} C${f(w * .14)} ${f(h * .08)} ${f(w * .3)} ${f(h * .12)} ${f(w * .44)} ${f(h * .3)} C${f(w * .6)} ${f(h * .5)} ${f(w * .78)} ${f(h * .06)} ${w} ${f(h * .22)}`; col = '#EFAFC0'; edge = '#F7CBD6'; }
+  const n = document.createElement('div');
+  n.setAttribute('aria-hidden', 'true');
+  n.style.cssText = `position:absolute;left:0;bottom:0;width:${w}px;height:${h}px;pointer-events:none`;
+  n.innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="position:absolute;left:0;bottom:0;overflow:visible;filter:drop-shadow(0 -3px 5px rgba(120,40,70,.18))"><path d="${d} V${h} H0Z" fill="${col}"/><path d="${d}" fill="none" stroke="${edge}" stroke-width="2.5"/></svg>`;
+  return n;
+}
+function blossom(x, y, r) {
+  const n = document.createElement('div'); n.setAttribute('aria-hidden', 'true');
+  n.style.cssText = `position:absolute;left:${x - r}px;top:${y - r}px;width:${2 * r}px;height:${2 * r}px;pointer-events:none`;
+  const petals = [0, 72, 144, 216, 288].map(a => `<ellipse cx="${r}" cy="${r * .5}" rx="${r * .36}" ry="${r * .5}" fill="#F7B5C6" transform="rotate(${a} ${r} ${r})"/>`).join('');
+  n.innerHTML = `<svg width="${2 * r}" height="${2 * r}" viewBox="0 0 ${2 * r} ${2 * r}">${petals}<circle cx="${r}" cy="${r}" r="${r * .26}" fill="#FDB52F"/></svg>`;
+  return n;
+}
+
 /**
  * Open the stage.
  * o.mode: 'recv' (Mum), 'preview' (the sender's See it as Mum will), 'again' (Watch again, no envelope), 'sheet' (the gift sheet only)
@@ -94,7 +115,7 @@ export function openStage(o) {
   document.body.append(host);
   const root = art.firstElementChild;              // the 390 x 780 page
   const inner = (root.querySelector('.xBT0') || root.firstElementChild).parentElement;   // the stage (the preview has its banner first)
-  root.style.background = 'transparent'; inner.style.background = 'transparent';
+  root.style.background = 'transparent'; inner.style.background = 'transparent'; if (o.route === 'A') inner.style.perspective = '1100px';
   // clip, not hidden: nothing (focus, a tap near the edge) can ever scroll the stage
   [root, inner].forEach(n => { n.style.overflow = 'clip'; });
 
@@ -144,6 +165,21 @@ export function openStage(o) {
   const pHost = document.createElement('div');
   pHost.style.cssText = 'position:absolute;inset:0;filter:drop-shadow(0 8px 14px rgba(20,8,30,.28))';
   if (person) { const im = person.querySelector('img'); if (im) im.replaceWith(pHost); else person.append(pHost); }
+
+
+  // ---- trial routes: flat hills in the window. The person sits between the back hill and the mid and front hills, which always cover the crop line
+  let hillLayers = [], tiltWrap = null;
+  const addHills = () => {
+    const ww = 298, wh = 386, hb = Math.round(wh * .36), hf = Math.round(wh * .2);
+    const back = hillsSvg(ww, hb, 'back'), mid = hillsSvg(ww, Math.round(hf * 1.45), 'mid'), front = hillsSvg(ww, hf, 'front');
+    person.style.zIndex = '2'; back.style.zIndex = '1'; mid.style.zIndex = '3'; front.style.zIndex = '4';
+    const fl = [blossom(ww * .36, wh - hf * 1.3, 18), blossom(14, wh - hf * .62, 24), blossom(44, wh - hf * .4, 14), blossom(ww - 48, wh - hf * .72, 22), blossom(ww * .52, wh - hf * .3, 13)];
+    fl.forEach(b => { b.style.zIndex = '5'; });
+    win.append(back, mid, front, ...fl);
+    return [[back, 3], [person, 6], [mid, 10], [front, 14], ...fl.map(b => [b, 14])];
+  };
+  const routeOn = (o.route === 'A' || o.route === 'B') && o.mode !== 'sheet' && o.mode !== 'again' && win && person;
+  if (routeOn) hillLayers = addHills();
 
   // ---- the flowers follow the frame
   ['xBT1', 'xBT3', 'xBT4'].forEach(c => { const n = inner.querySelector('.' + c); if (n) frameFlowers(n, fr); });
@@ -322,6 +358,19 @@ export function openStage(o) {
     if (!host.isConnected) return;
     cur.x += (tgt.x - cur.x) * 0.08; cur.y += (tgt.y - cur.y) * 0.08;
     if (!reduce()) for (const [n, a, ay] of LAYERS) n.style.translate = `${(-cur.x * a).toFixed(2)}px ${(cur.y * ay).toFixed(2)}px`;
+    if (hillLayers.length) {   // route A: the frame leans (up to 3 degrees); back hill 3px, person 6, mid 10, front 14, against the lean
+      if (tiltWrap) {   // route B: the card stands up on a tilted base, and leans up to 8 degrees
+        if (reduce()) tiltWrap.style.transform = 'rotateX(-24deg)';
+        else { tiltWrap.style.transform = `rotateX(${(-24 + cur.y * 4).toFixed(2)}deg) rotateY(${(cur.x * 8).toFixed(2)}deg)`; hillLayers.forEach(([n, a]) => { n.style.translate = `${(cur.x * a * 1.6).toFixed(2)}px 0`; }); }
+      } else {
+      const fr2 = inner.querySelector('.xBT2');
+      if (reduce()) { if (fr2) fr2.style.rotate = ''; hillLayers.forEach(([n]) => { n.style.translate = ''; }); }
+      else {
+        if (fr2) { const m = Math.hypot(cur.x, cur.y); fr2.style.rotate = m > 0.001 ? `${(-cur.y / m).toFixed(3)} ${(cur.x / m).toFixed(3)} 0 ${(Math.min(1, m) * 3).toFixed(2)}deg` : ''; }
+        hillLayers.forEach(([n, a]) => { n.style.translate = `${(cur.x * a).toFixed(2)}px ${(-cur.y * a * .3).toFixed(2)}px`; });
+      }
+      }
+    }
     traf = requestAnimationFrame(tiltStep);
   };
   addEventListener('deviceorientation', onTilt); addEventListener('pointermove', onPtr);
@@ -440,6 +489,37 @@ export function openStage(o) {
   addEventListener('resize', fit);
   fit();
   set(Object.keys(anims), 0);
+  // ---- trial route B: Mum first sees a closed card. Tapping it opens it, the person pops up, then the message plays
+  const setupB = () => {
+    const t2 = inner.querySelector('.xBT2');
+    if (t2) {
+      const rig = document.createElement('div'); rig.style.cssText = 'position:absolute;inset:0;perspective:1100px;perspective-origin:50% 30%';
+      tiltWrap = document.createElement('div'); tiltWrap.style.cssText = 'position:absolute;inset:0;transform-origin:50% 78%;transform-style:preserve-3d;transform:rotateX(-24deg);opacity:0';
+      t2.parentElement.insertBefore(rig, t2); rig.append(tiltWrap); tiltWrap.append(t2);
+      const OCCF = { mothersday: 'a-mothers-day', fathersday: 'a-fathers-day', birthday: 'a-birthday', anniversary: 'a-anniversary', newbaby: 'a-new-baby', getwell: 'a-get-well-soon', xmas: 'a-christmas', wedding: 'a-wedding', moving: 'a-moving-home' };
+      const mascot = 'ui/img/w/' + (OCCF[e.st && e.st.occ] || 'a-wave') + '.svg';
+      const card = document.createElement('div');
+      card.setAttribute('role', 'button'); card.tabIndex = 0; card.setAttribute('aria-label', `Open ${w.M}’s card`);
+      card.style.cssText = 'position:absolute;left:45px;top:170px;width:300px;height:400px;border-radius:30px;background:#FBE3EA;box-shadow:0 24px 40px -10px rgba(10,4,18,.5);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;transform-origin:50% 100%;pointer-events:auto;cursor:pointer;z-index:30';
+      card.innerHTML = `<img src="${mascot}" alt="" style="width:132px;height:132px"><div style="font:800 40px/1.05 'Bricolage Grotesque',sans-serif;color:#2B1A3A;letter-spacing:-.02em">For ${w.W}<span style="color:#F2475F">.</span></div><div style="font:500 15px 'DM Sans',sans-serif;color:#8A5A6A">from ${w.M}</div>`;
+      const open = document.createElement('button'); open.type = 'button'; open.textContent = `Open ${w.M}’s card`;
+      open.style.cssText = "position:absolute;left:45px;right:45px;top:604px;height:56px;border:none;border-radius:28px;background:#FDB52F;color:#2B1A3A;font:700 17px 'DM Sans',sans-serif;pointer-events:auto;z-index:31";
+      root.append(card, open);
+      const hold = () => { [rdy, tint].forEach(n => { if (n) n.style.visibility = 'hidden'; }); };
+      hold();
+      let opened = false;
+      const doOpen = () => {
+        if (opened) return; opened = true; buzz(8); open.remove();
+        const ease = 'cubic-bezier(.16,1,.3,1)', rd = reduce();
+        card.animate(rd ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: 'rotateX(0)', opacity: 1 }, { transform: 'rotateX(-90deg)', opacity: 0 }], { duration: rd ? 200 : 1400, easing: ease, fill: 'forwards' }).finished.then(() => card.remove());
+        tiltWrap.animate([{ opacity: 0, translate: '0 60px' }, { opacity: 1, translate: '0 0' }], { duration: rd ? 200 : 900, delay: rd ? 0 : 550, easing: ease, fill: 'both' });
+        hillLayers.forEach(([n, a], i) => { if (!rd) n.animate([{ opacity: 0, translate: `0 ${50 + i * 8}px` }, { opacity: 1, translate: '0 0' }], { duration: 750, delay: 650 + i * 90, easing: ease, fill: 'backwards' }); });
+        setTimeout(() => { if (rdy) rdy.style.visibility = ''; if (tint) tint.style.visibility = ''; if (pill.isConnected && state === 'ready') pill.click(); }, rd ? 300 : 1500);
+      };
+      card.onclick = doOpen; open.onclick = doOpen; card.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') doOpen(); };
+    }
+  };
+  if (o.route === 'B' && routeOn && pill) { let n = 0; const iv = setInterval(() => { if (!host.isConnected || ++n > 60) { clearInterval(iv); return; } if (state === 'ready') { clearInterval(iv); setupB(); } }, 50); }
   traf = requestAnimationFrame(tiltStep);
   if (o.mode === 'sheet') {
     // the gift sheet again, from "That was from Sam"
