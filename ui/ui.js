@@ -3,12 +3,12 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=164';
-import { WALK2 } from './walk2.js?v=164';
-import { openStage } from './stage.js?v=164';
+import { WALK, FR } from './walk.js?v=166';
+import { WALK2 } from './walk2.js?v=166';
+import { openStage } from './stage.js?v=166';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v164';
+const VER = 'v166';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -1298,6 +1298,8 @@ function recvStage(cam, mode = S.mode === 'preview' ? 'preview' : 'recv') {
       onExit: why => {
         if (why === 'prev-send') { S.mode = 'send'; show('ready'); return; }
         if (why === 'prev-film') { S.mode = 'send'; openCamera(); return; }
+        if (why === 'prev-back') { S.mode = 'send'; show('ready'); return; }
+        if (why === 'prev-replay') { setTimeout(() => { recvStage(lastCam, 'preview'); let n = 0; const iv = setInterval(() => { const b = document.querySelector('.uistg .xBReady button'); if (b && window.__stg && window.__stg() === 'ready') { clearInterval(iv); b.click(); } else if (++n > 40) clearInterval(iv); }, 150); }, 60); return; }
         if (why === 'fail') { toast('This phone couldn’t play it here. Try again.', 3500); show(S.mode === 'preview' ? 'ready' : 'landing'); return; }
         if (why === 'close') { show(S.mode === 'preview' ? 'ready' : 'landing'); return; }
         show('thanks');

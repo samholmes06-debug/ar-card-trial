@@ -5,7 +5,7 @@
 // Live parts in place of the walkthrough's pictures: Mum's camera behind everything and under the window's glass
 // (blueprint glass values, FIXED), the sender cut out by the engine in the window, the ring following the video,
 // the note written on from the sender's own words.
-import { WALK2 } from './walk2.js?v=164';
+import { WALK2 } from './walk2.js?v=166';
 
 const SD = 22;                         // the walkthrough's loop, in seconds
 const C_RING = 2 * Math.PI * 20.5;
@@ -283,21 +283,22 @@ export function openStage(o) {
   [pill, tint].forEach(n => { if (n) { n.style.cursor = 'pointer'; n.addEventListener('click', ev => { ev.stopPropagation(); startReady(); }); } });
   if (pill) { pill.tabIndex = 0; pill.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); startReady(); } }); }
   async function ringTap() {
+    if (state === 'prevend') { buzz(6); exit('prev-replay'); return; }
     const v = e.video; if (!v) return;
     if (state === 'replaying' || state === 'replayPaused') {
       buzz(6);
-      if (state === 'replaying') { v.pause(); state = 'replayPaused'; ringBox.setAttribute('aria-label', 'Play'); await play(['xBIcPause', 'xBIcPlay', 'xBPaused'], 3.4, 3.8); }
-      else { e.win.unlock(); v.play().catch(() => {}); state = 'replaying'; ringBox.setAttribute('aria-label', 'Pause'); await play(['xBIcPause', 'xBIcPlay', 'xBPaused'], 4.55, 4.9); }
+      if (state === 'replaying') { v.pause(); state = 'replayPaused'; ringBox.setAttribute('aria-label', 'Play'); await play(['xBIcPause', 'xBIcPlay', 'xBPaused'], 5.6, 6.0); }
+      else { e.win.unlock(); v.play().catch(() => {}); state = 'replaying'; ringBox.setAttribute('aria-label', 'Pause'); await play(['xBIcPause', 'xBIcPlay', 'xBPaused'], 6.75, 7.1); }
       return;
     }
     if (state === 'ready') { startReady(); return; }
-    if (state === 'playing') { buzz(6); v.pause(); state = 'paused'; ringBox.setAttribute('aria-label', 'Play'); await play(['xBIcPause', 'xBIcPlay', 'xBPaused'], 3.4, 3.8); }
-    else if (state === 'paused') { buzz(6); e.win.unlock(); v.play().catch(() => {}); state = 'playing'; ringBox.setAttribute('aria-label', 'Pause'); await play(['xBIcPause', 'xBIcPlay', 'xBPaused'], 4.55, 4.9); }
+    if (state === 'playing') { buzz(6); v.pause(); state = 'paused'; ringBox.setAttribute('aria-label', 'Play'); await play(['xBIcPause', 'xBIcPlay', 'xBPaused'], 5.6, 6.0); }
+    else if (state === 'paused') { buzz(6); e.win.unlock(); v.play().catch(() => {}); state = 'playing'; ringBox.setAttribute('aria-label', 'Pause'); await play(['xBIcPause', 'xBIcPlay', 'xBPaused'], 6.75, 7.1); }
     else if (state === 'ended' || state === 'envelope') {
       buzz(6); e.win.replay(); state = state === 'envelope' ? 'replaying' : 'playing'; ringBox.setAttribute('aria-label', 'Pause');
       // replay icon out, pause icon back in (the walkthrough's pop)
       (anims.xBIcRe || []).forEach(a => { a.currentTime = 0; });
-      set(['xBIcPause'], 4.6); play(['xBIcPause'], 4.6, 4.9);
+      set(['xBIcPause'], 6.8); play(['xBIcPause'], 6.8, 7.1);
     }
   }
   let raf = 0;
@@ -351,7 +352,7 @@ export function openStage(o) {
   }
   async function openEnv() {
     if (state !== 'envelope' && state !== 'replaying' && state !== 'replayPaused') return;
-    if (state !== 'envelope' && e.video) { e.video.pause(); if (ringC) ringC.style.strokeDashoffset = 0; set(['xBIcPause', 'xBIcPlay', 'xBPaused'], 3.4); (anims.xBIcRe || []).forEach(a => { a.currentTime = 10.5 * 1000; }); }
+    if (state !== 'envelope' && e.video) { e.video.pause(); if (ringC) ringC.style.strokeDashoffset = 0; set(['xBIcPause', 'xBIcPlay', 'xBPaused'], 12.7); (anims.xBIcRe || []).forEach(a => { a.currentTime = 12.7 * 1000; }); }
     state = 'opening'; env.style.pointerEvents = 'none'; e.win.hush(true);   // the message stays silent and still while the gift is open
     buzz(10);                                         // envelope opens: a light tap
     if (ringBox) ringBox.style.pointerEvents = 'none';
@@ -396,17 +397,20 @@ export function openStage(o) {
     state = 'prevend';
     runs.forEach(r => { r.stop = true; });
     const all = Object.values(anims).flat();
-    all.forEach(a => { a.currentTime = 9.9 * 1000; });
+    all.forEach(a => { a.currentTime = 12.1 * 1000; });
     (anims.xBLetters || []).forEach(a => { a.currentTime = 0; });
     const inEl = inner.querySelector('.xBIn'); (anims.xBIn || []).forEach(a => a.cancel());
-    if (inEl) { inEl.style.transformOrigin = '50% 0'; inEl.style.transform = 'translateY(-62px) scale(.86)'; }
+    if (inEl) { inEl.style.transformOrigin = '50% 0'; inEl.style.transform = 'translateY(-12px) scale(.8)'; }
+    // the ring is the replay control now (full coral ring, replay icon); a tap plays the whole preview again
+    set(['xBIcPause', 'xBIcPlay', 'xBPaused'], 12.7); (anims.xBIcRe || []).forEach(a => { a.currentTime = 12.7 * 1000; }); if (ringC) ringC.style.strokeDashoffset = 0; if (ringBox) { ringBox.setAttribute('aria-label', 'Play the preview again'); ringBox.style.pointerEvents = 'auto'; }
     if (banner) banner.remove();
     const pe = WALK2.prevend; const i = pe.indexOf('<div style="position: absolute; inset: 0; z-index: 26">');
     if (i >= 0) {
       const wrap = document.createElement('div'); wrap.innerHTML = pe.slice(i); const panel = wrap.firstElementChild;
       if (panel) {
         // only the panel (the rest of prevend's markup is the stage again)
-        const keep = panel; while (keep.nextSibling) keep.nextSibling.remove();
+        const keep = panel; const backWrap = keep.nextElementSibling && /z-index: 30/.test(keep.nextElementSibling.getAttribute('style') || '') ? keep.nextElementSibling : null; while (keep.nextSibling) { if (keep.nextSibling === backWrap) { keep.nextSibling.remove(); continue; } keep.nextSibling.remove(); }
+        if (backWrap) { const bb = backWrap.querySelector('button'); if (bb) bb.onclick = () => { buzz(8); exit('prev-back'); }; inner.append(backWrap); }
         o.fill(keep); if (!hasGift) { const ln = [...keep.querySelectorAll('span')].find(x => /, then a gift to open/.test(x.textContent)); if (ln) ln.textContent = ln.textContent.replace(', then a gift to open', ''); }
         inner.append(keep);
         const yes = byText(keep, 'button', 'Love it, let’s send it'), again = byText(keep, 'button', 'Film it again');
@@ -456,7 +460,7 @@ export function openStage(o) {
         if (['opening', 'card', 'gift', 'prevend'].includes(was)) return;
         state = 'ended'; if (ringBox) ringBox.setAttribute('aria-label', 'Watch again');
         if (ringC) ringC.style.strokeDashoffset = 0;
-        play(['xBIcPause', 'xBIcRe'], 9.8, 10.5);
+        play(['xBIcPause', 'xBIcRe'], 12.0, 12.7);
         if (o.mode === 'again') { setTimeout(() => exit('again-end'), 1400); return; }
         if (!hasGift) { setTimeout(() => exit(o.mode === 'preview' ? 'prev-end' : 'thanks'), 1400); return; }
         if (was === 'replaying' || was === 'replayPaused') { state = 'envelope'; env.style.pointerEvents = 'auto'; return; }
