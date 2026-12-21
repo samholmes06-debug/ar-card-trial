@@ -3,12 +3,12 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=158';
-import { WALK2 } from './walk2.js?v=158';
-import { openStage } from './stage.js?v=158';
+import { WALK, FR } from './walk.js?v=159';
+import { WALK2 } from './walk2.js?v=159';
+import { openStage } from './stage.js?v=159';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v158';
+const VER = 'v159';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
