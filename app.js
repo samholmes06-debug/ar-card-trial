@@ -1057,13 +1057,7 @@ function scanFrames() {
     }
     if (top < 0 || n < 150) { f.box = null; f.head = null; continue; }
     // how many heads: separate runs of the cut-out a little below the top (1 or 2 people break out of the trial frames, 3+ stay inside)
-    let heads = 0;
-    for (const k of [0.06, 0.1]) {
-      const y = Math.min(MS - 1, top + Math.round((bot - top) * k)); let runs = 0, len = 0, gap = 9;
-      for (let x = 0; x <= MS; x++) { const on = x < MS && f.m[y * MS + x] > 128; if (on) { if (len === 0 && gap >= 2) runs++; len++; gap = 0; } else { if (len) len = 0; gap++; } }
-      heads = Math.max(heads, runs);
-    }
-    f.box = { top, bot, cx: sx / n, wid: (rx - lx + 1) / MS, heads };
+    f.box = { top, bot, cx: sx / n, wid: (rx - lx + 1) / MS, heads: 1, headTop: top };
     // The head is the top of the body column, not just the highest thing in the cut-out
     // (a toy or a bit of furniture behind them can sneak in). Find the body's middle from
     // the lower half, then the first rows with something solid above it.
@@ -1077,6 +1071,14 @@ function scanFrames() {
     let hx = 0, hn = 0;
     for (let y = ht; y <= hEnd; y++) for (let x = Math.max(0, Math.round(bc - band)); x <= Math.min(MS - 1, Math.round(bc + band)); x++) if (f.m[y * MS + x] > 128) { hx += x; hn++; }
     f.head = { x: hn ? hx / hn / MS : bc / MS, y: ht / MS };
+    // heads are counted from the head's own top (not a speck of background above it), ignoring slivers narrower than ~1.5% of the picture
+    { let heads = 0;
+      for (const k of [0.06, 0.1]) {
+        const y = Math.min(MS - 1, ht + Math.round((bot - ht) * k)); let runs = 0, len = 0, gap = 9, st = 0;
+        for (let x = 0; x <= MS; x++) { const on = x < MS && f.m[y * MS + x] > 128; if (on) { if (len === 0) st = (gap >= 2) ? 1 : 0; len++; gap = 0; } else { if (len && st && len >= 4) runs++; if (len && !st) { /* continuation across a tiny gap */ } len = 0; gap++; } }
+        heads = Math.max(heads, runs);
+      }
+      f.box.heads = Math.max(1, heads); f.box.headTop = ht; }
   }
   let last = null;
   for (const f of frames) { if (f.head) last = f.head; else f.head = last; }
@@ -1149,7 +1151,7 @@ function measure(tin = 0, tout = 1e9) {
   const fs = full.length >= 3 ? full : all;
   if (fs.length < 3) return null;
   const bot = med(fs.map(f => f.box.bot));
-  return { top: med(fs.map(f => f.box.top)) / MS, bot: (bot + 1) / MS, cx: med(fs.map(f => f.box.cx)) / MS, cropped: bot >= MS - 3, wid: med(fs.map(f => f.box.wid || 0)), heads: med(fs.map(f => f.box.heads || 1)) };
+  return { top: med(fs.map(f => f.box.top)) / MS, bot: (bot + 1) / MS, cx: med(fs.map(f => f.box.cx)) / MS, cropped: bot >= MS - 3, wid: med(fs.map(f => f.box.wid || 0)), heads: med(fs.map(f => f.box.heads || 1)), headTop: med(fs.map(f => f.box.headTop == null ? f.box.top : f.box.headTop)) / MS };
 }
 
 

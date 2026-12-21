@@ -5,7 +5,7 @@
 // Live parts in place of the walkthrough's pictures: Mum's camera behind everything and under the window's glass
 // (blueprint glass values, FIXED), the sender cut out by the engine in the window, the ring following the video,
 // the note written on from the sender's own words.
-import { WALK2 } from './walk2.js?v=172';
+import { WALK2 } from './walk2.js?v=173';
 
 const SD = 24.2;                       // the walkthrough's loop, in seconds (22 s plus the 2.2 s Ready hold)
 const C_RING = 2 * Math.PI * 20.5;
@@ -174,7 +174,7 @@ export function openStage(o) {
   const PINK = '#FBE3EA';
   const routeOn = (o.route === 'A' || o.route === 'B' || o.route === 'C' || o.route === 'D' || o.route === 'D1') && o.mode !== 'sheet' && o.mode !== 'again' && win && person;
   const stt = e.stats;
-  const breakOut = !!(routeOn && stt && stt.top > 0.02 && !(stt.heads >= 3));
+  const breakOut = !!(routeOn && stt && (stt.headTop != null ? stt.headTop : stt.top) > 0.02 && !(stt.heads >= 3));
   const winBox = { w: 298, h: 386, headK: 0 };
   const flb = (x, y, s) => { const b = blossom(x + s / 2, y + s / 2, s / 2); b.style.filter = 'drop-shadow(0 3px 3px rgba(90,30,50,.28))'; return b; };
   const frameEl = win && win.parentElement;
@@ -389,7 +389,7 @@ export function openStage(o) {
       ended: () => { reacquire(); },
     };
     // load the 3D module and look for a surface straight away (a real tap is still fresh); the card appears when the message is ready
-    import('./card3d.js?v=172').then(async m => {
+    import('./card3d.js?v=173').then(async m => {
       c3 = await m.createCard3D({
         host: c3host, occ: { o: w.head.replace(/[.!]+$/, ''), n: w.W, bg: bg4, hi: hi4, deep: deep4, deeper: deeper4 }, raw: c3raw,
         getT: () => { const v = e.video, tr = e.trim; if (!v || !tr) return 0; if (['ended', 'envelope', 'opening', 'card', 'gift'].includes(state)) return null; const end = Math.min(tr.tout, isFinite(v.duration) && v.duration > 0 ? v.duration : tr.tout); return Math.max(0, v.currentTime - tr.tin) * 10.6 / Math.max(1, end - tr.tin); }, subs: new URLSearchParams(location.search).get('subs') === '0' ? [] : ST,

@@ -296,10 +296,13 @@ export async function createCard3D(o) {
 
   // ---------- surface placement (Android, WebXR hit test) ----------
   let session = null, xrRef = null, anchor = null, hitSources = [], xrFirst = 0, decided = false, onDecide = null, simHit = null;
-  const place = (pos, yaw) => {
+  const place = (pos, yaw, dist) => {
     // pos in metres in the reference space; yaw so the card's front faces Mum
     M.mode = 'placed'; M.placedT = 0; M.arr.x = 0; M.arr.target = 1;
-    world.position.copy(pos); world.rotation.set(0, yaw, 0); world.scale.setScalar(UNIT); lightUnits(UNIT);
+    // T04b: size it ONCE from the distance to the surface, so it fills about the same share of the screen every time
+    // (height = distance x 0.3, between 20 and 60 cm), then lock that size in the room: walking closer makes it bigger
+    const hM = Math.min(.6, Math.max(.2, (dist || 0) * .3)) || .2, U = hM / H; M.sizeM = hM;
+    world.position.copy(pos); world.rotation.set(0, yaw, 0); world.scale.setScalar(U); lightUnits(U);
     cam.near = .01; cam.far = 30; cam.updateProjectionMatrix();
   };
   const decide = (placedOK) => { if (decided) return; decided = true; M.wait = false; if (onDecide) onDecide(placedOK); };
@@ -317,7 +320,7 @@ export async function createCard3D(o) {
   async function lookForSurface() {
     if (simHit) {   // test only
       cam.position.set(0, 0, 0); cam.fov = 60; cam.aspect = SW / SH; cam.updateProjectionMatrix(); cam.lookAt(...simHit.look);
-      place(simHit.pos, simHit.yaw); decide(true); return;
+      place(simHit.pos, simHit.yaw, simHit.pos.length()); decide(true); return;
     }
     if (QS.get('place') === '0' || !(await xrCanPlace())) { decide(false); return; }
     try {
@@ -356,7 +359,7 @@ export async function createCard3D(o) {
     }
     if (best) {
       const yaw = Math.atan2(vpos.x - best.x, vpos.z - best.z);
-      place(new T.Vector3(best.x, best.y, best.z), yaw);
+      place(new T.Vector3(best.x, best.y, best.z), yaw, Math.hypot(best.x - vpos.x, best.y - vpos.y, best.z - vpos.z));
       // anchor it, so it stays put in the room however Mum moves the phone
       if (frame.createAnchor) { try { frame.createAnchor(new XRRigidTransform({ x: best.x, y: best.y, z: best.z }, { x: 0, y: 0, z: 0, w: 1 }), xrRef).then(a => { anchor = a; }).catch(() => {}); } catch {} }
       decide(true); return;
