@@ -5,7 +5,7 @@
 // Live parts in place of the walkthrough's pictures: Mum's camera behind everything and under the window's glass
 // (blueprint glass values, FIXED), the sender cut out by the engine in the window, the ring following the video,
 // the note written on from the sender's own words.
-import { WALK2 } from './walk2.js?v=176';
+import { WALK2 } from './walk2.js?v=177';
 
 const SD = 24.2;                       // the walkthrough's loop, in seconds (22 s plus the 2.2 s Ready hold)
 const C_RING = 2 * Math.PI * 20.5;
@@ -353,15 +353,32 @@ export function openStage(o) {
     // paused badge stays while paused; any other change hides it
     setInterval(() => { if (!host.isConnected) return; if (!['paused', 'replayPaused'].includes(state)) { if (c3Badge.dataset.k === 'hold') { c3Badge.dataset.k = ''; hideBadge(); } } }, 200);
     const bgWas = host.style.background;
-    const reacquire = async () => {
+    // The AR session owns the phone's camera while it looks for a surface, so the page's own camera stream stalls (it froze for a few
+    // seconds when the session ended). Let it go before the session starts, hold the last picture still, and open it again at once.
+    let camStill = null;
+    const camHold = () => {
       try {
-        const tr = o.stream && o.stream.getVideoTracks()[0];
-        if (!camV || (tr && tr.readyState === 'live' && !tr.muted)) return;
-        const st2 = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-        if (o.stream) o.stream.getTracks().forEach(t => t.stop());
-        o.stream = st2; camV.srcObject = st2; camV.play().catch(() => {});
-        glassV.forEach(v => { v.srcObject = st2; v.play().catch(() => {}); });
-      } catch (err) { console.warn('camera again', err); }
+        if (!camV || camStill || !camV.videoWidth) return;
+        const c = document.createElement('canvas'); c.width = camV.videoWidth; c.height = camV.videoHeight; c.getContext('2d').drawImage(camV, 0, 0);
+        camStill = c; c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.78)'; camV.after(c);
+      } catch {}
+      if (o.stream) o.stream.getTracks().forEach(t => t.stop());
+    };
+    let reBusy = false;
+    const reacquire = async () => {
+      if (!camV || reBusy) return; reBusy = true;
+      for (let k = 0; k < 3; k++) {
+        try {
+          const st2 = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+          if (!host.isConnected) { st2.getTracks().forEach(t => t.stop()); return; }
+          o.stream = st2; camV.srcObject = st2;
+          camV.onplaying = () => { camV.onplaying = null; if (camStill) { camStill.remove(); camStill = null; } };
+          camV.play().catch(() => {}); glassV.forEach(v => { v.srcObject = st2; v.play().catch(() => {}); });
+          reBusy = false; return;
+        } catch (err) { console.warn('camera again', err); await new Promise(r => setTimeout(r, 400)); }
+      }
+      if (camStill) { camStill.remove(); camStill = null; }
+      reBusy = false;
     };
     const cbs = {
       buzz,
@@ -383,13 +400,13 @@ export function openStage(o) {
         else { c3Badge.dataset.k = ''; showBadge(was === 'ended' || was === 'envelope' ? 'again' : 'play'); }
       },
       xr: active => {   // inside the session the phone's own camera is the room: the page behind the card turns clear
-        if (active) { host.style.background = 'transparent'; if (camV) camV.style.visibility = 'hidden'; glassV.forEach(v => { v.style.visibility = 'hidden'; }); }
+        if (active) { camHold(); host.style.background = 'transparent'; if (camV) camV.style.visibility = 'hidden'; glassV.forEach(v => { v.style.visibility = 'hidden'; }); }
         else { host.style.background = bgWas || '#2B1A3A'; if (camV) camV.style.visibility = ''; glassV.forEach(v => { v.style.visibility = ''; }); reacquire(); }
       },
       ended: () => { reacquire(); },
     };
     // load the 3D module and look for a surface straight away (a real tap is still fresh); the card appears when the message is ready
-    import('./card3d.js?v=176').then(async m => {
+    import('./card3d.js?v=177').then(async m => {
       c3 = await m.createCard3D({
         host: c3host, occ: { o: w.head.replace(/[.!]+$/, ''), n: w.W, bg: bg4, hi: hi4, deep: deep4, deeper: deeper4 }, raw: c3raw,
         getT: () => { const v = e.video, tr = e.trim; if (!v || !tr) return 0; if (['ended', 'envelope', 'opening', 'card', 'gift'].includes(state)) return null; const end = Math.min(tr.tout, isFinite(v.duration) && v.duration > 0 ? v.duration : tr.tout); return Math.max(0, v.currentTime - tr.tin) * 10.6 / Math.max(1, end - tr.tin); }, subs: new URLSearchParams(location.search).get('subs') === '0' ? [] : ST,

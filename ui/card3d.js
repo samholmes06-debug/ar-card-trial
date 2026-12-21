@@ -104,7 +104,7 @@ export async function createCard3D(o) {
   }
   function edgeGeo() {
     const g = new T.BufferGeometry(), n = ROWS.length, pos = new Float32Array(n * 4 * 3), idx = [];
-    for (const k of [0, 1]) for (let i = 0; i < n - 1; i++) { if (ROWS[i] < R) continue; const oo = k * n * 2, a = oo + i * 2, b = a + 1, c = a + 2, d = a + 3; if (k) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); }
+    for (const k of [0, 1]) for (let i = 0; i < n - 1; i++) { if (ROWS[i] < R || ROWS[i + 1] > H - 10) continue; /* rounded corners have no thickness strip (it poked out as a hairline) */ const oo = k * n * 2, a = oo + i * 2, b = a + 1, c = a + 2, d = a + 3; if (k) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); }
     g.setIndex(idx); g.setAttribute('position', new T.BufferAttribute(pos, 3)); return g;
   }
   function updSheet(sh, th1, th2) {
@@ -157,7 +157,7 @@ export async function createCard3D(o) {
   const grainy = m => { m.onBeforeCompile = sh0 => { sh0.uniforms.uGT = GRAIN; sh0.uniforms.uGS = GSTR;
     sh0.fragmentShader = 'uniform float uGT; uniform float uGS;\n' + sh0.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  { vec2 q = gl_FragCoord.xy + vec2(uGT * 37.0, uGT * 91.0); float n = fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); gl_FragColor.rgb += (n - .5) * uGS; }'); }; return m; };
   let NRM = null;
-  const paperMat = cv => grainy(new T.MeshStandardMaterial({ map: tex(cv), normalMap: NRM, normalScale: new T.Vector2(.55, .55), alphaTest: .5, roughness: .86, metalness: 0, side: T.DoubleSide }));
+  const paperMat = cv => grainy(new T.MeshStandardMaterial({ map: tex(cv), normalMap: NRM, normalScale: new T.Vector2(.55, .55), alphaTest: .5, alphaToCoverage: true, roughness: .86, metalness: 0, side: T.DoubleSide }));   // alpha-to-coverage: a smooth outline, not a stepped one
   NRM = QS.get('relief') === '0' ? null : normalFrom(P);
   const sh = { O };
   sh.back = new T.Mesh(surfGeo(1), paperMat(backTex(P)));
