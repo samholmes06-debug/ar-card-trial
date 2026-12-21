@@ -3,12 +3,12 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=162';
-import { WALK2 } from './walk2.js?v=162';
-import { openStage } from './stage.js?v=162';
+import { WALK, FR } from './walk.js?v=163';
+import { WALK2 } from './walk2.js?v=163';
+import { openStage } from './stage.js?v=163';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v162';
+const VER = 'v163';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -965,7 +965,8 @@ const loadImg = src => new Promise(ok => { const i = new Image(); i.onload = () 
 // the card as a picture (what shows in the chat and on Mum's first screen)
 // the picture Mum's card shows (and the chat link): the standard picture, not a drawing of the card (blueprint, screen 62)
 async function makeCoverCard() {
-  const url = await makeStandard(); S.std = url; S.cover = url; E().setCover(url); return url;
+  // sender side shows the neutral gradient; Mum's side (and what is sent) keeps the living room
+  const url = await makeStandard('neutral-bg'), room = await makeStandard('glass-backdrop'); S.std = url; S.cover = room; E().setCover(room); return url;
 }
 WIRE.frame = r => {
   const e = E(), track = r.querySelector('.wTrack'); if (!track) return;
@@ -1240,13 +1241,12 @@ WIRE.prevend = r => {
 // the standard picture (blueprint, screen 62): the sender cut out over one standard living room with exactly the AR glass
 function stdPic(root) {
   const ims = qa(root, 'img[src*="framed-glass.jpg"],img[src*="framed-neutral.jpg"]'); if (!ims.length) return;   // the frame carousel has one on every card
-  const u = S.mode === 'recv' ? E().coverURL : (S.std || E().coverURL);
-  ims.forEach(im => { if (u) { im.src = u; im.style.visibility = ''; } else im.style.visibility = 'hidden'; });   // never show the stand-in person while the real picture is still being made
+  ims.forEach(im => { if (!im.dataset.was) im.dataset.was = im.getAttribute('src') || ''; const room = /framed-glass/.test(im.dataset.was), u = (room || S.mode === 'recv') ? (S.cover || E().coverURL) : (S.std || E().coverURL); if (u) { im.src = u; im.style.visibility = ''; } else im.style.visibility = 'hidden'; });   // never show the stand-in person while the real picture is still being made
 }
-async function makeStandard() {
+async function makeStandard(bgName = 'neutral-bg') {
   const e = E(), W = 660, H = 857;
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  const bg = await loadImg('ui/img/w/neutral-bg.jpg'); if (bg) x.drawImage(bg, 0, 0, W, H); else { x.fillStyle = '#E9E1E6'; x.fillRect(0, 0, W, H); }
+  const bg = await loadImg(`ui/img/w/${bgName}.jpg`); if (bg) x.drawImage(bg, 0, 0, W, H); else { x.fillStyle = '#E9E1E6'; x.fillRect(0, 0, W, H); }
   const cs = e.cutStill;
   if (cs) {
     // the same framing as the stage: head near the top (7%), cut about mid-thigh, never at a joint

@@ -9,7 +9,7 @@
 <link rel="icon" href="icon-192.png?v=133">
 <link rel="apple-touch-icon" href="icon-192.png?v=133">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='28' fill='%232D1838'/%3E%3Cpath d='M32 104V58a28 28 0 0 1 56 0v46z' fill='%23FFB82E'/%3E%3Ccircle cx='60' cy='56' r='9' fill='%232D1838'/%3E%3Cpath d='M45 104V88a15 15 0 0 1 30 0v16z' fill='%232D1838'/%3E%3Ccircle cx='92' cy='26' r='6' fill='%23FF5A4E'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="ui/fonts/fonts.css?v=162">
+<link rel="stylesheet" href="ui/fonts/fonts.css?v=163">
 <style>
 :root{--plum:#2D1838;--plum2:#3E2A4B;--gold:#FFB82E;--coral:#FF5A4E;--blush:#FFE9E1;--paper:#FFFCF8;--line:#EADFE8;--mute:#6B5A72}
 *{box-sizing:border-box;min-width:0}
@@ -1127,7 +1127,7 @@ body.nui #edit{z-index:70}
 @keyframes uiup{from{transform:translateY(100%)}}@keyframes uiin{from{opacity:0;transform:translateY(8px)}}
 .uihit::after{content:"";position:absolute;inset:var(--hy,0) var(--hx,0)}
 </style>
-<link rel="stylesheet" href="ui/walk.css?v=162">
+<link rel="stylesheet" href="ui/walk.css?v=163">
 </head>
 <body class="nui">
 
@@ -1510,7 +1510,7 @@ body.nui #edit{z-index:70}
 // test builds only: if something breaks while loading, show what, so a blank page can be reported
 addEventListener('error', e => { if (!(e instanceof ErrorEvent) || document.getElementById('jserr')) return; const d = document.createElement('div'); d.id = 'jserr'; d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;padding:12px 14px;border-radius:16px;background:#2B1A3A;color:#fff;font:600 13px/1.4 system-ui,sans-serif'; d.textContent = 'Something went wrong: ' + (e.message || 'a file did not load') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''); document.body.append(d); }, true);
 </script>
-<script type="module" src="./app.js?v=162"></script>
-<script type="module" src="./ui/ui.js?v=162"></script>
+<script type="module" src="./app.js?v=163"></script>
+<script type="module" src="./ui/ui.js?v=163"></script>
 </body>
 </html>
