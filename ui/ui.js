@@ -3,12 +3,12 @@
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
 import { SCREENS } from './screens.js?v=103';
-import { WALK, FR } from './walk.js?v=159';
-import { WALK2 } from './walk2.js?v=159';
-import { openStage } from './stage.js?v=159';
+import { WALK, FR } from './walk.js?v=160';
+import { WALK2 } from './walk2.js?v=160';
+import { openStage } from './stage.js?v=160';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v159';
+const VER = 'v160';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -23,6 +23,46 @@ const stage = $('stage');
 // Fill the phone: scale to the screen's width and let the page grow to the screen's full
 // height (the mock-ups pin their buttons to the bottom, so they move down with it). Only a
 // screen shorter than the mock-up's shape scales down to fit and leaves thin side margins.
+// The main button never falls off a short phone (Sam, Dec 21): the bar that holds it stays pinned to the bottom edge while the
+// page scrolls behind it. On a tall phone nothing moves. The walkthrough draws the bar at the foot of a 780 point page; here
+// it rides up by exactly the amount the page runs past the screen, with a soft page-coloured fade behind it.
+let PIN = null;
+function pinBar(root) {
+  PIN = null; if (!root || !root.isConnected) return;
+  qa(root, '[data-pinback]').forEach(n => n.remove()); qa(root, '[data-pinned]').forEach(n => { n.style.translate = ''; delete n.dataset.pinned; });
+  const f = fitOf(); if (!f) return;
+  const vh0 = (window.visualViewport && visualViewport.height) || innerHeight, pins = [];
+  const prims = qa(root, 'button').filter(b => (/253, ?181, ?47/.test(getComputedStyle(b).backgroundColor) || /^Pay with/.test((b.textContent || '').trim())) && b.getBoundingClientRect().width > 150 && getComputedStyle(b).pointerEvents !== 'none' && getComputedStyle(b).opacity !== '0' && b.getBoundingClientRect().bottom > vh0 + 0.5 && covered(b) === false);
+  prims.forEach(prim => { const p = pinOne(root, prim, f); if (p) pins.push(p); });
+  if (pins.length) PIN = () => pins.forEach(p => p());
+}
+function covered(b) {   // a button under a sheet or dialog is not the one in play
+  const root = b.closest('[data-key]'); if (!root) return false;
+  const top = n => { while (n.parentElement && n.parentElement !== root) n = n.parentElement; return n; };
+  const sheets = [...root.children].filter(c => !c.dataset.pinback && getComputedStyle(c).position === 'absolute' && !/rgba?\(0, ?0, ?0, ?0\)|transparent/.test(getComputedStyle(c).backgroundColor) && c.getBoundingClientRect().top > 40 && c.getBoundingClientRect().height > 100);
+  const sheet = sheets.pop(); return !!sheet && top(b) !== sheet;
+}
+function pinOne(root, prim, f) {
+    let bar = prim.parentElement;
+  while (bar && bar !== root) { const cs = getComputedStyle(bar); if ((cs.position === 'absolute' || cs.position === 'sticky') && bar.getBoundingClientRect().height < 230 * f.k) break; bar = bar.parentElement; }
+  if (!bar || bar === root) bar = prim;   // no bar of its own: the button itself rides up
+  if (getComputedStyle(bar).position === 'sticky') { root.style.overflow = 'clip'; return null; }   // these ones just need the page not to be a scroller of its own
+  const rootBg = getComputedStyle(root).backgroundColor, bgc = /rgba?\(0, ?0, ?0, ?0\)|transparent/.test(rootBg) ? '#FFFCF8' : rootBg;
+  const back = document.createElement('div'); back.setAttribute('aria-hidden', 'true'); back.dataset.pinback = '1'; bar.dataset.pinned = '1';
+  const op = bar.offsetParent || root, opr = op.getBoundingClientRect(), opk = op === root ? f.k : (opr.width / (op.offsetWidth || opr.width) || f.k);
+  const topArt = (bar.getBoundingClientRect().top - opr.top) / opk - 18, hArt = 600;
+  back.style.cssText = `position:absolute;left:0;right:0;top:${topArt}px;height:${hArt}px;pointer-events:none;opacity:0;z-index:8;background:linear-gradient(to bottom,rgba(255,255,255,0),${bgc} 18px)`;
+  op.append(back); bar.style.zIndex = Math.max(9, +getComputedStyle(bar).zIndex || 0);
+  const nb = bar.getBoundingClientRect().bottom + stage.scrollTop;
+  const fn = () => {
+    const k = fitOf().k, vh = (window.visualViewport && visualViewport.height) || innerHeight;
+    const sh0 = Math.max(0, nb - stage.scrollTop - vh), sh = sh0 > 0.5 ? sh0 + 14 : 0, px = (-sh / k).toFixed(1) + 'px';
+    bar.style.translate = '0 ' + px; back.style.translate = '0 ' + px; back.style.opacity = sh > 0.5 ? '1' : '0';
+  };
+  fn(); return fn;
+}
+stage.addEventListener('scroll', () => { if (PIN) PIN(); }, { passive: true });
+addEventListener('resize', () => { if (PIN) setTimeout(() => { const r = stage.querySelector('[data-key]'); if (r) pinBar(r); }, 60); });
 // Touch targets (audit Dec 20): every tappable thing gets at least a 44 point reach, without changing how it looks.
 // A see-through pad around the small ones adds the missing reach (Apple 44 pt, Android 48 dp).
 function hitAreas(root) {
@@ -231,7 +271,7 @@ function show(key) {
   fitText(root); fitPage(root); motion(root);
   stage.style.background = getComputedStyle(root).backgroundColor; barColour(stage.style.background);
   (WIRE[draw] || WIRE[key] || (() => {}))(root);
-  playBadges(root, key); androidBack(root); requestAnimationFrame(() => hitAreas(root));
+  playBadges(root, key); androidBack(root); requestAnimationFrame(() => { hitAreas(root); requestAnimationFrame(() => pinBar(root)); setTimeout(() => { if (!root.isConnected) return; const an = root.getAnimations({ subtree: true }).filter(a => a.effect && a.effect.getTiming().iterations !== Infinity && a.playState === 'running'); Promise.allSettled(an.map(a => a.finished)).then(() => requestAnimationFrame(() => pinBar(root))); }, 120); setTimeout(() => { if (root.isConnected) pinBar(root); }, 1400); });
   if (!WALK2[key]) tidy(root, key);   // the walkthrough's own screens are already in the one style: leave them exactly as drawn
   if (key === 'welcome' || key === 'launch') verTag(root);
   return root;
