@@ -309,10 +309,19 @@ export async function createCard3D(o) {
   // the test build can pretend a surface was found: ?xrsim=1 stands the card on a floor seen from 1.4 m up, 0.7 m ahead
   if (QS.get('xrsim')) simHit = QS.get('xrsim') === '2' ? { pos: new T.Vector3(0, -1.4, -.75), yaw: 0, look: [0, -1.15, -.8] } : { pos: new T.Vector3(0, -.55, -.5), yaw: 0, look: [0, -.45, -.52] };   // 1: a table 0.5 m below the phone, 2: the floor
 
+  // back to the floating card's own camera: a session that ended (or never found a surface) leaves the phone's pose and
+  // projection on the camera, which shows the card hugely zoomed in, then nothing (Sam's phone, v173)
+  const floatCam = () => {
+    cam.matrixAutoUpdate = true; cam.position.set(0, 0, 1150); cam.quaternion.identity(); cam.scale.set(1, 1, 1);
+    cam.fov = 2 * Math.atan(SH / 2 / 1150) * 180 / Math.PI; cam.aspect = SW / SH; cam.near = 10; cam.far = 4000; cam.zoom = 1;
+    cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+    world.position.set(0, 0, 0); world.rotation.set(0, 0, 0); world.scale.setScalar(1); lightUnits(1);
+    M.mode = 'float'; sh.ground.visible = false; sh.blob.visible = false;
+  };
   const fallBack = async () => {
     try { if (session) { const s = session; session = null; await s.end().catch(() => {}); } } catch {}
     ren.xr.enabled = false; hitSources = [];
-    ren.setAnimationLoop(tick); fit(Zs);
+    floatCam(); ren.setAnimationLoop(tick); fit(Zs);
     if (cb.xr) cb.xr(false);
     decide(false);
   };
@@ -325,9 +334,9 @@ export async function createCard3D(o) {
     if (QS.get('place') === '0' || !(await xrCanPlace())) { decide(false); return; }
     try {
       session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['hit-test'], optionalFeatures: ['anchors', 'dom-overlay'], domOverlay: o.xrRoot ? { root: o.xrRoot } : undefined });
-    } catch { session = null; decide(false); return; }
+    } catch { session = null; floatCam(); decide(false); return; }
     try {
-      session.addEventListener('end', () => { if (session) { session = null; ren.xr.enabled = false; ren.setAnimationLoop(tick); if (cb.xr) cb.xr(false); if (cb.ended) cb.ended(); } });
+      session.addEventListener('end', () => { if (session) { session = null; ren.xr.enabled = false; floatCam(); ren.setAnimationLoop(tick); if (cb.xr) cb.xr(false); if (cb.ended) cb.ended(); } });
       ren.xr.enabled = true; ren.xr.setReferenceSpaceType('local');
       cam.near = .01; cam.far = 30; cam.updateProjectionMatrix();
       await ren.xr.setSession(session);
@@ -384,7 +393,7 @@ export async function createCard3D(o) {
   ren.setAnimationLoop(tick);
 
   const api = {
-    M, sh, ren, canvas, touch, fit,
+    M, sh, ren, canvas, touch, fit, cam, floatCam,
     mode: () => M.mode, placed: () => M.mode === 'placed',
     begin: () => new Promise(ok => { onDecide = ok; lookForSurface(); }),
     release: () => { M.gate = false; },

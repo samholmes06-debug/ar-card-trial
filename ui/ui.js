@@ -2,13 +2,13 @@
 // (ui/screens.js, made by ui/gen/build.py). This file only puts in the real names, numbers
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
-import { SCREENS } from './screens.js?v=173';
-import { WALK, FR } from './walk.js?v=173';
-import { WALK2 } from './walk2.js?v=173';
-import { openStage } from './stage.js?v=173';
+import { SCREENS } from './screens.js?v=174';
+import { WALK, FR } from './walk.js?v=174';
+import { WALK2 } from './walk2.js?v=174';
+import { openStage } from './stage.js?v=174';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v173';
+const VER = 'v174';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
