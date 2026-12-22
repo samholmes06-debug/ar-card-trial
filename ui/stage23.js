@@ -1,8 +1,9 @@
-// Trial ?try=23 (T05): the whole moment on one screen, from the closed card to "That was from Sam".
-// Ported from dottio-screens/step-out-v23/index.html (the card, its order and its words) and keep-video-photos-v1 (filming,
-// the last page). The card itself is ui/card23.js. Everything shown is real: the phone's live camera, the sender's own
-// cut-out from the engine, their words, photos, gift, amount and note. No gift = no envelope, no photos = straight past them.
-import { THREE, makeStage, build, Sim, pose, giftTex, loadAssets, coloursFor, EZ, PT } from './card23.js?v=179';
+// The whole moment on one screen: the closed card, opening it with no cut, the message, photos, treat, and "That was from Sam".
+// Ported from dottio-screens/walkthrough-site/card/index.html (the card, its order and its words). The card itself is
+// ui/card23.js. Everything shown is real: the phone's live camera, the sender's own cut-out from the engine, their words,
+// photos, gift, amount and note. No gift = no envelope, no photos = straight past them.
+import { STILL } from './cardpics.js?v=180';
+import { THREE, makeStage, build, Sim, pose, giftTex, loadAssets, coloursFor, dropStage, EZ, PT, ss } from './card23.js?v=180';
 
 const QS = new URLSearchParams(location.search);
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -40,6 +41,7 @@ const CSS = `
 .s23 .tnote{position:absolute;left:20px;right:20px;text-align:center;color:#FFF8EE;text-shadow:0 1px 10px rgba(20,8,28,.65),0 0 2px rgba(20,8,28,.45);transform:rotate(-2deg);white-space:pre;clip-path:inset(-20px 100% -20px 0)}
 .s23 .keep{position:absolute;left:24px;right:24px;height:54px;border-radius:27px;background:#FDB52F;font-weight:700;font-size:17px;opacity:0;transform:translateY(14px);transition:opacity .35s,transform .5s cubic-bezier(.2,.8,.3,1)}.s23 .keep.on{opacity:1;transform:none;pointer-events:auto}
 .s23 .endp{position:absolute;left:20px;right:20px;text-align:center;visibility:hidden;transition:visibility 0s .3s}
+.s23 .endp.pin{display:flex;flex-direction:column;align-items:center;bottom:max(18px,env(safe-area-inset-bottom))}.s23 .endp.pin>p{margin-bottom:auto}
 .s23 .endp>*{opacity:0;transform:translateY(18px);transition:opacity .3s,transform .3s}
 .s23 .endp.on{visibility:visible;pointer-events:auto;transition:none}.s23 .endp.on>*{opacity:1;transform:none;transition:opacity .45s,transform .7s cubic-bezier(.2,.8,.3,1)}
 .s23 .endp.on>*:nth-child(2){transition-delay:.06s}.s23 .endp.on>*:nth-child(3){transition-delay:.14s}.s23 .endp.on>*:nth-child(4){transition-delay:.22s}.s23 .endp.on>*:nth-child(5){transition-delay:.3s}.s23 .endp.on>*:nth-child(6){transition-delay:.38s}
@@ -58,7 +60,11 @@ const CSS = `
 .s23 .sheet.on{transform:none;visibility:visible;pointer-events:auto;transition:transform .5s cubic-bezier(.2,.8,.3,1)}
 .s23 .gimg{display:block;width:100%;border-radius:20px;margin-top:18px}
 .s23 .code{display:flex;align-items:center;justify-content:space-between;margin-top:12px;border-radius:18px;background:#F6F2F4;padding:8px 8px 8px 18px;font-size:13px;color:#5E5268}.s23 .code b{display:block;font-size:18px;letter-spacing:.04em;color:#2B1A3A}
-.s23 .tosend{position:absolute;left:20px;top:16px;background:#fff;box-shadow:inset 0 0 0 1.5px #E6E1EA;opacity:0;transition:opacity .4s}.s23.fin .tosend{opacity:1;pointer-events:auto}
+.s23 .prevb{left:20px;background:#fff;color:#2B1A3A;box-shadow:inset 0 0 0 1.5px #E6E1EA;opacity:0;pointer-events:none}.s23.pv.fin .prevb{opacity:1;pointer-events:auto}.s23.pv.fin .rb.cls{opacity:0;pointer-events:none}
+.s23 .pvb{position:absolute;left:0;right:0;top:0;height:96px;background:#2B1A3A;color:#fff;display:flex;align-items:flex-end;justify-content:center;gap:10px;padding-bottom:12px;transition:transform .5s cubic-bezier(.4,0,.2,1)}.s23 .pvb i{width:34px;height:34px;border-radius:50%;background:#FDB52F;display:grid;place-items:center;flex:none}.s23 .pvb b{display:block;font-size:16px;font-weight:700;line-height:1.15}.s23 .pvb span{font-size:13px;line-height:1.35;color:#CDBFDA}.s23.fin .pvb{transform:translateY(-104%)}
+.s23.pv .rb,.s23.pv .film{top:106px}.s23.pv.fin .rb{top:16px}
+.s23.quiet .hint,.s23.quiet .timer,.s23.quiet .rb,.s23.quiet .film{opacity:0!important;pointer-events:none!important}.s23 .hint,.s23 .rb,.s23 .film{transition-property:opacity,transform,background,color;transition-duration:.35s}
+.s23.wait{visibility:hidden}.s23>.melt{position:absolute;inset:0;background:#FCEFF3}
 .s23 .toast{position:absolute;left:24px;right:24px;text-align:center;opacity:0;transition:opacity .3s}.s23 .toast.on{opacity:1}.s23 .toast span{display:inline-block;border-radius:20px;background:#2B1A3A;color:#fff;font-weight:600;font-size:14px;padding:10px 18px}
 .s23 .dbg{position:absolute;left:8px;right:8px;bottom:4px;font:11px/1.3 ui-monospace,monospace;color:#fff;background:rgba(0,0,0,.6);padding:3px 6px;border-radius:6px;white-space:pre-wrap}
 @media(prefers-reduced-motion:no-preference){.s23 .film i{animation:s23b 1.8s ease-in-out infinite}@keyframes s23b{50%{opacity:.35}}}
@@ -66,45 +72,47 @@ const CSS = `
 `;
 
 /**
- * o.E engine, o.w words(), o.head {o, n} the front's words, o.mode 'recv' | 'preview', o.stream camera (or null), o.film the person
+ * o.E engine, o.w words(), o.occ, o.head {o, n} the front's words, o.inside (keep the head inside the card), o.mode 'recv' | 'preview', o.stream camera (or null), o.film the person
  * said yes to filming, o.photos [{c: square canvas, cap}], o.giftIcon, o.giftLine, o.code, o.useBy, o.android, o.buzz
  * o.thank(kind) shares a quick thank-you and resolves true once sent
- * o.onExit(why): 'close' | 'end' (closed on the last page) | 'back' (send one back) | 'fail'
+ * o.take(): fades the page's words, resolves once they are gone. o.hide(): the page can go
+ * o.onExit(why): 'close' | 'end' (closed on the last page) | 'back' (send one back) | 'send' | 'again' (preview's two) | 'fail'
  */
 export function openStage23(o) {
-  const { E: e, w } = o, buzz = o.buzz || (() => {}), occ = (e.st && e.st.occ) || '', O0 = coloursFor(occ), photos = (o.photos || []).slice(0, 4), hasGift = !!w.has;
-  const host = document.createElement('div'); host.className = 's23'; host.setAttribute('role', 'dialog'); host.setAttribute('aria-label', [o.head.o, o.head.n].filter(Boolean).join(', '));
+  const { E: e, w } = o, buzz = o.buzz || (() => {}), occ = o.occ || '', pv = o.mode === 'preview', O0 = coloursFor(occ), photos = (o.photos || []).slice(0, 4), hasGift = !!w.has;
+  const host = document.createElement('div'); host.className = 's23 quiet wait' + (pv ? ' pv' : ''); host.setAttribute('role', 'dialog'); host.setAttribute('aria-label', [o.head.o, o.head.n].filter(Boolean).join(', '));
   const T = { me: esc(w.M), to: esc(w.W) };
-  host.innerHTML = `<style>${CSS}</style><div class="lay dark" style="background:#160C1C"></div><div class="lay aub" style="background:#2B1A3A"></div><div class="lay endbg" style="background:#FFFCF8"></div>
+  host.innerHTML = `<style>${CSS}</style><div class="lay dark" style="background:#160C1C"></div><div class="lay aub" style="background:#2B1A3A"></div><div class="lay endbg" style="background:#FFFCF8"></div><div class="melt"></div>
   <canvas tabindex="0" role="button" aria-label="Your card. Swipe to open it"></canvas>
   <div class="ui">
    <button class="rb snd" style="left:20px" aria-label="Sound on" aria-pressed="true">${I.snd}</button>
    <button class="film" hidden aria-label="Filming. Tap to stop"><i></i>Filming</button>
    <div class="rb timer" role="timer" aria-label="Time left in the message"><svg width="44" height="44" viewBox="0 0 44 44" fill="none" stroke-width="3" stroke-linecap="round"><circle cx="22" cy="22" r="18.5" stroke="rgba(255,255,255,.2)"/><circle class="tring" cx="22" cy="22" r="18.5" stroke="#F2475F" pathLength="100" stroke-dasharray="100 200" transform="rotate(-90 22 22)"/></svg><span></span></div>
    <button class="rb cls" style="right:20px" aria-label="Close">${I.x}</button>
-   ${o.mode === 'preview' ? '<button class="ps tosend">Back to send</button>' : ''}
+   ${pv ? `<button class="rb prevb" aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="pvb"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2B1A3A" stroke-width="2.2" aria-hidden="true"><path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="2.800"/></svg></i><div><b>You’re previewing what ${T.to} will see</b><span>Nothing has been sent yet</span></div></div>` : ''}
    <div class="hint swipe"><svg width="20" height="12" viewBox="0 0 20 12" aria-hidden="true"><path d="M18 6H2M6 1.5 1.5 6 6 10.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Swipe to open your card</div>
    <div class="hint envh">Tap to open your treat</div><div class="hint ph">Swipe through</div><button class="hint wake">Tap for sound</button>
    <div class="badge"><svg width="26" height="26" viewBox="0 0 24 24"></svg></div>
    <div class="tnote"></div>
    <button class="keep">Keep it safe</button>
    <div class="endp"><h3></h3><p></p>
+    ${pv ? '<button class="pb tosend" style="margin-top:24px">Love it, let’s send it</button><div class="links"><button class="pl refilm">Film it again</button></div>' : `
     ${hasGift ? `<div class="grow"><img src="${o.giftIcon}" alt=""><div><b>Your ${esc(w.amt)} ${esc(w.gw[0])} gift</b>Saved. Use by ${esc(o.useBy)}</div><button class="ps" data-s="gift">See my gift</button></div>` : ''}
     <button class="pb thank"></button>
-    <div class="two v" hidden><button class="pw2 share">Share my video</button><button class="pw2 save">Save it</button></div>
-    <div class="links"><button class="pl again">Watch again</button>${photos.length ? `<button class="pl seeph">Your photo${photos.length > 1 ? 's' : ''}</button>` : ''}</div></div>
+    <div class="two v"><button class="pw2 share"></button><button class="pw2 save">Save it</button></div>
+    <div class="links"><button class="pl again">Watch again</button>${photos.length ? `<button class="pl seeph">Your photo${photos.length > 1 ? 's' : ''}</button>` : ''}</div>`}</div>
    <div class="scrim"></div>
-   <div class="sheet" data-id="gift" role="dialog" aria-label="Your gift">${hasGift ? `<h3>${esc(w.gw[3].replace(/\bme$/, w.M))}${DOT}</h3><img class="gimg" alt="${esc(w.amt)}. ${esc(o.giftLine)}">
+   <div class="sheet" data-id="gift" role="dialog" aria-label="Your gift">${hasGift && !pv ? `<h3>${esc(w.gw[3].replace(/\bme$/, w.M))}${DOT}</h3><img class="gimg" alt="${esc(w.amt)}. ${esc(o.giftLine)}">
     <div class="code"><span>Code<b>${esc(o.code || 'DEMO-0000')}</b></span><button class="ps copy">Copy</button></div><button class="pb wal">Add to my wallet</button><button class="pw2 mail">Email it to me</button><p style="text-align:center;font-size:14px">It’s saved in ${T.me}’s link too, so it can’t get lost.</p>` : ''}</div>
    <div class="sheet" data-id="thanks" role="dialog" aria-label="Say thanks"><h3>Say thanks to ${T.me}${DOT}</h3><p>It goes straight to ${T.me}.</p><button class="pb rec">Record a thank-you</button><div class="two"><button class="pw2" data-t="love">Love it</button><button class="pw2" data-t="thanks">Thank you!</button></div></div>
    <div class="toast" role="status"><span></span></div>
   </div>`;
-  const q = s => host.querySelector(s), gl = q('canvas'), ui = q('.ui'), dark = q('.dark'), aub = q('.aub'), endbg = q('.endbg'), tnote = q('.tnote'), endp = q('.endp');
+  const q = s => host.querySelector(s), gl = q('canvas'), ui = q('.ui'), dark = q('.dark'), aub = q('.aub'), endbg = q('.endbg'), melt = q('.melt'), tnote = q('.tnote'), endp = q('.endp');
   let camV = null;
   if (o.stream) {
     camV = document.createElement('video'); camV.muted = camV.autoplay = camV.playsInline = true; camV.setAttribute('playsinline', ''); camV.srcObject = o.stream; camV.setAttribute('aria-hidden', 'true');
     host.prepend(camV); camV.play().catch(() => {});
-  } else host.style.background = `radial-gradient(120% 80% at 50% 30%, #6B4A66, #3A2348 60%, #2B1A3A)`;   // no camera: a plain, calm backdrop
+  } else host.style.background = 'linear-gradient(#F3C6D3,#E9A9BD)';   // no camera: a plain, calm backdrop
   // the engine draws the sender here (their own cut-out), and each picture is copied onto the card
   const eng = document.createElement('div'); eng.style.cssText = 'position:absolute;left:0;top:0;width:280px;height:336px;visibility:hidden;pointer-events:none'; host.prepend(eng);
   document.body.append(host);
@@ -114,7 +122,7 @@ export function openStage23(o) {
 
   // ---- 3D
   let st = null, M = null, ready = false, gone = false, raf = 0, SH = 780, SW = 390, Z = 1, K = 1, pr = Math.min(2.5, devicePixelRatio || 1);
-  const pose0 = { raw, reduce: reduce(), inside: false, fix: QS.get('yaw') !== null ? [+QS.get('yaw'), +(QS.get('pit') || 0)] : null };
+  const pose0 = { raw, reduce: reduce(), inside: !!o.inside, end: pv ? { y: 58, k: .11 } : null, still: { ...STILL, k: 1 }, fix: QS.get('yaw') !== null ? [+QS.get('yaw'), +(QS.get('pit') || 0)] : null };
   if (QS.get('pr')) pr = +QS.get('pr');
   const mid = v => SH / 2 + v * K;                       // a height from the middle of the screen, in the drawing's pixels
   const fit = () => {
@@ -126,7 +134,7 @@ export function openStage23(o) {
     put('.swipe', 278, 40); put('.wake', 278, 40); put('.envh', 312, 40); put('.ph', 354, 40); put('.keep', 338, 54); put('.toast', 338, 60); q('.badge').style.top = mid(-122) + 'px';
     noteFit(); endFit();
   };
-  const endFit = () => { endp.style.top = Math.max(60, Math.min(mid(24), SH - 12 - endp.offsetHeight)) + 'px'; };
+  const endFit = () => { endp.classList.toggle('pin', pv); endp.style.top = Math.max(60, Math.min(mid(pv ? 110 : 24), SH - 12 - endp.offsetHeight)) + 'px'; };
 
   // ---- the handwritten note, from the sender's own words: one line if it fits, else up to three smaller ones
   const NOTE = { lines: [], f: 38, lh: 44, k: 0, t: 0, a: 0 };
@@ -182,9 +190,19 @@ export function openStage23(o) {
   const playMsg = () => { started = true; paused = false; M.done = false; M.vt = 0; e.win.setMuted(muted); e.win.unlock(); e.win.replay(); setTimeout(() => { if (!gone && started && !M.done && !muted && e.win.muted) wakeOn = true; }, 500); };
   let bt = 0; const badge = (k, hold) => { const b = q('.badge'); clearTimeout(bt); if (!k) { b.classList.remove('on'); return; } b.firstChild.innerHTML = I[k]; b.classList.add('on'); if (!hold) bt = setTimeout(() => b.classList.remove('on'), 700); };
 
+  // ---- opening with no cut: the live card stands where its picture stood, then the page melts away from the middle onto the room
+  let OT = -1;   // seconds since the page began to melt. Before that nothing moves
+  const opening = dt => {
+    if (OT >= 1.6) return; OT += dt; const k = EZ.print((OT - .12) / .95), H = host.clientHeight, u = H / 780;
+    M.sk = reduce() ? 1 : ss(Math.max(0, Math.min(1, (OT - .3) / .7))); pose0.still.k = 1 - ss(Math.max(0, Math.min(1, (OT - .5) / 1)));
+    if (reduce()) melt.style.opacity = 1 - Math.min(1, OT / .5);
+    else if (k > 0) { const R = (60 + k * 620) * u, m = `radial-gradient(circle at 50% 49%,transparent ${Math.max(0, R - 190 * u).toFixed(1)}px,#000 ${R.toFixed(1)}px)`; melt.style.maskImage = melt.style.webkitMaskImage = m; }
+    if (OT > .75) host.classList.remove('quiet'); if (OT > 1.1) melt.hidden = true; if (OT >= 1.6) { M.sk = null; pose0.still.k = 0; }
+  };
+
   // ---- filming: this block does nothing at all unless the person said yes
   const F = { want: !!(o.film && o.stream), mod: null, rec: null, out: null, url: '', done: false, fps0: 0, fps1: 0 };
-  if (F.want) import('./film.js?v=179').then(m => { F.mod = m; if (!m.canFilm()) F.want = false; }).catch(() => { F.want = false; });
+  if (F.want) import('./film.js?v=180').then(m => { F.mod = m; if (!m.canFilm()) F.want = false; }).catch(() => { F.want = false; });
   const filmStart = () => {
     if (!F.want || F.rec || F.done || !F.mod || gone) return;
     try {
@@ -251,7 +269,9 @@ export function openStage23(o) {
     const dt = Math.min(.033, last ? (now - last) / 1000 : 0); last = now; perf(now); frame(dt, now);
   };
   const frame = (dt, now) => {
-    const v = e.video, tr = e.trim;
+    if (OT < 0) { draw(now); return; }   // held still until the room is there
+    if (RP) { replayTick(dt, now); return; }
+    opening(dt); const v = e.video, tr = e.trim;
     if (!started) { if (v && !v.paused) v.pause(); }
     else if (v && tr && !M.done) M.vt = Math.max(0, Math.min(len(), v.currentTime - tr.tin));
     advance(dt);
@@ -262,8 +282,13 @@ export function openStage23(o) {
     roomTick(now, dt); lookTick(dt); labels(dt); draw(now);
     if (dbg) dbgTick();
   };
+  const replayTick = (dt, now) => {
+    const v = e.video, tr = e.trim; if (started && v && tr && !M.done) M.vt = Math.max(0, Math.min(len(), v.currentTime - tr.tin));
+    advance(dt); if (M.playing && !started && M.landed) { started = true; e.win.setMuted(false); e.win.unlock(); e.win.replay(); }
+    pose(st, M, pose0, { on: true, y: 0, p: 0 }); st.ren.render(st.scene, st.cam); if (RP.film && RP.film.due(now)) RP.film.frame(RP.draw); if (RP) RP.tick(dt);
+  };
   let dbg = null, dbgN = 0; if (QS.get('debug') !== null) { dbg = document.createElement('div'); dbg.className = 'dbg'; ui.append(dbg); }
-  const dbgTick = () => { if (dbgN++ % 20) return; const s = F.S; dbg.textContent = `card23 ${Math.round(P.fps)} fps, dpr ${pr}, shadow ${st.key.shadow.mapSize.x}` + (s ? ` | film ${s.W}x${s.H} ${s.type} ${(s.bytes / 1e6).toFixed(1)} MB, ${s.frames} frames, ${s.dropped} dropped, fps before ${F.fps0}${F.fps1 ? ', at end ' + F.fps1 : ''}` : o.film ? ' | film ready' : ' | no film'); };
+  const dbgTick = () => { if (dbgN++ % 20) return; const s = F.S; dbg.textContent = `card ${Math.round(P.fps)} fps, dpr ${pr}, shadow ${st.key.shadow.mapSize.x}` + (s ? ` | film ${s.W}x${s.H} ${s.type} ${(s.bytes / 1e6).toFixed(1)} MB, ${s.frames} frames, ${s.dropped} dropped, fps before ${F.fps0}${F.fps1 ? ', at end ' + F.fps1 : ''}` : o.film ? ' | film ready' : ' | no film'); };
 
   // ---- touch
   let sx = 0, sa = 0, lx = 0, lt = 0, dv = 0, tapX = 0, tapY = 0, look = null;
@@ -274,7 +299,7 @@ export function openStage23(o) {
     return h && h.object.userData.i !== undefined ? h.object.userData.i : -1;
   };
   gl.addEventListener('pointerdown', ev => {
-    if (!ready || M.rev) return; tapX = ev.clientX; tapY = ev.clientY; try { gl.setPointerCapture(ev.pointerId); } catch {}
+    if (!ready || M.rev || OT < .75) return; tapX = ev.clientX; tapY = ev.clientY; try { gl.setPointerCapture(ev.pointerId); } catch {}
     if (M.landed) { look = { hit: M.fin > 0 && M.big < 0 ? -1 : pick(), x: ev.clientX, y: ev.clientY, t: ev.timeStamp, a: LK.y, b: LK.p }; return; }
     M.user = true; M.dragging = true; sx = lx = ev.clientX; sa = M.ang.x; lt = performance.now(); dv = 0; M.lift.target = 1; filmStart();
   });
@@ -299,7 +324,7 @@ export function openStage23(o) {
     if (Math.hypot(dx, dy) < 10) tap();
   });
   gl.addEventListener('pointercancel', () => { drop(); up(); });
-  gl.addEventListener('keydown', ev => { if (ev.key !== 'Enter' && ev.key !== ' ' || !ready) return; ev.preventDefault(); if (!M.landed) { filmStart(); turn(380); } else { const b = box(); tapX = b.left + b.width / 2; tapY = b.top + (M.envP > .6 && !M.opened ? mid(180) : mid(-60)) * Z; tap(); } });
+  gl.addEventListener('keydown', ev => { if (ev.key !== 'Enter' && ev.key !== ' ' || !ready || OT < .75) return; ev.preventDefault(); if (!M.landed) { filmStart(); turn(380); } else { const b = box(); tapX = b.left + b.width / 2; tapY = b.top + (M.envP > .6 && !M.opened ? mid(180) : mid(-60)) * Z; tap(); } });
   const closeCard = () => { if (M.rev) return; buzz(6); badge(null); wakeOn = false; if (e.video) e.video.pause(); M.onClosed = () => rewind(); M.reverse(); };
   const tap = () => {
     if (!M.playing || M.rev) return; const ty = ((tapY - box().top) / Z - SH / 2) / K, hit = M.fin > 0 && M.big < 0 ? -1 : pick(); M.user = true;
@@ -324,40 +349,70 @@ export function openStage23(o) {
   tapOn('.film', () => { filmStop(); toast('Filming stopped.'); });
   tapOn('.keep', () => M.finish());
   tapOn('.cls', () => exit(M && M.fin > 1.35 ? 'end' : 'close'));
-  tapOn('.tosend', () => exit('end'));
+  tapOn('.prevb', () => exit('end')); tapOn('.tosend', () => exit('send')); tapOn('.refilm', () => exit('again'));
   let sent = false;
   const sheet = id => { host.querySelectorAll('.sheet').forEach(n => n.classList.toggle('on', n.dataset.id === id)); on('.scrim', !!id); };
   const endWords = () => {
+    if (pv) {   // 29: what they are about to send, in so many words
+      const n = photos.length, parts = [n ? `your photo${n > 1 ? 's' : ''}` : '', hasGift ? `a ${w.amt} ${w.gw[0]}` : ''].filter(Boolean);
+      q('.endp h3').innerHTML = `This is what ${T.to} get${/^(them|you)$/i.test(w.W) ? '' : 's'}` + DOT; q('.endp p').textContent = parts.length === 2 ? `You, ${parts[0]} and ${parts[1]}.` : parts.length ? `You and ${parts[0]}.` : `You, in ${w.W === 'them' ? 'their' : w.W + '’s'} room.`; endFit(); return;
+    }
     q('.endp h3').innerHTML = (sent ? `On its way to ${T.me}` : `That was from ${T.me}`) + DOT;
     q('.endp p').textContent = sent ? `You’ll have made ${w.M}’s day too.` : F.out ? 'Your video’s ready, and it’s a good one.' : 'Go on, say thanks while you’re still smiling.';
-    q('.thank').innerHTML = sent ? 'Send one back' : I.heart + 'Say thank you'; q('.two.v').hidden = !F.out; endFit();
+    q('.thank').innerHTML = sent ? 'Send one back' : I.heart + 'Say thank you'; q('.save').hidden = !F.out; q('.share').textContent = F.out ? 'Share my video' : 'Share this card'; endFit();
   };
   tapOn('.scrim', () => sheet());
-  tapOn('.thank', () => { if (!sent) { sheet('thanks'); return; } if (o.mode === 'preview') toast(`${w.W} can send one back from here.`); else exit('back'); });
-  if (hasGift) {
+  tapOn('.thank', () => { if (!sent) { sheet('thanks'); return; } exit('back'); });
+  if (hasGift && !pv) {
     tapOn('[data-s=gift]', () => sheet('gift'));
     tapOn('.copy', async n => { try { await navigator.clipboard.writeText(o.code || 'DEMO-0000'); n.textContent = 'Copied'; setTimeout(() => { n.textContent = 'Copy'; }, 1400); } catch { toast('Copying isn’t allowed here.'); } });
     tapOn('.wal', () => toast((o.android ? 'Google' : 'Apple') + ' Wallet comes with the real app.')); tapOn('.mail', () => toast('Emailing the gift comes with the real app.'));
   }
   tapOn('.rec', () => toast('Thank-you videos come later. The quick replies work now.', 3000));
-  host.querySelectorAll('[data-t]').forEach(b => { b.onclick = async () => { buzz(8); if (o.mode === 'preview' || await o.thank(b.dataset.t)) { sent = true; sheet(); endWords(); } }; });
+  host.querySelectorAll('[data-t]').forEach(b => { b.onclick = async () => { buzz(8); if (await o.thank(b.dataset.t)) { sent = true; sheet(); endWords(); } }; });
   const save = () => { Object.assign(document.createElement('a'), { href: F.url, download: F.out.name }).click(); };
   tapOn('.save', n => { save(); n.textContent = 'Saved'; setTimeout(() => { n.textContent = 'Save it'; }, 1600); });
+  // 67b: how it looks before it goes: the room as filmed, or the card on a plain colour (made here and now, only if it's picked)
+  let share = null;
   tapOn('.share', async () => {
-    const f = new File([F.out.blob], F.out.name, { type: F.out.type });
-    try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
-    save(); toast('Saved, so you can share it from your gallery.', 3000);
+    if (share) return; if (paused) { paused = false; badge(null); }
+    try { const m = await import('./share23.js?v=180'); if (gone) return; const { film, ...rest } = shareKit(); share = m.openShare({ ...rest, film, host: ui, SH: () => SH, toast, buzz, onClose: () => { share = null; } }); }
+    catch (err) { console.warn('share', err); toast('That didn’t open. Try again.'); }
+  });
+  // what the share page needs: the film, a picture of the card as it stands, and a way to play it again on a plain page
+  const shareKit = () => ({
+    film: F.out ? { ...F.out, url: F.url } : null,
+    // the last page's card on a clear background, at the size the film shows it
+    picture() { const c = document.createElement('canvas'); c.width = 540; c.height = 960; const m = opened(1); m.cream = true; m.sk = null; m.arr.x = 1; pose(st, m, { ...pose0, still: { y: 0, p: 0, k: 1 } }, { on: true, y: 0, p: 0 }); st.ren.render(st.scene, st.cam); plainDraw(c.getContext('2d'), 540, 960, ''); return c; },
+    canFilm: () => F.mod ? F.mod.canFilm() : import('./film.js?v=180').then(m => { F.mod = m; return m.canFilm(); }).catch(() => false),
+    make: (colour, onStep) => replay(colour, onStep),
+    stop: () => { if (RP) RP.cancel(); },
+  });
+  const plainDraw = (c, W, H, colour) => { const rw = Math.min(SW, SH * 9 / 16), rh = rw * 16 / 9, g = gl.width / SW; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; if (colour) { c.fillStyle = colour; c.fillRect(0, 0, W, H); } c.drawImage(gl, (SW - rw) / 2 * g, (SH - rh) / 2 * g, rw * g, rh * g, 0, 0, W, H); };
+  // the card played again from the front, on a plain colour: opens, says the message, shows the photos, and stops before the treat
+  let RP = null;
+  const replay = (colour, onStep) => new Promise((ok, no) => {
+    const keep = M, was = { started, muted, paused }, fm = F.mod; let film = null; rewind(); M = Sim(photos.length, false); M.t0 = 2; M.arr.x = 1; M.t = 2; M.cream = true; pose0.still.k = 0;
+    const total = 1 + 2.6 + len() + (photos.length ? photos.length * 1.5 + 2 : 0) + 1.2, end = out => { if (!RP) return; RP = null; try { e.win.filmSound(false); } catch {} if (e.video) e.video.pause(); M = keep; started = was.started; muted = was.muted; paused = was.paused; M.done = true; last = 0; out && out.blob ? ok(out) : no(new Error(out === 'stop' ? 'stop' : 'film')); };
+    RP = { t: 0, wait: 0, colour, draw: (c, W, H) => plainDraw(c, W, H, colour),
+      tick(dt) {
+        this.t += dt; if (this.t > .9 && M.ang.target !== 180) { M.user = true; M.ang.v = 200; M.ang.target = 180; }
+        if (onStep) onStep(Math.min(.99, this.t / total), gl);
+        const shown = !photos.length || M.ph > PT.all(M.n) + 1.2; if (M.done && shown) this.wait += dt; if (this.wait > .9 || this.t > 170) { this.wait = -1e9; film.stop(); }
+      },
+      cancel() { if (film) film.drop(); end('stop'); } };
+    try { muted = true; film = fm.startFilm({ small: P.fps > 0 && P.fps < 45, sound: e.win.filmSound(true), first: (c, W, H) => { advance(1 / 60); pose(st, M, pose0, { on: true, y: 0, p: 0 }); st.ren.render(st.scene, st.cam); plainDraw(c, W, H, colour); }, onStop: out => end(out) }); RP.film = film; } catch (err) { console.warn('film', err); end(null); }
   });
   tapOn('.again', () => { M = opened(); overT = 0; rewind(); last = 0; });
   tapOn('.seeph', () => { M.big = 0; });
-  const opened = () => { const m = Sim(photos.length, hasGift); m.user = true; m.ang.target = 180; for (let i = 0; i < 240 * 12 && !m.playing; i++) m.step(1 / 240); return m; };
+  const opened = tau => { const m = Sim(photos.length, hasGift); m.user = true; m.ang.target = 180; for (let i = 0; i < 240 * 12 && !(m.playing && (!tau || m.tau > 2.3)); i++) m.step(1 / 240); return m; };
 
   // ---- leaving: everything stops, the camera is let go, and a film that wasn't saved is gone
   const exit = why => {
     if (gone) return; gone = true; cancelAnimationFrame(raf); clearTimeout(tt); clearTimeout(bt); removeEventListener('resize', fit); removeEventListener('deviceorientation', onOri);
     if (F.rec) F.rec.drop(); try { e.win.filmSound(false); } catch {} if (F.url) URL.revokeObjectURL(F.url); F.out = null;
     try { e.win.stop(); } catch {} if (o.stream) o.stream.getTracks().forEach(t => t.stop());
-    if (st) { try { st.scene.traverse(n => { if (n.geometry) n.geometry.dispose(); [].concat(n.material || []).forEach(m => { ['map', 'alphaMap', 'normalMap'].forEach(k => m[k] && m[k].dispose()); m.dispose(); }); }); st.ren.dispose(); st.ren.forceContextLoss(); } catch {} }
+    if (RP && RP.film) RP.film.drop(); RP = null; if (share) share.close(); if (st) dropStage(st);
     host.remove(); delete window.__s23; o.onExit(why);
   };
 
@@ -365,22 +420,25 @@ export function openStage23(o) {
   let hold = false;
   addEventListener('resize', fit); M = Sim(photos.length, hasGift); fit(); endWords();
   (async () => {
-    const s0 = e.stats, out = !!(s0 && (s0.headTop != null ? s0.headTop : s0.top) > .02 && !(s0.heads >= 3));   // the head only comes over the top edge when the whole head is in the clip
-    pose0.inside = !out;
+    const out = !o.inside;
     const [A, ok] = await Promise.all([loadAssets(occ, o.giftIcon), e.win.start({ host: eng, w: 280, h: 336, headK: out ? .036 : .2, fillSides: true, afterRender: cv => { rc.clearRect(0, 0, 560, 672); rc.drawImage(cv, 0, 0, 560, 672); }, onEnd: () => { if (started && !gone) M.done = true; } })]);
     if (gone) { try { e.win.stop(); } catch {} return; }
     if (!ok) { exit('fail'); return; }
     st = makeStage(gl);
     const gift = hasGift ? { amt: w.amt, line: o.giftLine } : null;
     await build(st, { ...O0, o: o.head.o, n: o.head.n }, { photos, gift, film: F.want && hasGift }, A);
-    if (gift) q('.gimg').src = giftTex(A.GLOGO, A.GICON, gift).toDataURL('image/png');
+    if (q('.gimg')) q('.gimg').src = giftTex(A.GLOGO, A.GICON, gift).toDataURL('image/png');
     fit(); e.win.rewind();
     // get every material and picture onto the graphics chip now, so nothing hitches later
     pose(st, M, pose0, DEV); try { await st.ren.compileAsync(st.scene, st.cam); } catch {} st.scene.traverse(n => [].concat(n.material || []).forEach(m => { for (const k of ['map', 'alphaMap', 'normalMap']) if (m[k] && m[k].image) st.ren.initTexture(m[k]); })); if (st.sh.giftP) st.ren.initTexture(st.sh.giftP);
-    if (gone) return; ready = true; gl.focus({ preventScroll: true });
-  })().catch(err => { console.warn('card23', err); exit('fail'); });
+    // the camera has to be showing before the page melts: wait for its first picture (a slow one holds the page a little longer)
+    M.t0 = 2; M.arr.x = 1; M.sk = 0; M.t = .9; if (camV) await Promise.race([new Promise(done => { const has = () => camV.readyState >= 2 && camV.videoWidth; const f = () => { if (gone || has()) done(); else setTimeout(f, 60); }; f(); }).then(() => camV.requestVideoFrameCallback ? new Promise(done => camV.requestVideoFrameCallback(done)) : 0), new Promise(done => setTimeout(done, 4000))]);
+    if (gone) return; draw(performance.now()); ready = true; host.style.background = o.stream ? '#160C1C' : host.style.background;
+    // the page's words fade, the live card takes its picture's place, and then the page melts
+    if (o.take) await o.take(); if (gone) return; draw(performance.now()); host.classList.remove('wait'); if (o.hide) o.hide(); gl.focus({ preventScroll: true }); if (!hold) OT = 0;
+  })().catch(err => { console.warn('card', err); exit('fail'); });
   raf = requestAnimationFrame(tick);
   // for the automated checks: hold the clock and step it by hand
-  window.__s23 = { get M() { return M; }, get st() { return st; }, get ready() { return ready; }, F, P, NOTE, hold: v => { hold = v; last = 0; }, step: (t, dt = 1 / 30) => { for (let s = 0; s < t; s += dt) advance(dt); labels(t); }, draw: () => frame(0, performance.now()), get started() { return started; } };
+  window.__s23 = { get OT() { return OT; }, set OT(v) { OT = v; }, get share() { return share; }, get RP() { return RP; }, get M() { return M; }, get st() { return st; }, get ready() { return ready; }, F, P, NOTE, hold: v => { hold = v; last = 0; }, step: (t, dt = 1 / 30) => { for (let s = 0; s < t; s += dt) { if (OT >= 0) opening(dt); advance(dt); } labels(t); }, draw: () => frame(0, performance.now()), get started() { return started; } };
   return { exit };
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run before every build post.  Usage: python3 ui/gen/sync_check.py [--regen]
 1. Hash of walkthrough-live/index.html against the one the app was last built from (ui/gen/.synced).
-2. --regen re-runs the generator (walk.py with WALK1=1) and lists every screen whose markup changed.
+2. --regen re-runs the generator (walk.py and rewrites walk2.js and walk.css) and lists every screen whose markup changed.
 3. Lists walkthrough steps the app does not draw, and steps whose visible text differs from the app's copy
    (apart from the known stand-in swaps: names, amounts, contact address)."""
 import hashlib, json, os, re, subprocess, sys, html
@@ -17,9 +17,8 @@ print('synced', last[:12] or '-', '->', 'UP TO DATE' if last == live else 'WALKT
 steps = lambda t: dict(re.findall(r'\n"(\w+)": ("(?:[^"\\]|\\.)*")', t))
 old = steps(open(W2).read())
 if '--regen' in sys.argv:
-    env = dict(os.environ, WALK1='1', WALKSRC=LIVE)
+    env = dict(os.environ, WALKSRC=LIVE)
     subprocess.run(['python3', 'walk.py'], cwd=os.path.join(ROOT, 'ui/gen'), env=env, stdout=subprocess.DEVNULL)
-    subprocess.run(['git', 'checkout', 'ui/walk.js'], cwd=ROOT)
     new = steps(open(W2).read()); ch = [k for k in new if k in old and old[k] != new[k]]
     print('screens changed by this regen:', ch or 'none'); old = new; open(SYN, 'w').write(live)
 h = open(LIVE).read()

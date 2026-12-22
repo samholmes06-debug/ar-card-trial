@@ -1,17 +1,16 @@
-// Trial ?try=23 (T05): the paper card that turns over, folds into a stand and lets the sender step out.
-// Ported from the design source, dottio-screens/step-out-v23/index.html (three.js r188). The drawing, folds and timings are
+// The card: paper that turns over, folds into a stand and lets the sender step out.
+// Ported from the design source, dottio-screens/walkthrough-site/card/index.html (three.js r188). The drawing, folds and timings are
 // kept exactly as designed; the picture of the sender, the words, photos, gift and light all come in from outside
 // (ui/stage23.js). Nothing here is a stand-in.
 import * as THREE from './vendor3/three.module.js';
+import { coloursFor, envTones } from './palette23.js?v=180';
 
-// the card's colours. Mother's Day's paper is used for every occasion until each has its own (as on the current card)
-const MD = { bg: '#FBE3EA', hi: '#FFF1F5', deep: '#F2BCCB', pool: '#F9D3DD', sh: [.56, .30, .42], deeper: '#E9A3B6' };
-const XM = { bg: '#E2F2E7', hi: '#E9F7ED', deep: '#BFE1CB', pool: '#D5EEDD', sh: [.33, .50, .42], deeper: '#9FD0B1' };
-export const coloursFor = occ => /^(christmas|xmas)$/.test(occ) ? XM : MD;
+const PAPERS = { flowers: 'ui/img/w/paper-b.jpg', snow: 'ui/img/w/paper-snow-b.jpg' };
 export async function loadAssets(occ, giftIcon) {
-  const [paper, LOGO, GLOGO, GICON] = await Promise.all([img(/^(christmas|xmas)$/.test(occ) ? 'ui/img/w/paper-snow-b.jpg' : 'ui/img/w/paper-b.jpg'), img('ui/img/w/logo-wordmark.svg'), img('ui/img/w/logo-wordmark-reverse.svg'), img(giftIcon),
+  const src = PAPERS[coloursFor(occ).paper];
+  const [paper, LOGO, GLOGO, GICON] = await Promise.all([src ? img(src) : plainPaper(), img('ui/img/w/logo-wordmark.svg'), img('ui/img/w/logo-wordmark-reverse.svg'), giftIcon ? img(giftIcon) : null,
     document.fonts.load("800 54px 'Bricolage Grotesque'"), document.fonts.load("600 14px 'DM Sans'"), document.fonts.load("500 38px 'Caveat'")]);
-  return { P: greyPaper(paper), LOGO, GLOGO, GICON };
+  return { P: src ? greyPaper(paper) : paper, LOGO, GLOGO, GICON };
 }
 
 // ---- sheet layout (px, frame B: window side faces +z, card top at y=0, x -150..150) ----
@@ -20,6 +19,10 @@ const S=3; // texture scale
 const WINP=new Path2D('M14 26 Q14 14 26 14 H274 Q286 14 286 26 V314 H14 Z');
 // ---------- textures ----------
 const img=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(Object.assign(document.createElement('canvas'),{width:2,height:2}));i.src=src});
+// paper with nothing pressed into it: only soft fibres, at two sizes
+function plainPaper(){const w=600,h=892,cv=document.createElement('canvas');cv.width=w;cv.height=h;const c=cv.getContext('2d');c.fillStyle='#eeeeee';c.fillRect(0,0,w,h);
+ for(const [n,a] of [[90,.05],[260,.045],[600,.05]]){const m=Math.round(n*h/w),t=document.createElement('canvas');t.width=n;t.height=m;const g=t.getContext('2d'),d=g.createImageData(n,m);let r=n;for(let i=0;i<d.data.length;i+=4){r=(r*16807)%2147483647;const v=(r/2147483647)*255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}g.putImageData(d,0,0);c.globalAlpha=a;c.imageSmoothingQuality='high';c.drawImage(t,0,0,w,h)}
+ c.globalAlpha=1;return cv}
 function outline(c){ // card outline: rounded top corners, die-cut smile bottom
  c.beginPath();c.moveTo(0,R);c.quadraticCurveTo(0,0,R,0);c.lineTo(W-R,0);c.quadraticCurveTo(W,0,W,R);
  c.lineTo(W,HE-10);c.quadraticCurveTo(W,HE,W-10,HE+.5);c.quadraticCurveTo(W/2,HE+2*CUT,10,HE+.5);c.quadraticCurveTo(0,HE,0,HE-10);c.closePath()}
@@ -166,8 +169,6 @@ function personMat(O,sh,st_){return new THREE.ShaderMaterial({transparent:true,d
    #include <colorspace_fragment>
   }`})}
 // the treat: a real little envelope in a deeper shade of the card's own colour, with a lining, a pocket and a flap that opens
-function envTones(O){const t=(dl,ds=0)=>{const c=new THREE.Color(O.deeper),h={};c.getHSL(h,THREE.SRGBColorSpace);c.setHSL(h.h,Math.min(1,h.s*(1+ds)),h.l+dl,THREE.SRGBColorSpace);return '#'+c.getHexString()};
- return{flap:t(-.215,-.22),face:t(-.265,-.20),side:t(-.295,-.20),body:t(-.32,-.20),line:O.hi,line2:O.pool}}
 function giftTex(LOGO,ICON,gift,plain){const w=310,h=188,k=3,cv=document.createElement('canvas');cv.width=w*k;cv.height=h*k;const c=cv.getContext('2d');c.scale(k,k);
  c.beginPath();c.roundRect(0,0,w,h,16);c.clip();let g=c.createLinearGradient(40,-20,250,200);g.addColorStop(0,'#3A2250');g.addColorStop(.6,'#2B1A3A');g.addColorStop(1,'#261634');c.fillStyle=g;c.fillRect(0,0,w,h);
  g=c.createRadialGradient(w*.9,h*.06,0,w*.9,h*.06,w*.5);g.addColorStop(0,'rgba(242,71,95,.38)');g.addColorStop(1,'rgba(242,71,95,0)');c.fillStyle=g;c.fillRect(0,0,w,h);
@@ -235,7 +236,7 @@ async function build(st,O,o,A){
  sh.pcv=document.createElement('canvas');sh.pcv.width=560;sh.pcv.height=672;sh.pT=tex(sh.pcv);sh.pT.generateMipmaps=false;sh.pT.minFilter=THREE.LinearFilter;
  sh.blur=makeBlur(st.ren,sh.pT);U.uSoft1.value=sh.blur.a.texture;U.uSoft2.value=sh.blur.b.texture;
  sh.person=new THREE.Mesh(new THREE.PlaneGeometry(1,1,56,68),personMat(O,sh,st));sh.person.renderOrder=-1;B.add(sh.person);
- sh.giftT=tex(giftTex(GLOGO,GICON,o.gift||{amt:'',line:''}));sh.giftP=o.film?tex(giftTex(GLOGO,GICON,null,true)):null;   // the film's version leaves the amount out
+ sh.giftT=tex(o.gift?giftTex(GLOGO,GICON,o.gift):Object.assign(document.createElement('canvas'),{width:4,height:4}));sh.giftP=o.film?tex(giftTex(GLOGO,GICON,null,true)):null;   // the film's version leaves the amount out
  sh.env=makeEnv(NM,tex,O,sh.giftT,P);sh.env.visible=false;B.add(sh.env);sh.gift=sh.env.gift;sh.gift.visible=false;B.add(sh.gift);sh.gsd=softCard(110,66,11);sh.gsd.renderOrder=0;B.add(sh.gsd);sh.prints=[];for(let i=0;i<o.photos.length;i++){const g=makePrint(o.photos[i],i,tex);g.visible=false;sh.pile=sh.pile||new THREE.Group();sh.pile.add(g);sh.prints.push(g)}if(sh.pile)B.add(sh.pile);
  sh.gift.material.clippingPlanes=sh.gsd.material.clippingPlanes=[st.clipG];if(sh.pile)sh.pile.traverse(o=>{if(o.material)o.material.clippingPlanes=[st.clipP]});sh.O=O;st.sh=sh;updSheet(sh,Math.PI,0);return sh}
 
@@ -251,7 +252,8 @@ const FP={x:-80,y:-250,z:40,s:1};
 const PT={dur:1.2,fan:[.85,.75],all:n=>n?1.7:0,leaf:.72}; // one handful: over the stand, down, then it fans open
 const FAN=[[0,0,-.022],[8,4,.085],[-9,3,-.105],[4,8,.165]];
 const GY=12;
-const OP={lean:[0,.5],flap:[.12,.7],rise:[.66,.74],show:[1.36,.95],end:2.4};const op_=(q,k,e)=>e((q-OP[k][0])/OP[k][1]);
+/** opening the treat, the stages in seconds */
+export const OP={lean:[0,.5],flap:[.12,.7],rise:[.66,.74],show:[1.36,.95],end:2.4};const op_=(q,k,e)=>e((q-OP[k][0])/OP[k][1]);
 // PN photos (0 to 4), and whether there is a gift. The clock of the message (vt, done) is the sender's own video, set from outside
 function Sim(PN,hasGift){const V=()=>({x:0,v:0,target:0});const M={ang:V(),lift:V(),arr:V(),fold:V(),cuf:V(),stp:V(),env:V(),
  t:0,dragging:false,user:false,landed:false,playT:-1,vt:0,done:false,tau:-1,envP:0,opened:false,oq:0,n:PN,ph:0,man:0,idle:0,big:-1,bg:[0,0,0,0].map(()=>({x:0,v:0})),envT:0};
@@ -265,7 +267,7 @@ function Sim(PN,hasGift){const V=()=>({x:0,v:0,target:0});const M={ang:V(),lift:
  M.open=()=>{if(M.envP>.6&&!M.rev&&!M.opened)M.opened=true};
  M.reverse=()=>{if(!M.landed||M.rev)return;M.rev=true;M.user=true;M.paused=false;M.playing=false;M.tau=Math.min(M.tau,TL.end);M.playT=-1};
  const layers=()=>{const q=M.tau;M.fold.x=EZ.fold((q-TL.fold[0])/TL.fold[1])-give(q,TL.fold[0]+TL.fold[1]*.9,.022);M.cuf.x=EZ.flap((q-TL.flap[0])/TL.flap[1])-give(q,TL.flap[0]+TL.flap[1]*.9,.05);M.stp.x=EZ.step((q-TL.step[0])/TL.step[1]);M.env.x=soft(M.envP)};
- M.step=dt=>{M.t+=dt;const t=M.t;M.arr.x=out(t/1.9);
+ M.step=dt=>{M.t+=dt;const t=M.t;M.arr.x=out(Math.max(t,M.t0||0)/1.9);
   M.lift.x+=(M.lift.target-M.lift.x)*Math.min(1,dt*7);
   // a small lean and back, once, to show it turns
   const nudge=!M.user&&t>1.7&&t<2.7;if(nudge){M.ang.x=12*Math.pow(Math.sin((t-1.7)*Math.PI),2);M.ang.v=0}
@@ -292,7 +294,7 @@ function Sim(PN,hasGift){const V=()=>({x:0,v:0,target:0});const M={ang:V(),lift:
      if(M.idle>(M.touched?7:2.9)||M.settle)M.man=Math.min(1,M.man+dt/1.4)}
     if(hasGift&&(M.n?M.man>.75:M.done))M.envP=Math.min(1,M.envP+dt/TL.env);if(M.envP>=1)M.envT+=dt}if(M.opened)M.oq+=dt;if(M.fn)M.fin=Math.min(2.6,M.fin+dt);}
   layers()};
- return M}
+ M.layers=layers;return M}
 
 // while the photos are up, the card and the person fall back a little so the photos have the attention
 const DIM=.6;
@@ -302,6 +304,7 @@ function dimTo(sh,B,k){k=Math.round(k*200)/200;if(sh.dimK===k)return;sh.dimK=k;
 const _m=new THREE.Matrix4(),_p=new THREE.Vector3(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_s=new THREE.Vector3();
 function pose(st,M,o,DEV){const sh=st.sh;if(!sh)return;const t=M.t;
  let yaw,pit;if(o.reduce){yaw=pit=0}else if(DEV.on){yaw=DEV.y;pit=DEV.p}else{yaw=7*Math.sin(t*.52)+2.2*Math.sin(t*1.31+.7);pit=3.6*Math.sin(t*.41+1.2)+1.2*Math.sin(t*1.07)}
+ if(o.still){const k=o.still.k;yaw+=(o.still.y-yaw)*k;pit+=(o.still.p-pit)*k}   // held at the angle of the picture it takes over from, then let go
  if(o.fix){yaw=o.fix[0];pit=o.fix[1]}   // tests only
  // a slow swing to one side and back while it unfolds, so the folds are seen as folds
  if(M.tau>0&&!o.reduce){const k=Math.max(0,Math.min(1,(M.tau-.1)/2.5));yaw+=13*Math.pow(Math.sin(Math.PI*k),2)}
@@ -315,7 +318,12 @@ function pose(st,M,o,DEV){const sh=st.sh;if(!sh)return;const t=M.t;
  st.rig.rotation.set((-(1-ar)*20-pit*1.1+f*-6+Math.min(1,f)*13)*Math.PI/180,0,bank+(1-ar)*.05);
  st.B.rotation.set(0,Math.PI-(a-yaw*1.1)*Math.PI/180,0);
  {const cy=Math.abs(Math.cos((a-yaw*1.1)*Math.PI/180));st.air.position.set(st.rig.position.x+16,st.rig.position.y-34,-190);st.air.scale.set(.12+.98*cy,1.08,1);st.air.material.opacity=.42*Math.min(1,Math.max(0,ar));st.low.position.set(st.rig.position.x+14,st.rig.position.y-206,-185);st.low.scale.set(.25+.8*cy,1,1);st.low.material.opacity=.5*Math.min(1,Math.max(0,ar))*(1-EZ.step((M.fin-1)/.8))}
- {const ek=EZ.step((M.fin-1.1)/1.25);st.rig.position.y+=ek*118;st.rig.position.z*=1-ek*.5;st.rig.scale.setScalar((.9+.1*ar)*1.07*(1+.025*Math.min(1.2,st1))*(1-.25*ek));st.air.position.y+=ek*118;st.air.scale.multiplyScalar(1-.25*ek);st.air.material.opacity*=1-.55*ek}
+ // the last page: the card rises and gets smaller to leave room for the words (o.end: how far and how much). M.ek sets it by hand (the send-off)
+ {const ek=M.ek!=null?M.ek:EZ.step((M.fin-1.1)/1.25),{y:ey=118,k:kk=.25}=o.end||{};st.rig.position.y+=ek*ey;st.rig.position.z*=1-ek*.5;st.rig.scale.setScalar((.9+.1*ar)*1.07*(1+.025*Math.min(1.2,st1))*(1-kk*ek));st.air.position.y+=ek*ey;st.air.scale.multiplyScalar(1-kk*ek);st.air.material.opacity*=1-.55*ek;
+  if(M.cream){st.low.material.opacity=0;st.air.material.opacity=.2}   // on a plain page: only the soft shadow behind it
+  if(M.sk!=null){st.low.material.opacity*=M.sk;st.air.material.opacity*=.45+.55*M.sk}   // the shadow on the room comes in as the page melts away
+  // the send-off: a small dip, then up and away
+  if(M.fly>0){const f=M.fly,dip=Math.sin(Math.PI*Math.min(1,f/.42)),go=Math.pow(Math.max(0,(f-.24)/.76),2.3);st.rig.position.y+=-16*dip+go*820;st.rig.position.x+=go*26;st.rig.position.z-=go*330;st.rig.rotation.x+=.10*dip-.42*Math.min(1,go*2.2);st.rig.rotation.z-=.07*Math.min(1,go*1.6);st.air.position.y+=go*300;st.air.scale.multiplyScalar(1-.35*Math.min(1,go*2));st.air.material.opacity*=Math.max(0,1-go*3.2)}}
  const op=ss((f-.02)/.95),dep=.35+(WDEP-.35)*op;sh.sweep.scale.z=dep;sh.zs.value=dep;sh.sweep.position.z=0;sh.lip.scale.z=1;sh.lip.visible=op>.01;
  const row0=ROWS.findIndex(q=>q>=C1-8);if(op>.01)sh.front.geometry.setDrawRange(row0*COLS*6,1e9);else sh.front.geometry.setDrawRange(0,1e9);
  // person box (card px): from inside the window to standing on the stand
@@ -346,7 +354,7 @@ function pose(st,M,o,DEV){const sh=st.sh;if(!sh)return;const t=M.t;
   x+=(FP.x-x)*m;y+=(FP.y+56-y)*m-56*dn;z+=(FP.z-z)*mz;sc+=(FP.s-sc)*Sg(kk,0,.5);rx+=(-.08-rx)*m;rz+=(-.05-rz)*m;
   const up=u*(1-m),sq=1-.6*oa;sc*=1-.14*oa*up; // the pile squares up and gives a little, so the print moving past stays on screen
   dimTo(sh,st.B,ss(Math.min(1,u*1.3)*(1-m)));
-  const pd=ss(Math.max(0,Math.min(1,(M.fin-.3)/.75)))*(1-b);y-=96*pd;st.B.updateWorldMatrix(true,false);if(pd>0&&m>.98)st.clipP.set(_p.set(0,1,0),C1-.5).applyMatrix4(st.B.matrixWorld);else st.clipP.set(_p.set(0,1,0),1e6);if(pd>.995)P.visible=false;
+  const pd=M.pd!=null?M.pd:ss(Math.max(0,Math.min(1,(M.fin-.3)/.75)))*(1-b);y-=96*pd;st.B.updateWorldMatrix(true,false);if(pd>0&&m>.98)st.clipP.set(_p.set(0,1,0),C1-.5).applyMatrix4(st.B.matrixWorld);else st.clipP.set(_p.set(0,1,0),1e6);if(pd>.995)P.visible=false;
   P.position.set(x,y,z);P.rotation.set(rx,-th*up,rz);P.scale.setScalar(Math.max(.01,sc));
   sh.prints.forEach((g,i)=>{g.visible=true;const a=M.slot(i,kp),lo=Math.floor(a),hi=Math.min(3,lo+1),w=a-lo,me=f&&f.i===i,F=n=>me?FAN[f.from][n]+(FAN[f.to][n]-FAN[f.from][n])*kp:FAN[lo][n]+(FAN[hi][n]-FAN[lo][n])*w;
    g.position.set(F(0)*fan*sq-27*oa*f_d+(me?77*oa*f_d:0),F(1)*fan*sq+(me?-3*oa:0),-M.slot(i,kz)*4.2+(me&&(f.to?t<.5:t>.5)?2.5*oa:0));
@@ -367,4 +375,10 @@ function pose(st,M,o,DEV){const sh=st.sh;if(!sh)return;const t=M.t;
  {const pu=sh.person.material.uniforms,pp=sh.person.position,sd=(g,w,h,B_,ri)=>{const on=g&&g.visible,dz=on?Math.max(0,g.position.z-pp.z-8):0,k=on?g.scale.x:1;pu[B_].value.set(on?g.position.x-pp.x+dz*.5:0,on?g.position.y-pp.y-dz*.42:0,w*k/2,h*k/2);pu.bk.value[ri]=on?.62*Math.exp(-dz/95):0;pu.bk.value[ri==='x'?'z':'w']=on?g.rotation.z:0};sd(sh.pile,PW+8,PH+4,'b1','x');sd(sh.gift,112,68,'b2','y')}
 }
 
-export { THREE, makeStage, build, Sim, pose, giftTex, EZ, PT, TL };
+/** How the drawing sits on a screen of W x H: Z pixels per drawing unit, SW x SH the screen in drawing units, K how much the card shrinks on a short phone */
+export function sizing(W,H){const Z=Math.min(W/390,H/640),SW=W/Z,SH=H/Z;return{Z,SW,SH,K:Math.min(1,SH/760)}}
+/** the drawing's camera for that size (dpr set by the caller) */
+export function aim(st,W,H){const{SH,K}=sizing(W,H);st.cam.fov=2*Math.atan(SH/2/K/1150)*180/Math.PI;st.cam.aspect=W/H;st.cam.updateProjectionMatrix()}
+/** let go of everything the graphics chip holds */
+export function dropStage(st){try{st.scene.traverse(n=>{if(n.geometry)n.geometry.dispose();[].concat(n.material||[]).forEach(m=>{['map','alphaMap','normalMap'].forEach(k=>m[k]&&m[k].dispose());m.dispose()})});if(st.key.shadow.map)st.key.shadow.map.dispose();st.ren.dispose();st.ren.forceContextLoss()}catch{}}
+export { THREE, makeStage, build, Sim, pose, giftTex, frontTex, coloursFor, envTones, EZ, PT, TL, ss };

@@ -1,25 +1,19 @@
-// dottio test app: every page is a mock-up page from the screens canvas, copied as is
-// (ui/screens.js, made by ui/gen/build.py). This file only puts in the real names, numbers
-// and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
-// cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
-import { SCREENS } from './screens.js?v=179';
-import { WALK, FR } from './walk.js?v=179';
-import { WALK2 } from './walk2.js?v=179';
-import { openStage } from './stage.js?v=179';
-import { PHOTOS_HTML, wirePhotos } from './photos23.js?v=179';
-import { SAY } from '../place.js?v=95';
+// dottio test app: every page is a page of the walkthrough, copied as is (ui/walk2.js, made by ui/gen/walk.py). This file only
+// puts in the real names, numbers and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
+// cut-out and sending. The card itself, everywhere, is ui/card23.js: live on the stage (stage23.js), as pictures (cardpics.js).
+import { WALK2 } from './walk2.js?v=180';
+import { wirePhotos } from './photos23.js?v=180';
+import { cardPics, cardView, frontAt } from './cardpics.js?v=180';
+import { coloursFor, envTones } from './palette23.js?v=180';
 
-const VER = 'v179';
+const VER = 'v180';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
 const T = el => (el.textContent || '').replace(/\s+/g, ' ').trim();
 const buzz = (p = 8) => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
 const QS = new URLSearchParams(location.search);
-// Trial ?try=23 (T05, 22 Dec): the new card, photos and filming, on its own link. Without it nothing changes.
-// (Not ?card=23: ?card= already carries the id of a real dottio.)
-const TRY23 = QS.get('try') === '23';
-if (TRY23) WALK2.photos23 = PHOTOS_HTML;
+try { localStorage.removeItem('dt-route'); } catch {}   // the trial cards are gone: nobody stays stuck on one
 const FREE = (() => { try { return !!localStorage.getItem('arcard-free'); } catch { return false; } })();
 const android = /[?&]os=android/i.test(location.search) ? true : /[?&]os=ios/i.test(location.search) ? false : /Android/i.test(navigator.userAgent);   // ?os=android or ?os=ios to preview the other platform
 
@@ -33,6 +27,12 @@ const stage = $('stage');
 // it rides up by exactly the amount the page runs past the screen, with a soft page-coloured fade behind it.
 let PIN = null;
 function pinBar(root) {
+  // a sheet may still be sliding up: measure everything where it will come to rest, then let it carry on
+  const mv = root && root.isConnected ? root.getAnimations({ subtree: true }).filter(a => a.playState === 'running' && a.effect && isFinite(a.effect.getComputedTiming().endTime)).map(a => [a, a.currentTime]) : [];
+  mv.forEach(([a]) => { try { a.currentTime = a.effect.getComputedTiming().endTime - .01; } catch {} });
+  try { pinBarAt(root); } finally { mv.forEach(([a, t]) => { try { a.currentTime = t; } catch {} }); }
+}
+function pinBarAt(root) {
   PIN = null; if (!root || !root.isConnected) return;
   qa(root, '[data-pinback]').forEach(n => n.remove()); qa(root, '[data-pinned]').forEach(n => { n.style.translate = ''; delete n.dataset.pinned; });
   const f = fitOf(); if (!f) return;
@@ -52,7 +52,10 @@ function pinOne(root, prim, f) {
   while (bar && bar !== root) { const cs = getComputedStyle(bar); if ((cs.position === 'absolute' || cs.position === 'sticky') && bar.getBoundingClientRect().height < 230 * f.k) break; bar = bar.parentElement; }
   if (!bar || bar === root) bar = prim;   // no bar of its own: the button itself rides up
   if (getComputedStyle(bar).position === 'sticky') { root.style.overflow = 'clip'; return null; }   // these ones just need the page not to be a scroller of its own
-  const rootBg = getComputedStyle(root).backgroundColor, bgc = /rgba?\(0, ?0, ?0, ?0\)|transparent/.test(rootBg) ? '#FFFCF8' : rootBg;
+  const rootBg = getComputedStyle(root).backgroundColor, clear = c => /rgba?\(0, ?0, ?0, ?0\)|transparent/.test(c);
+  // some pages lay a full sheet of colour over the page (the lilac behind the envelope): the bar takes the colour that is really behind it
+  const full = qa(root, 'div').filter(n => n !== bar && !n.contains(bar) && !clear(getComputedStyle(n).backgroundColor) && getComputedStyle(n).opacity > .5 && n.offsetWidth >= 388 && n.offsetHeight >= root.offsetHeight * .95 && !n.closest('.wDimIn')).pop();
+  const bgc = full ? getComputedStyle(full).backgroundColor : clear(rootBg) ? '#FFFCF8' : rootBg;
   const back = document.createElement('div'); back.setAttribute('aria-hidden', 'true'); back.dataset.pinback = '1'; bar.dataset.pinned = '1';
   const op = bar.offsetParent || root, opr = op.getBoundingClientRect(), opk = op === root ? f.k : (opr.width / (op.offsetWidth || opr.width) || f.k);
   const topArt = (bar.getBoundingClientRect().top - opr.top) / opk - 18, hArt = 600;
@@ -88,63 +91,57 @@ function fitOf() {
   const k = w / 390, H = h / k;
   return { k, H };
 }
+// these pages place their own parts for the screen's real height (the card has to sit exactly where the live one will be)
+const FULL = ['landing', 'prevopen', 'whatis', 'rcam', 'frame', 'ph_add'];
 function fitArt(a) {
+  if (!a) return;
   const f = fitOf(); if (!f) { requestAnimationFrame(() => fitArt(a)); return; }
   // pages never shrink to fit: on a short phone the page scrolls (spacing spec). The camera
   // and AR layers always fill the screen, their controls pinned top and bottom.
-  const over = a.parentElement && a.parentElement.id !== 'stage'; let H = over ? f.H : Math.max(780, f.H);
+  const over = a.parentElement && a.parentElement.id !== 'stage'; let H = over || FULL.includes(a.dataset.wk) ? f.H : Math.max(780, f.H);
   if (over) a.style.transform = `scale(${f.k})`; else { a.style.transform = 'none'; a.style.zoom = f.k; }
   // the computer page (80) is a phone-sized column in the middle of the screen, not a giant page
   if (a.dataset.wk === 'desktop') { const z = Math.min(f.k, innerHeight / 780); a.style.zoom = z; a.style.width = '390px'; a.style.margin = '0 auto'; a.style.height = '780px'; if (a.firstElementChild) a.firstElementChild.style.height = '780px'; stage.style.background = '#FFFCF8'; return; }
-  if (!over) H = Math.floor(H * 2) / 2 - (H <= f.H ? 1 : 0);   // never a hair taller than the screen
+  if (!over) H = FULL.includes(a.dataset.wk) ? Math.ceil(H) : Math.floor(H * 2) / 2 - (H <= f.H ? 1 : 0);   // never a hair taller than the screen (pages that never scroll cover it to the last pixel)
   a.style.height = H + 'px';
   const r = a.firstElementChild; if (r) r.style.height = H + 'px';
-  if (!over) stage.style.overflowY = H * f.k <= innerHeight + 1 ? 'hidden' : 'auto';
+  if (!over) stage.style.overflowY = H * f.k <= innerHeight + 1.2 ? 'hidden' : 'auto';
+}
+// a sheet sits at the bottom of the screen, not at the bottom of a page that runs on below it; with the keyboard up it sits on top of that
+function sitLow(el) {
+  const a = el.closest('.art'); if (!a || !a.parentElement || a.parentElement.id !== 'stage') return;
+  const put = () => {
+    if (!el.isConnected) { removeEventListener('resize', put); stage.removeEventListener('scroll', put); if (window.visualViewport) visualViewport.removeEventListener('resize', put); fitArt(stage.querySelector('.art')); return; }
+    const f = fitOf(), vh = (window.visualViewport && visualViewport.height) || innerHeight, up = parseFloat(a.style.height) - (stage.scrollTop + vh) / f.k;
+    el.style.bottom = Math.max(0, up) + 'px'; if (up > 1) stage.style.overflowY = 'hidden';
+  };
+  put(); addEventListener('resize', put); stage.addEventListener('scroll', put, { passive: true }); if (window.visualViewport) visualViewport.addEventListener('resize', put);
+  el.sitDone = put;
 }
 function fitAll() { document.querySelectorAll('.art').forEach(fitArt); }
 addEventListener('resize', fitAll);
 if (window.visualViewport) visualViewport.addEventListener('resize', fitAll);
 addEventListener('pageshow', fitAll);
-// the frame the sender picked (blossom is how the pages are drawn): colours and decoration follow it
-const frOf = id => FR.find(f => f.id === id) || FR[1];
-// one piece of a frame's decoration, drawn bigger, for the pieces that float off the frame
-const popMotif = f => {
-  if (!f || !f.deco) return '';
-  if (f.id === 'sky') return '<svg viewBox="-12 -12 50 34" width="100%" height="100%"><g fill="#fff"><circle cx="13" cy="8" r="11"/><circle cx="25" cy="11" r="8"/><circle cx="3" cy="11" r="7"/></g></svg>';
-  const c = f.deco.match(/<circle[^>]*>/g); if (!c || c.length < 6) return '';
-  return `<svg viewBox="5.5 5.6 23 23" width="100%" height="100%">${c.slice(0, 6).join('')}</svg>`;
-};
-const decoSlice = (f, w, h) => `<svg x="0" y="0" width="${w}" height="${h / 2}" viewBox="0 0 290 226" preserveAspectRatio="xMidYMin slice" overflow="hidden">${f.deco}</svg><svg x="0" y="${h / 2}" width="${w}" height="${h / 2}" viewBox="0 226 290 226" preserveAspectRatio="xMidYMax slice" overflow="hidden">${f.deco}</svg>`;
-function skin(html, key) {
-  const f = frOf(S.fr), b = FR[1];
-  if (key === 'frame' || f === b) return html;
-  html = html.split(b.bg).join(f.bg).split(b.sub).join(f.sub);
-  return html.replace(/(<svg width="(\d+)" height="(\d+)" viewBox="0 0 \2 \3" style="position: absolute; left: 0; top: 0; pointer-events: none" aria-hidden="true">)([\s\S]*?)<\/svg>/g, (m, open, w, h, inner) => {
-    if (f.id === 'plain') return open + '</svg>';
-    if (f.id === 'sunny') return open + inner.split('#F6B9C9').join('#FDD36A').split('#FDB52F').join('#F2475F') + '</svg>';
-    return open + decoSlice(f, +w, +h) + '</svg>';
-  });
-}
-// every screen is drawn from the current walkthrough (WALK2); the Dec 18 set only for the few it no longer has
+// every screen is drawn from the walkthrough
 function mount(host, key) {
-  const wk = WALK2[key] || WALK[key];
+  const wk = WALK2[key];
   // the walkthrough scopes some rules to its own section (#howvideo .hvCard): scope them to this screen instead
-  const html = wk ? skin(wk, key).split("#" + key + " ").join(`.art[data-wk="${key}"] `) : SCREENS[key];
-  host.innerHTML = `<div class="art${wk ? ' w' : ''}" data-wk="${key}">${html}</div>`;
+  const html = wk.split('#' + key + ' ').join(`.art[data-wk="${key}"] `);
+  host.innerHTML = `<div class="art w" data-wk="${key}">${html}</div>`;
   // some screens start with their own <style>: the page is the first real element after it
   const art = host.firstElementChild, root = [...art.children].find(x => x.tagName !== 'STYLE') || art.firstElementChild;
   root.dataset.key = key;
-  if (WALK2[key]) standIns(art);
+  standIns(art);
   fitArt(art);
   return root;
 }
 // RULE (Sam, Dec 20): every person and photo in the walkthrough is a stand-in. In the app they never show: each one starts
 // hidden, and only the user's own picture or video (camera, video still, cut-out, standard picture) is put in its place.
-const STAND = /room_portrait3|room_wide|sender-cut|dan-cam|dan-cut|tom-cut|group-cam|group-cut|group3-cut|framed\.jpg|framed-group|framed-glass|framed-neutral|glass-backdrop-stock/;
+const STAND = /room_portrait|room_wide|sender2?-cut|dan-cam|dan-cut|tom-cut|group-cam|group3?-cut|framed|w\/cc-|w\/card-|photos(-se)?\.jpg/;
 function standIns(art) {
-  qa(art, 'img').forEach(i => { if (STAND.test(i.getAttribute('src') || '')) { i.dataset.standin = '1'; i.style.visibility = 'hidden'; } });
+  qa(art, 'img').forEach(i => { if (STAND.test(i.getAttribute('src') || '')) { i.dataset.standin = '1'; i.dataset.was = i.getAttribute('src'); i.style.visibility = 'hidden'; } });
   qa(art, '[style*="url("]').forEach(x => { if (STAND.test(x.getAttribute('style'))) x.style.backgroundImage = 'none'; });
-  qa(art, 'style').forEach(st => { if (STAND.test(st.textContent)) st.textContent = st.textContent.replace(/url\((["']?)[^)"']*(?:room_portrait3|room_wide|sender-cut|dan-cam|group-cam)[^)"']*\1\)/g, 'none'); });
+  qa(art, 'style').forEach(st => { if (STAND.test(st.textContent)) st.textContent = st.textContent.replace(/url\((["']?)[^)"']*(?:room_portrait|room_wide|sender2?-cut|dan-cam|group-cam|photos)[^)"']*\1\)/g, 'none'); });
 }
 // the phone's own top and bottom bars take the page's colour, so they blend in
 const themeMeta = document.querySelector('meta[name="theme-color"]');
@@ -246,63 +243,34 @@ function fill(root) {
   qa(root, 'span,div').forEach(x => { if (x.childElementCount === 0 && x.textContent === 'S') x.textContent = (w.M[0] || 'S').toUpperCase(); });
   qa(root, 'img[src*="dottio-gift-"]').forEach(i => { if (!i.closest('button')) i.src = GIMG(w.g); });
 }
-// photo slots in the mock-ups were stand-ins: the camera, the room or a still of the video
-function photos(root, how) {
-  qa(root, 'img[data-photo]').forEach(i => {
-    if (how === 'still' && S.still) { i.src = S.still; if (i.style.objectPosition) i.style.objectPosition = '50% 30%'; i.removeAttribute('data-photo'); }
-    else i.remove();
-  });
-  // the walkthrough's stand-in woman: wherever it sits behind the sender's own video, show the sender's real picture instead
-  if (/^(saved|edit|retakecap|e_retake1)$/.test(S.key)) qa(root, 'img[src*="room_portrait"]').forEach(i => {
+// the walkthrough's stand-in: wherever it sits behind the sender's own video, show the sender's real picture instead
+function photos(root) {
+  if (/^(retakecap|e_retake1)$/.test(S.key)) qa(root, 'img[src*="room_portrait"]').forEach(i => {
     if (S.still) { i.src = S.still; i.style.objectFit = 'cover'; i.style.objectPosition = '50% 30%'; i.style.visibility = ''; } else i.style.visibility = 'hidden';
   });
 }
 
 // ---------- state ----------
-const S = { fr: 'blossom', key: '', mode: 'send', still: '', dur: 0, blob: null, mirror: false, prep: 'idle', prepErr: '', afterName: null, sent: false, watchNext: false, askedSize: false };
+const S = { key: '', mode: 'send', still: '', dur: 0, blob: null, mirror: false, prep: 'idle', prepErr: '', afterName: null, sent: false };
 window.UI = {};
 
 function show(key) {
   document.body.classList.add('uiup');
   stopRevVideo(); clearTimeout(S.savedT);
-  S.key = key; stage.hidden = false;
+  const fresh = key !== S.key; S.key = key; stage.hidden = false; if (fresh) stage.scrollTop = 0;   // every page starts at its top
   const draw = key === 'review' && S.takes >= 3 ? 'retakecap' : key === 'review' && S.takes === 2 ? 'e_retake1' : key === 'ready' && !words().has && WALK2.ready0 ? 'ready0' : key === 'home' ? (sentList().length ? (ST.n ? 'ly3_home' : 'home') : 'home0') : key === 'stamps' ? stampKey() : key === 'received' && !gotList().length ? 'received0'
     : key === 'sentdone' ? (askNotify() ? (S.notifyAskedThis = true, 'notify') : ST.n > 1 ? 'ly3_sent' : 'sentdone') : key === 'pay' && ST.free > 0 ? (words().has ? 'ly3_pay' : 'lyh_free') : android && key === 'signin' ? 'a_signin' : android && key === 'pay' ? 'a_pay' : key;
   const root = mount(stage, draw);
   measureText(root);
   fill(root);
-  photos(root, 'still');
-  stdPic(root);
+  photos(root);
+  stdPic(root); paintCards(root);
   fitText(root); fitPage(root); motion(root);
   stage.style.background = getComputedStyle(root).backgroundColor; barColour(stage.style.background);
   (WIRE[draw] || WIRE[key] || (() => {}))(root);
   playBadges(root, key); androidBack(root); requestAnimationFrame(() => { hitAreas(root); requestAnimationFrame(() => pinBar(root)); setTimeout(() => { if (!root.isConnected) return; const an = root.getAnimations({ subtree: true }).filter(a => a.effect && a.effect.getTiming().iterations !== Infinity && a.playState === 'running'); Promise.allSettled(an.map(a => a.finished)).then(() => requestAnimationFrame(() => pinBar(root))); }, 120); setTimeout(() => { if (root.isConnected) pinBar(root); }, 1400); });
-  if (!WALK2[key]) tidy(root, key);   // the walkthrough's own screens are already in the one style: leave them exactly as drawn
   if (key === 'welcome' || key === 'launch') verTag(root);
   return root;
-}
-
-// One look everywhere (UI sweep, Dec 18): every pill button's words in the same weight and size,
-// every text link the same, and the page headlines one size.
-const STEP_HEADS = ['how', 'who', 'gift', 'frame', 'ready', 'sent', 'home'];
-function tidy(root, key) {
-  qa(root, 'button, a').forEach(b => {
-    if (b.closest('[role=radiogroup]')) return;
-    const s = getComputedStyle(b), h = b.offsetHeight, bg = s.backgroundColor, filled = bg !== 'rgba(0, 0, 0, 0)' || parseFloat(s.borderWidth) > 0 || /inset/.test(s.boxShadow);
-    if (h >= 50 && parseFloat(s.borderRadius) >= 24) { b.style.fontWeight = '700'; b.style.fontSize = '17px'; }
-    else if (h >= 30 && filled && parseFloat(s.borderRadius) >= 15) { b.style.fontWeight = '700'; }
-    else if (!filled && /underline/.test(s.textDecorationLine + getComputedStyle(b.querySelector('*') || b).textDecorationLine)) { b.style.fontSize = '15px'; b.style.fontWeight = '700'; }
-  });
-  // titles break evenly ("Record yourself, / head to toe"), never leaving a word or two alone
-  qa(root, 'span, div, h1, h2, b').forEach(x => { if (x.childElementCount < 2 && /Bricolage/.test(getComputedStyle(x).fontFamily) && parseFloat(getComputedStyle(x).fontSize) >= 17) x.style.textWrap = 'balance'; });
-  if (STEP_HEADS.includes(key)) {
-    const h = qa(root, 'h1, h2, div, span').find(x => /Bricolage/.test(getComputedStyle(x).fontFamily) && parseFloat(getComputedStyle(x).fontSize) >= 27 && x.getBoundingClientRect().top < 260 / (parseFloat(getComputedStyle(root.parentElement).zoom) || 1) && x.textContent.trim().length > 4);
-    if (h) { h.style.fontSize = '30px'; h.style.lineHeight = '1.08'; }
-  }
-  if (key === 'signin' || key === 'pay') {
-    const h = qa(root, '.uish *, h1, h2, div, span').filter(x => /Bricolage/.test(getComputedStyle(x).fontFamily) && parseFloat(getComputedStyle(x).fontSize) >= 28 && x.getBoundingClientRect().top > 300).pop();
-    if (h) h.style.fontSize = '28px';
-  }
 }
 
 // the round play button on a video card: where the video is the message itself (Enola's opening screens) it is dropped, because "Open my message" is what plays it;
@@ -349,11 +317,11 @@ function sheet(host, { title, body, content, yes, no, onYes, onNo, q }) {
   const sh = document.createElement('div'); sh.className = 'uish';
   sh.innerHTML = `<h2>${title}<span class="fs">${q ? '?' : '.'}</span></h2>${body ? `<p>${body}</p>` : ''}<div class="uish-c"></div>${yes ? `<button type="button" class="uiyes">${yes}</button>` : ''}${no ? `<button type="button" class="uino">${no}</button>` : ''}`;
   if (content) sh.querySelector('.uish-c').append(content);
-  const close = () => { bg.remove(); sh.remove(); };
+  const close = () => { bg.remove(); sh.remove(); if (sh.sitDone) sh.sitDone(); };
   bg.onclick = () => { close(); onNo && onNo(); };
   if (yes) sh.querySelector('.uiyes').onclick = () => { buzz(); if (onYes && onYes() === false) return; close(); };
   if (no) sh.querySelector('.uino').onclick = () => { buzz(); close(); onNo && onNo(); };
-  root.append(bg, sh);
+  root.append(bg, sh); sitLow(sh);
   return { sh, close };
 }
 function errSheet(msg) {
@@ -364,21 +332,6 @@ function errSheet(msg) {
   }[msg] || ['That didn’t work', 'Check your internet and try again.'];
   sheet(stage, { title: M[0], body: M[1], yes: 'Record again', no: 'Not now', onYes: () => { S.prep = 'idle'; openCamera(); } });
 }
-// height: worked out from the video. This is the backup when it can't tell.
-function sizeSheet(host, inAR) {
-  const e = E(), st = e.st, me = pro($('who').value) && !inAR;
-  const c = document.createElement('div'); c.className = 'uisize';
-  const kid = !inAR && st.hAuto && st.hAuto.child;
-  c.innerHTML = `${kid ? `<p class="uikq">Is this a child?</p><div class="uirow"><button type="button" data-k="1">Yes, a child</button><button type="button" data-k="0">No, a grown-up</button></div>` : ''}<b class="uicm"></b><input type="range" min="60" max="210" step="1" aria-label="Height in centimetres">`;
-  const r = c.querySelector('input'), b = c.querySelector('.uicm');
-  const show_ = () => { const cm = +r.value, tin = Math.round(cm / 2.54); b.textContent = `${cm} cm (${Math.floor(tin / 12)} ft ${tin % 12} in)`; };
-  r.value = Math.round(st.height * 100); show_();
-  const drive = cm => { const s = $(inAR ? 'zslide' : 'hslide'); s.value = cm; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); if (!inAR) e.setHeight(cm / 100); };
-  r.oninput = () => { show_(); drive(+r.value); };
-  qa(c, '[data-k]').forEach(x => x.onclick = () => { buzz(); qa(c, '[data-k]').forEach(y => y.classList.toggle('on', y === x)); const m = x.dataset.k === '1' ? st.hAuto.child : (st.hAuto.adult || st.hAuto.height); r.value = Math.round(m * 100); show_(); drive(+r.value); });
-  const you = !inAR && E().filmMode === 'self';
-  sheet(host, { title: inAR ? 'Change their size' : you ? 'How tall are you' : 'How tall are they', q: !inAR, body: inAR ? 'Make them the height they really are.' : (st.askH ? 'We couldn’t measure this one, so set it here. It makes them life size in the room.' : 'We worked it out from the video. Change it if it looks wrong.'), content: c, yes: 'Done', onYes: () => { st.askH = false; st.askKid = false; if (!inAR) redraw(); } });
-}
 // the sender's name, once, before paying (the real app has sign in)
 function nameSheet(then) {
   const c = document.createElement('div'); c.className = 'uiname';
@@ -388,8 +341,9 @@ function nameSheet(then) {
   setTimeout(() => i.focus(), 300);
 }
 // Edit note: a pop-up with the note in a text box, right over the Ready screen. Save updates the note there, nothing replays.
+const NOTE_MAX = 80;   // what the server keeps: anything longer would lose its end on the way
 function noteSheet(onSave) {
-  const MAX = 120, c = document.createElement('div');
+  const MAX = NOTE_MAX, c = document.createElement('div');
   c.innerHTML = `<textarea maxlength="${MAX}" aria-label="Your note" placeholder="Write a little note"></textarea><div class="uicount"></div>`;
   const t = c.querySelector('textarea'), n = c.querySelector('.uicount');
   t.value = $('gnote').value; const cnt = () => { n.textContent = `${t.value.length} / ${MAX}`; n.classList.toggle('over', t.value.length >= MAX); }; cnt(); t.addEventListener('input', cnt);
@@ -471,7 +425,6 @@ WIRE.howvideo = r => {
   r.querySelector('.hvClose').onclick = () => { buzz(); v.pause(); show('welcome'); };
   r.querySelector('.hvGo').onclick = () => { buzz(); v.pause(); show('who'); };
 };
-WIRE.how = r => { on(r, 'Back', () => show('welcome')); on(r, 'Let’s get started', () => show('who')); };
 WIRE.who = r => {
   const e = E(), st = e.st;
   const inp = r.querySelector('input'); inp.maxLength = 20; inp.placeholder = 'Mum, Jess, Grandad…';
@@ -515,7 +468,7 @@ WIRE.who = r => {
     if (S.takes >= 3 && S.blob) { show('review'); return; }   // all retakes used: back to the keeper
     show('perm');   // the light pop-up every time, as drawn
   });
-  on(r, 'Upload a video instead', () => { $('who').value = inp.value.trim() || 'Mum'; $('uipick').click(); });
+  on(r, 'Upload a video instead', () => { $('who').value = inp.value.trim(); $('uipick').click(); });
 };
 WIRE.perm = r => {
   WIRE.who(r);
@@ -617,7 +570,7 @@ function countdownPicker(btn) {
 function buildCam() {
   // the canvas screen for the state we're in, drawn over the live camera
   const k = camKey(camState);
-  const r = mount(camui, k); fill(r); photos(r);
+  const r = mount(camui, k); fill(r); 
   r.style.background = 'transparent'; const bg = r.firstElementChild; if (bg) bg.style.background = 'transparent';
   qa(r, 'img[data-standin]').forEach(i => { i.remove(); });   // the live camera sits behind: never a stand-in photo
   qa(r, 'div').forEach(d => { if (/#3B2B4A/i.test(d.style.background || '') || d.style.backgroundColor === 'rgb(59, 43, 74)') d.style.background = 'transparent'; });
@@ -772,7 +725,7 @@ let revV = null;
 function stopRevVideo() { if (revV) { revV.pause(); revV = null; } }
 UI.review = (blob, dur, mirror) => {
   camReset();
-  S.blob = blob; S.dur = dur || 0; S.mirror = !!mirror; S.prep = 'busy'; S.prepErr = ''; S.still = ''; S.askedSize = false; S.cover = ''; S.std = ''; S.sent = false;
+  S.blob = blob; S.dur = dur || 0; S.mirror = !!mirror; S.prep = 'busy'; S.prepErr = ''; S.still = ''; S.std = ''; S.sent = false; S.photos = S.photos || [];
   E().setCover('');
   E().makeTwin(blob, dur);
   if (S.url) URL.revokeObjectURL(S.url);
@@ -787,7 +740,7 @@ function grabStill(url, mirror) {
     const c = document.createElement('canvas'), k = Math.min(1, 640 / v.videoHeight); c.width = v.videoWidth * k; c.height = v.videoHeight * k;
     const x = c.getContext('2d'); if (mirror) { x.translate(c.width, 0); x.scale(-1, 1); } x.drawImage(v, 0, 0, c.width, c.height);
     S.still = c.toDataURL('image/jpeg', 0.85); if (!S.dur && isFinite(v.duration)) S.dur = v.duration;
-    if (['ready', 'saved', 'frame', 'signin', 'pay', 'sent', 'prevopen', 'prevend'].includes(S.key)) redraw();
+    const r = stage.querySelector('[data-key]'); if (r) { stdPic(r); photos(r); }
   };
 }
 WIRE.review = r => {
@@ -816,7 +769,7 @@ WIRE.review = r => {
     play(); sync();
   } else if (again) again.style.visibility = 'hidden';
   const retake = () => { S.takes = (S.takes || 0) + 1; openCamera(); };
-  on(r, 'Back', () => S.takes >= 3 ? show('who') : retake());
+  on(r, 'Back', () => { if (S.backTo === 'ready') { S.backTo = ''; show('ready'); } else if (S.takes >= 3) show('who'); else retake(); });
   on(r, 'Retake', retake);
   // nothing trimmed (yet): a plain Edit pill top right, the same dark round style as Back (Sam, v117)
   const bk = el(r, 'Back');
@@ -828,7 +781,7 @@ WIRE.review = r => {
     on(r, tb, () => openEdit());
     if (S.trimmed && S.trimNote) tb.remove();
   }
-  on(r, 'Love it, use this', () => { stopRevVideo(); show(TRY23 ? 'photos23' : 'saved'); });
+  on(r, 'Love it, use this', () => { stopRevVideo(); const back = S.backTo; S.backTo = ''; show(back === 'ready' ? 'ready' : 'saved'); });
   setTimeout(reviewNote, 0);
 };
 UI.trimDone = () => {
@@ -856,21 +809,19 @@ UI.prepDone = (ok, err) => {
   if (!ok && making && /server|fetch|network|timed? ?out|upload/i.test(String(err || ''))) { show('upfail'); return; }
   if (!ok) { if (!making && S.key !== 'review') toast('Your video needs another go'); if (S.key === 'review' || making) { if (making) show('review'); errSheet(S.prepErr); } return; }
   // auto framing: as soon as the take is ready the standard cut-out is framed and cut, so every later screen has it
-  makeCoverCard().then(() => { const r0 = stage.querySelector('[data-key]'); if (r0 && ['saved', 'ready', 'signin', 'pay', 'sent'].includes(S.key)) stdPic(r0); else if (S.key === 'frame') redraw(); }).catch(() => {});
+  makeCovers().catch(e2 => console.warn('pictures', e2));
   if (making) magicDone();
   if (S.editWait && S.key === 'review') { const t = S.editWait; S.editWait = null; openEdit(t); }
   else reviewNote();
-  if (S.waitPreview) { S.waitPreview = false; preview(); }
 };
-function preview() {
-  if (S.prep === 'fail') { errSheet(S.prepErr); return; }
-  if (!E().ready) { S.waitPreview = true; toast('Getting it ready. One moment…', 4000); return; }
-  S.mode = 'preview'; S.back = 'ready'; stopRevVideo(); E().preview();
-}
-WIRE.photos23 = r => wirePhotos(r, { list: S.photos || (S.photos = []), back: () => show('review'), next: () => show('saved'), toast, buzz });
+// 19a and 19b: the photos, picked up and moved by hand. From the last page's Edit it goes back there
+WIRE.ph_add = r => {
+  const back = S.backTo === 'ready' ? 'ready' : '';
+  wirePhotos(r, { list: S.photos || (S.photos = []), fit: fitOf, editing: !!back, back: () => { S.backTo = ''; show(back || 'saved'); }, next: () => { S.backTo = ''; show(back || 'gift'); }, toast, buzz });
+};
 WIRE.saved = r => {
-  on(r, 'Back', () => show(TRY23 ? 'photos23' : 'review'));
-  on(r, 'Next: pick a treat', () => show('gift'));
+  on(r, 'Back', () => show('review'));
+  on(r, 'Next: add some photos', () => show('ph_add'));
   on(r, 'Just the message this time', () => { E().st.gift = 'none'; toFrame(); });
 };
 
@@ -879,6 +830,12 @@ WIRE.gift = r => {
   const e = E(), st = e.st;
   if (st.gift === 'none' || !GW[st.gift]) st.gift = 'coffee';
   if (!(Number.isInteger(+st.amt) && +st.amt >= 5 && +st.amt <= 100)) st.amt = 10;
+  // a short phone: a shorter gift card (the walkthrough's small Android page), so the treats and the amounts are both on screen
+  const face = txtHas(r, 'To spend on'), gc = face && face.parentElement.parentElement;
+  if (gc && fitOf().H < 720) {
+    const [logo, ring, words3] = gc.children; gc.style.height = '114px'; Object.assign(logo.style, { left: '20px', top: '14px' }); Object.assign(ring.style, { right: '16px', top: '16px', width: '56px', height: '56px' });
+    Object.assign(ring.firstElementChild.style, { width: '38px', height: '38px' }); Object.assign(words3.style, { left: '20px', bottom: '12px' }); words3.firstElementChild.style.fontSize = '34px';
+  }
   const gifts = ['Coffee', 'Flowers', 'Spa', 'Dinner'].map(n => el(r, n));
   const grp = r.querySelector('[role=radiogroup][aria-label="Amount"]');
   // the page text fill swaps '£10' for the chosen amount everywhere, so find the quick picks by position and put their labels back
@@ -941,166 +898,180 @@ WIRE.gift = r => {
   ['coffee', 'flowers', 'spa', 'dinner'].forEach((g, i) => on(r, gifts[i], () => { st.gift = g; setG(i); if (S.badAmt) badAmt(+inp.value); else upd(); }));
   quick.forEach((a, i) => on(r, amts[i], () => setA(i)));
   on(r, 'More', () => toast('More treats come with the gift card partner.'));
-  on(r, 'Back', () => show('saved'));
+  on(r, 'Back', () => show('ph_add'));
   on(r, 'Just the message this time', () => { st.gift = 'none'; toFrame(); });
   on(r, add, () => { if (S.badAmt) { inp.focus(); return; } show('tuck'); });
 };
 WIRE.tuck = r => {
+  tintEnvelope(r);
   const n = txtHas(r, 'Go and treat yourself x');
   if (n) {
     if (!S.noteSet) { $('gnote').value = 'Go and treat yourself x'; S.noteSet = true; }
     n.textContent = $('gnote').value; n.contentEditable = 'plaintext-only'; n.spellcheck = true; n.style.outline = 'none'; n.style.minHeight = '1.4em';
-    const c = () => { if (n.textContent.length > 120) n.textContent = n.textContent.slice(0, 120); $('gnote').value = n.textContent; };
+    const c = () => { if (n.textContent.length > NOTE_MAX) n.textContent = n.textContent.slice(0, NOTE_MAX); $('gnote').value = n.textContent; };
     n.addEventListener('input', c); c();
     n.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); n.blur(); } });
   }
   on(r, 'Back', () => show('gift'));
   on(r, 'Swap the gift', () => show('gift'));
-  on(r, 'Choose ', () => { if (n) n.blur(); toFrame(); });
+  on(r, 'See ', () => { if (n) n.blur(); toFrame(); });
 };
 
-// ---------- the frame ----------
+// ---------- the card: its words, the sender inside it, and its pictures ----------
+const loadImg = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+const defHead = () => `${words().head}, ${words().W}`;
+const headNow = () => (E().st.words || defHead()).trim();
+// the front's two parts: the greeting, and the name on its own line
+function headOf() { const full = headNow().replace(/[.]+$/, ''), cut = full.lastIndexOf(', '); return { o: cut > 0 ? full.slice(0, cut) : full, n: cut > 0 ? full.slice(cut + 2) : '' }; }
+// the head comes over the card's top edge only when all of it is in the clip, and never for three or more people
+const headOut = () => { const s = E().stats; return !!(s && (s.headTop != null ? s.headTop : s.top) > .02 && !(s.heads >= 3)); };
+// the sender's cut-out as the card holds it, 560 x 672: the same sums as the engine's window (startWindow in app.js), so a still
+// and the moving picture line up. im: another picture of the same clip (Framing's live one), f: a framing not saved yet
+function personRaw(im, f) {
+  const e = E(), cs = e.cutStill, s = e.stats || {}; if (!cs) return null;
+  const W = 560, H = 672, { bb } = cs, src = im || cs.c, hk = headOut() ? .036 : .2, off = s.bot > .95; let bot = off ? -.01 : .5, top = (1 - hk * bot) / (1 - hk), cx = bb.x + bb.w / 2;
+  if (off && s.wid > .93) { const V0 = top - bot, V1 = Math.max(V0 * .6, Math.min(V0, src.width / bb.h * (H / W))); if (V1 < V0 - .001) { top = 1 + hk * V1; bot = top - V1; cx = src.width / 2; } }
+  const px = H / (top - bot), k = px / bb.h, z = f || e.framing || { dx: 0, dy: 0, s: 1 }, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.translate(W / 2 + z.dx * W, H / 2 + z.dy * H); x.scale(z.s, z.s); x.translate(-W / 2, -H / 2); x.imageSmoothingQuality = 'high';
+  x.drawImage(src, W / 2 - cx * k, (top - 1) * px - bb.y * k, src.width * k, src.height * k); return c;
+}
+// the pictures are made once and kept until the words, the occasion or the person change
+const CP = { front: '', open: '', kf: '', ko: '', job: null };
+async function cardPic(open = S.mode !== 'recv') {
+  const occ = E().st.occ, head = headOf(), raw = open ? personRaw() : null, kf = [occ, head.o, head.n].join('|'), ko = raw ? [occ, S.url, JSON.stringify(E().framing), headOut()].join('|') : CP.ko;
+  if (CP.kf === kf && CP.ko === ko) return CP;
+  if (CP.job) { await CP.job; return cardPic(open); }
+  CP.job = cardPics({ occ, head, raw: CP.ko === ko ? null : raw, inside: !headOut() }).then(p => {
+    const old = [p.front && CP.front, p.open && CP.open].filter(Boolean);
+    if (p.front) CP.front = p.front; if (p.open) CP.open = p.open; CP.kf = kf; CP.ko = ko; paintCards(); setTimeout(() => old.forEach(u => URL.revokeObjectURL(u)), 4000);
+  }).catch(e => { console.warn('card picture', e); CP.kf = kf; CP.ko = ko; });
+  await CP.job; CP.job = null; return CP;
+}
+// put them where the walkthrough draws its card. Until one is ready its place stays empty: never the stand-in
+function paintCards(root) {
+  const r = root || stage.querySelector('[data-key]'); if (!r) return;
+  qa(r, 'img[data-was*="w/cc-"]').forEach(i => {
+    const front = /cc-front/.test(i.dataset.was), u = front ? CP.front : CP.open; i.alt = front ? `The front of the card: ${headNow()}` : 'The card, stood open';
+    if (!u) { i.style.visibility = 'hidden'; return; } if (i.getAttribute('src') !== u) i.src = u; i.style.visibility = '';
+  });
+}
+// everything that shows the finished clip: the sender on their own backdrop (Saved), the card's pictures, and the closed card
+// that goes with the link
+async function makeCovers() {
+  S.std = await makeStandard(); const r = stage.querySelector('[data-key]'); if (r) stdPic(r);
+  await cardPic(); const u = CP.front && await linkPicture(); if (u) E().setCover(u);
+}
+async function linkPicture() {
+  const i = await loadImg(CP.front); if (!i) return ''; const c = document.createElement('canvas'); c.width = c.height = 800; const x = c.getContext('2d');
+  x.fillStyle = '#FCEFF3'; x.fillRect(0, 0, 800, 800); const w = 620, h = w * i.height / i.width; x.drawImage(i, 90, 400 - h / 2 + 8, w, h); return c.toDataURL('image/jpeg', .9);
+}
+// the sender on the plain backdrop, for the Saved page
+// until the cut-out is ready it's a still from their own video, so the picture is never an empty box
+function stdPic(root) { qa(root, 'img[data-was*="framed"]').forEach(im => { const u = S.std || S.still; if (u) { im.src = u; im.style.objectFit = 'cover'; im.style.objectPosition = S.std ? '' : '50% 30%'; im.style.visibility = ''; } else im.style.visibility = 'hidden'; }); }
+async function makeStandard() {
+  const e = E(), W = 660, H = 857;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  const bg = await loadImg('ui/img/w/neutral-bg.jpg'); if (bg) x.drawImage(bg, 0, 0, W, H); else { x.fillStyle = '#E9E1E6'; x.fillRect(0, 0, W, H); }
+  const cs = e.cutStill;
+  if (cs) {
+    // head near the top (7%), cut about mid-thigh, never at a joint
+    const { c: im, bb } = cs, tall = bb.h / bb.w > 2.2, span = tall ? bb.h * 0.62 : bb.h;
+    const k = (H * 0.96) / span, dw = im.width * k, cx = (bb.x + bb.w / 2) * k, f = e.framing || { dx: 0, dy: 0, s: 1 };
+    x.save(); x.translate(W / 2 + f.dx * W, H / 2 + f.dy * H); x.scale(f.s, f.s); x.translate(-W / 2, -H / 2);
+    x.shadowColor = 'rgba(20,8,30,.28)'; x.shadowBlur = 14 * 2.2; x.shadowOffsetY = 8 * 2.2;
+    x.drawImage(im, W / 2 - cx, H * 0.07 - bb.y * k, dw, im.height * k); x.restore();
+  } else if (S.still) { const st = await loadImg(S.still); if (st) { const k = Math.max(W / st.width, H / st.height); x.drawImage(st, (W - st.width * k) / 2, (H - st.height * k) * 0.3, st.width * k, st.height * k); } }
+  return c.toDataURL('image/jpeg', 0.88);
+}
+// the envelope the gift goes into is the one that comes out of the card: the walkthrough draws Mother's Day's, the others take
+// their own card's dark tone
+function tintEnvelope(r) {
+  const O = coloursFor(E().st.occ), t = envTones(O); if (O.paper === 'flowers') return;
+  const to = { '#B64660': t.body, '#C34E66': t.face, '#BA4860': t.side, '#CB5B76': t.flap, '#9E3850': t.body, '#F8E3E9': t.line2 };
+  qa(r, '.wTkStage svg [fill], .wTkStage svg [stroke]').forEach(n => ['fill', 'stroke'].forEach(a => { const v = n.getAttribute(a); if (to[v]) n.setAttribute(a, to[v]); }));
+}
+
+// ---------- 24: here's their card ----------
 // the card says who it is from, so the name is asked once here (the real app knows it from sign in)
 function toFrame() { if ($('fname').value.trim()) show('frame'); else nameSheet(() => show('frame')); }
-const CARD = { w: 290, h: 420, photo: [12, 12, 266, 328], cap: 80 };
-function decoMarkup(f, w, h) {
-  if (f.id === 'plain') return '';
-  if (f.id === 'blossom') { const m = WALK.landing.match(/<svg width="290" height="420"[^>]*>([\s\S]*?)<\/svg>/); return m ? m[1] : ''; }
-  if (f.id === 'sunny') { const m = WALK.landing.match(/<svg width="290" height="420"[^>]*>([\s\S]*?)<\/svg>/); return m ? m[1].split('#F6B9C9').join('#FDD36A').split('#FDB52F').join('#F2475F') : ''; }
-  return decoSlice(f, w, h);
-}
-const loadImg = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
-// the card as a picture (what shows in the chat and on Mum's first screen)
-// the picture Mum's card shows (and the chat link): the standard picture, not a drawing of the card (blueprint, screen 62)
-async function makeCoverCard() {
-  // sender side shows the neutral gradient; Mum's side (and what is sent) keeps the living room
-  const url = await makeStandard('neutral-bg'), room = await makeStandard('glass-backdrop'); S.std = url; S.cover = room; E().setCover(room); return url;
-}
 WIRE.frame = r => {
-  const e = E(), track = r.querySelector('.wTrack'); if (!track) return;
-  track.style.animation = 'none';
-  const cards = [...track.children]; cards.slice(4).forEach(c => c.remove()); cards.length = 4;
-  // The frames go round and round: swipe past the last one and the first comes back. Each card sits at its own distance
-  // from the front one, and they settle with a small overshoot.
-  const STEP = 304, N = 4;
-  cards.forEach(c => { c.style.left = '0px'; c.style.willChange = 'transform'; });
-  // every card shows the sender's own picture on the living-room backdrop, made now if it isn't ready yet
-  const paintCards = u => { if (u && r.isConnected) cards.forEach(c => qa(c, 'img').forEach(im => { im.src = u; im.style.visibility = ''; })); };
-  if (S.std) paintCards(S.std); else makeCoverCard().then(paintCards).catch(() => {});
-  track.style.transform = 'none'; track.style.transition = 'none';
-  const dotsBox = track.nextElementSibling, dots = [...dotsBox.children];
-  dots.forEach(d => { d.style.animation = 'none'; d.style.transition = 'width .35s cubic-bezier(.32,.72,0,1), background .35s'; });
-  let idx = Math.max(0, FR.findIndex(f => f.id === S.fr));
-  let pos = idx, vel = 0, target = idx, raf = 0, last = 0;   // pos in cards (can run past 0..3), vel in cards per second
-  const wrap = o => ((o + N / 2) % N + N) % N - N / 2;
-  const render = () => {
-    cards.forEach((c, i) => { const o = wrap(i - pos); c.style.transform = `translateX(${(o * STEP).toFixed(1)}px)`; c.style.visibility = Math.abs(o) > 1.6 ? 'hidden' : ''; });
-    const cur = ((Math.round(pos) % N) + N) % N;
-    if (cur !== idx) { idx = cur; buzz(4); }
-    dots.forEach((d, i) => { d.style.width = i === idx ? '20px' : '7px'; d.style.background = i === idx ? '#2B1A3A' : '#D9D2DE'; });
-  };
-  const settle = now => {
-    const dt = Math.min(0.032, (now - last) / 1000 || 0.016); last = now;
-    const k = 190, c = 19;   // a little under-damped: lands with a tiny overshoot
-    vel += (-k * (pos - target) - c * vel) * dt; pos += vel * dt;
-    render();
-    if (Math.abs(pos - target) < 0.0008 && Math.abs(vel) < 0.01) { pos = target; vel = 0; render(); raf = 0; return; }
-    raf = requestAnimationFrame(settle);
-  };
-  const go = t => { target = t; if (!raf) { last = performance.now(); raf = requestAnimationFrame(settle); } };
-  render();
-  const hit = document.createElement('div'); hit.setAttribute('style', 'position:absolute;left:0;right:0;top:186px;height:452px;touch-action:pan-y;cursor:grab');
-  r.append(hit);
-  let x0 = null, p0 = 0, dx = 0, moved = false, lx = 0, lt = 0, v = 0;
-  const rect = () => r.getBoundingClientRect(), sc = () => rect().width / 390;
-  hit.addEventListener('pointerdown', ev => { x0 = ev.clientX; p0 = pos; dx = 0; moved = false; lx = ev.clientX; lt = performance.now(); v = 0; cancelAnimationFrame(raf); raf = 0; vel = 0; hit.setPointerCapture(ev.pointerId); });
-  hit.addEventListener('pointermove', ev => {
-    if (x0 == null) return; dx = (ev.clientX - x0) / sc(); if (Math.abs(dx) > 6) moved = true;
-    const now = performance.now(), dtm = Math.max(1, now - lt); const inst = -((ev.clientX - lx) / sc() / STEP) / (dtm / 1000); v = v * 0.6 + inst * 0.4; lx = ev.clientX; lt = now;
-    pos = p0 - dx / STEP; vel = v; render();
-  });
-  const end = ev => {
-    if (x0 == null) return; const base = Math.round(p0);
-    if (!moved) { const rx = (ev.clientX - rect().left) / sc(); vel = 0; if (rx < 50) go(base - 1); else if (rx > 340) go(base + 1); else go(base); }
-    else { let t = Math.round(pos + v * 0.16); t = Math.max(base - 1, Math.min(base + 1, t)); if (t === base && Math.abs(pos - base) > 0.2) t = base + Math.sign(pos - base); vel = v; go(t); }
-    x0 = null; buzz(5);
-  };
-  hit.addEventListener('pointerup', end); hit.addEventListener('pointercancel', end);
-  // the words on the card: the pencil opens the same small pop-up as on the last screen
-  const defHead = () => `${words().head}, ${words().W}`;
-  const capEls = cards.map(c => { const pen = c.querySelector('[aria-label="Edit the words"]'); return pen && pen.previousElementSibling && pen.previousElementSibling.firstElementChild; });
-  const pens = cards.map(c => c.querySelector('[aria-label="Edit the words"]'));
-  const openWords = () => {
+  const img = r.querySelector('img[data-was*="cc-front"]'), pill = qa(r, 'span').find(x => T(x) === 'Change the words'), H = fitOf().H;
+  // the card has the room between the words above and the buttons below: bigger screens keep the drawing's sizes, short ones shrink it
+  const spare = H - 780, py = spare > 0 ? 606 + spare / 2 : Math.min(606, H - 30 - 56 - 14 - 44), w = Math.min(334, (py - 12 - 182) * 334 / 362);
+  pill.style.top = py + 'px'; Object.assign(img.style, { width: w + 'px', left: (390 - w) / 2 + 'px', top: Math.min(216 + Math.max(0, spare) / 2, py - 14 - w * 362 / 334) + 'px', cursor: 'pointer' });
+  cardPic();
+  const change = () => {
     if (r.querySelector('.uish')) return; buzz();
-    headSheet(S.head || defHead(), defHead(), v => { S.head = v; capEls.forEach(t => { if (t) t.textContent = S.head || defHead(); }); });
+    headSheet(headNow(), defHead(), async v => { E().st.words = v || ''; img.style.transition = 'opacity .18s'; img.style.opacity = '.35'; await cardPic(); await img.decode().catch(() => {}); img.style.opacity = '1'; });
   };
-  pens.forEach((pen, i) => { if (!pen) return; pen.style.cursor = 'pointer'; pen.style.pointerEvents = 'auto'; pen.addEventListener('click', ev => { ev.stopPropagation(); if (i === Math.round(pos) % cards.length || i === idx) openWords(); }); });
-  hit.addEventListener('click', ev => { const bd = [...cards[idx].querySelectorAll('span')].find(x => x.querySelector(`path[d="${PLAY_D}"]`)); if (bd) { const q = bd.getBoundingClientRect(); if (ev.clientX >= q.left && ev.clientX <= q.right && ev.clientY >= q.top && ev.clientY <= q.bottom) { playClip(); return; } } });
-  hit.addEventListener('click', ev => { const pen = pens[idx]; if (!pen) return; const q = pen.getBoundingClientRect(); if (ev.clientX >= q.left - 8 && ev.clientX <= q.right + 8 && ev.clientY >= q.top - 8 && ev.clientY <= q.bottom + 8) openWords(); });
+  [img, pill].forEach(x => { x.setAttribute('role', 'button'); x.tabIndex = 0; x.style.cursor = 'pointer'; x.onclick = change; x.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); change(); } }; });
+  pill.setAttribute('aria-label', 'Change the words');
   on(r, 'Back', () => show(words().has ? 'tuck' : 'gift'));
-  const useBtn = el(r, 'This one’s perfect');
-  on(r, useBtn, async b => { S.fr = FR[idx].id; e.st.fr = S.fr; b.disabled = true; await makeCoverCard(); show('ready'); });
+  on(r, 'That’s so ', async b => { b.disabled = true; await makeCovers().catch(() => {}); show('ready'); });
 };
 
 // ---------- ready ----------
+const COUNT = ['no', 'one', 'two', 'three', 'four'];
+// Ready's real words, also on the Ready page under the sign-in and pay sheets
+function readyFill(r) {
+  const gift = txt(r, 'Gift and note'), box = gift && gift.parentElement.parentElement;
+  if (box && !words().has) {   // under the pay sheet too, no treat shows as the invitation to add one
+    const h = document.createElement('div'); h.innerHTML = WALK2.ready0; const add = qa(h, 'span').find(x => T(x) === 'Add a treat for Mum'), b = add && add.parentElement.parentElement.parentElement;
+    if (b) { add.textContent = `Add a treat for ${words().W}`; box.replaceWith(b); }
+  }
+  const w = words(), e = E(), tr = e.trim, n = (S.photos || []).length, len = tr && e.video ? mmss(Math.max(1, tr.tout - tr.tin)) : w.dur;
+  const q = txtHas(r, '“Go and treat yourself x”'); if (q) q.textContent = w.note ? `“${w.note}”` : 'No note added';
+  const l = txtHas(r, ' and four photos'); if (l) l.textContent = n ? `${len} and ${COUNT[n]} photo${n > 1 ? 's' : ''}` : `${len} message`;
+  qa(r, 'span').filter(x => !x.children.length && T(x) === defHead()).forEach(x => { x.textContent = headNow(); x.dataset.front = '1'; });
+  cardPic();
+}
 WIRE.ready = r => {
   const w = words(), e = E();
+  readyFill(r);
   on(r, 'Back', () => show('frame'));
-  on(r, 'Preview it first', () => { E().startPaid(); show('prevopen'); });
+  on(r, 'Preview it first', () => { e.startPaid(); show('prevopen'); });
   const pay = el(r, 'Pay ');
-  if (pay) { pay.lastChild.nodeValue = `Pay ${money((w.has ? w.amtN : 0) + e.GIFT_FEE)}`.replace(/^Pay /, 'Pay '); on(r, pay, () => toPay()); }
-  const q = txtHas(r, '“Go and treat yourself x”'); if (q) q.textContent = w.note ? `“${w.note}”` : 'No note added';
-  // the clip's real length on the card
-  const len = txtHas(r, '0:24, from'); if (len && e.trim && e.video) len.textContent = len.textContent.replace('0:24', mmss(Math.max(1, e.trim.tout - e.trim.tin)));
-  const FONT = "'DM Sans',system-ui,sans-serif";
-  const ico = p => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-  const esc = t => String(t).replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
-  // each box's Edit opens a short list of what can change
-  const choose = (title, rows) => {
-    const c = document.createElement('div'); c.style.cssText = 'display:flex;flex-direction:column;gap:10px'; let sh;
-    rows.forEach(rw => {
-      const b = document.createElement('button'); b.type = 'button';
-      b.style.cssText = `display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#fff;border:1.5px solid #E6E1EA;border-radius:18px;padding:14px 16px;color:#2B1A3A;font-family:${FONT}`;
-      b.innerHTML = `<span style="flex:1;min-width:0"><span style="display:block;font:800 16px ${FONT}">${rw.t}</span><span style="display:block;font:500 14px ${FONT};color:#5E5268;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">${rw.sub}</span></span>${ico('<path d="M9 5l7 7-7 7"/>').replace('currentColor', '#9A8FA3')}`;
-      b.onclick = () => { buzz(); sh.close(); setTimeout(rw.go, 0); }; c.append(b);
-    });
-    sh = sheet(stage, { title, content: c });
-  };
+  if (pay) { pay.lastChild.nodeValue = `Pay ${money((w.has ? w.amtN : 0) + e.GIFT_FEE)}`; on(r, pay, () => toPay()); }
+  const FONT = "'DM Sans',system-ui,sans-serif", esc = t => String(t).replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
   const edits = qa(r, 'span').filter(x => T(x) === 'Edit');
-  const defHead = `${w.head}, ${w.W}`, capNow = () => S.head || defHead;
-  const cap = txt(r, defHead); if (cap) cap.textContent = capNow();
-  const asBtn = (x, label, fn) => { if (!x) return; x.setAttribute('role', 'button'); x.setAttribute('aria-label', label); x.tabIndex = 0; x.style.cursor = 'pointer'; x.style.pointerEvents = 'auto'; x.onclick = ev => { ev.stopPropagation(); buzz(); fn(); }; };
-  asBtn(edits[0], 'Edit your video and frame', () => choose('Edit your video and frame', [
-    { t: 'Change frame', sub: esc((S.fr || 'blossom').replace(/^./, c => c.toUpperCase())), go: () => show('frame') },
-    { t: 'Edit the card words', sub: esc(capNow()), go: () => headSheet(capNow(), defHead, async v => { S.head = v; if (cap) cap.textContent = capNow(); try { await makeCoverCard(); } catch {} }) },
-    { t: 'Trim your video', sub: 'Cut the start or end', go: () => openEdit('edit') },
-    { t: 'Move or zoom', sub: 'How you sit in the frame', go: () => openEdit('framing') },
-  ]));
+  const asBtn = (x, label, fn) => { if (!x) return; x.setAttribute('role', 'button'); x.setAttribute('aria-label', label); x.tabIndex = 0; x.style.cursor = 'pointer'; x.style.pointerEvents = 'auto'; x.onclick = ev => { ev.stopPropagation(); buzz(); fn(); }; x.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); x.click(); } }; };
+  asBtn(edits[0], 'Edit your card', () => editWhat(r));
   if (w.has) {
-    asBtn(edits[1], 'Edit your gift and note', () => choose('Edit your gift and note', [
-      { t: 'Change gift', sub: esc(`£${w.amtN} ${GW[w.g][0]}`), go: () => show('gift') },
-      { t: 'Edit your note', sub: esc($('gnote').value.trim() ? `“${$('gnote').value.trim()}”` : 'No note added'), go: () => noteSheet(() => { const v = $('gnote').value.trim(); if (q) q.textContent = v ? `“${v}”` : 'No note added'; }) },
-    ]));
+    // the gift box's Edit: the gift, or the note
+    asBtn(edits[1], 'Edit your gift and note', () => {
+      const c = document.createElement('div'); c.style.cssText = 'display:flex;flex-direction:column;gap:10px'; let sh;
+      [{ t: 'Change gift', sub: esc(`£${w.amtN} ${GW[w.g][0]}`), go: () => show('gift') },
+        { t: 'Edit your note', sub: esc($('gnote').value.trim() ? `“${$('gnote').value.trim()}”` : 'No note added'), go: () => noteSheet(() => redraw()) }].forEach(rw => {
+        const b = document.createElement('button'); b.type = 'button';
+        b.style.cssText = `display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#fff;border:1.5px solid #E6E1EA;border-radius:18px;padding:14px 16px;color:#2B1A3A;font-family:${FONT}`;
+        b.innerHTML = `<span style="flex:1;min-width:0"><span style="display:block;font:800 16px ${FONT}">${rw.t}</span><span style="display:block;font:500 14px ${FONT};color:#5E5268;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">${rw.sub}</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9A8FA3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`;
+        b.onclick = () => { buzz(); sh.close(); setTimeout(rw.go, 0); }; c.append(b);
+      });
+      sh = sheet(stage, { title: 'Edit your gift and note', content: c });
+    });
   } else {
     const pick = qa(r, 'div').find(x => T(x) === 'Pick a treat' && !x.querySelector('div'));
     asBtn(pick, 'Pick a treat', () => { e.st.gift = 'coffee'; e.st.amt = e.st.amt || 10; show('gift'); });
   }
 };
-WIRE.ready0 = WIRE.ready;
-// Ready's real words, also on the Ready page under the sign-in and pay sheets
-function readyFill(r) {
-  const w = words(), e = E();
-  const q = txtHas(r, '“Go and treat yourself x”'); if (q) q.textContent = w.note ? `“${w.note}”` : 'No note added';
-  const len = txtHas(r, '0:24, from'); if (len && e.trim && e.video) len.textContent = len.textContent.replace('0:24', mmss(Math.max(1, e.trim.tout - e.trim.tin)));
-  const def = `${w.head}, ${w.W}`, cap = txt(r, def); if (cap && S.head) cap.textContent = S.head;
+// 25a, "What shall we change?": the walkthrough's own sheet, over the page
+function editWhat(r) {
+  const h = document.createElement('div'); h.innerHTML = WALK2.editwhat; const sh = [...h.querySelectorAll('div')].find(x => x.style.zIndex === '92'), dim = [...h.querySelectorAll('div')].find(x => x.style.zIndex === '91'); if (!sh || !dim) return;
+  const close = () => { dim.remove(); sh.remove(); if (sh.sitDone) sh.sitDone(); }, rows = qa(sh, 'button'); dim.className = 'uish-bg'; sh.classList.add('uiup'); sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-label', 'What shall we change?'); dim.onclick = close; swipeDown(sh, close);
+  const n = (S.photos || []).length; if (!n) rows[1].querySelectorAll('span span')[2].textContent = 'Add up to four, with a few words on each';
+  const say = [...rows[2].querySelectorAll('span')].find(x => /^“/.test(T(x)) && !x.children.length); if (say) say.textContent = `“${headNow()}”`;
+  const go = [() => { S.backTo = 'ready'; show('review'); }, () => { S.backTo = 'ready'; show('ph_add'); }, () => headSheet(headNow(), defHead(), async v => { E().st.words = v || ''; qa(r, '[data-front]').forEach(x => { x.textContent = headNow(); }); await makeCovers().catch(() => {}); })];
+  rows.forEach((b, i) => { b.onclick = () => { buzz(); close(); go[i](); }; }); r.append(dim, sh); sitLow(sh); rows[0].focus({ preventScroll: true });
 }
+
+WIRE.ready0 = WIRE.ready;
 // small text pop-up for the words on the card
 function headSheet(cur, def, onSave) {
   const MAX = 60, c = document.createElement('div');
   c.innerHTML = `<textarea maxlength="${MAX}" aria-label="Words on the card" placeholder="${def.replace(/"/g, '&quot;')}" style="min-height:84px"></textarea><div class="uicount"></div>`;
   const t = c.querySelector('textarea'), n = c.querySelector('.uicount');
   t.value = cur; const cnt = () => { n.textContent = `${t.value.length} / ${MAX}`; n.classList.toggle('over', t.value.length >= MAX); }; cnt(); t.addEventListener('input', cnt);
-  sheet(stage, { title: 'Edit the card words', content: c, yes: 'Save', no: 'Cancel', onYes: () => { const v = t.value.trim().slice(0, MAX); onSave(v && v !== def ? v : null); } });
+  sheet(stage, { title: 'Change the words', content: c, yes: 'Save', no: 'Cancel', onYes: () => { const v = t.value.trim().slice(0, MAX); onSave(v && v !== def ? v : null); } });
   setTimeout(() => { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }, 300);
 }
 function toPay() { if (!S.signed) show('signin'); else show('pay'); }
@@ -1109,7 +1080,7 @@ function overSheet(r) {
   readyFill(r);
   const sheetEl = r.querySelector('.wSheetUp'), dim = r.querySelector('.wDimIn');
   if (dim) { dim.style.cursor = 'pointer'; dim.onclick = () => show('ready'); }
-  if (sheetEl) swipeDown(sheetEl, () => show('ready'));
+  if (sheetEl) { swipeDown(sheetEl, () => show('ready')); requestAnimationFrame(() => sitLow(sheetEl)); }
 }
 WIRE.signin = r => {
   overSheet(r);
@@ -1160,8 +1131,17 @@ WIRE.sent = r => {
   on(r, 'Remind me', () => toast('Reminders come with the real app.'));
   on(r, 'Close', () => show('home'));
 };
-// once it's shared: "Sent. Now the fun bit." (walkthrough screen after the share sheet)
-UI.sent = () => { S.notifyAskedThis = false; if (!S.sent) saveSent(); S.sent = true; S.sentAt = Date.now(); show('sentdone'); };
+// once it's shared: the card packs itself up and goes (35a), then "Sent" (36). A cancelled share never gets here
+UI.sent = () => {
+  S.notifyAskedThis = false; const first = !S.sent; if (first) saveSent(); S.sent = true; S.sentAt = Date.now();
+  if (S.key !== 'sent') { show('sentdone'); return; }   // shared again from the Sent page: nothing to replay
+  const e = E(), w = words();
+  const go = () => import('./sendoff.js?v=180').then(m => m.sendOff({ E: e, w, occ: e.st.occ, head: headOf(), raw: personRaw(), inside: !headOut(), photos: S.photos || [], giftIcon: w.has ? GIMG(w.g) : '', giftLine: e.GIFT_FOR[w.g] || 'To spend on ' + w.gw[0], cover: () => { stage.hidden = true; }, buzz })).catch(err => console.warn('send-off', err)).then(() => { barColour('#FFFCF8'); show('sentdone'); });
+  // WhatsApp opens over this page: the send-off waits until they are back
+  if (!document.hidden && document.hasFocus()) { setTimeout(() => { if (!document.hidden) go(); else back(); }, 350); } else back();
+  function back() { let done = false; const f = () => { if (done || document.hidden) return; done = true; document.removeEventListener('visibilitychange', f); removeEventListener('focus', f); setTimeout(go, 250); }; document.addEventListener('visibilitychange', f); addEventListener('focus', f); setTimeout(f, 4000); }
+};
+
 function sentBase(r) {
   const w = words(), e = E();
   on(r, 'Close', () => show('home'));
@@ -1172,7 +1152,7 @@ function sentBase(r) {
   const paid = txtHas(r, 'Paid £'); if (paid) paid.textContent = S.lastFree ? (w.has ? `Paid ${money(w.amtN)} with ${android ? 'Google Pay' : 'Apple Pay'}. Your stamp card paid the fee.` : 'Sent free with your stamp card.') : `Paid ${money((w.has ? w.amtN : 0) + e.GIFT_FEE)} with ${android ? 'Google Pay' : 'Apple Pay'}. Receipt sent to your email.`;
 };
 function newSend(who, occ) {
-  const e = E(); S.takes = 0; S.prep = 'idle'; S.sent = false; S.head = null; S.photos = []; S.noteSet = false; S.cover = ''; S.still = ''; S.fr = 'blossom'; e.st.fr = 'blossom'; $('gnote').value = '';
+  const e = E(); S.takes = 0; S.prep = 'idle'; S.sent = false; S.photos = []; S.noteSet = false; S.still = ''; S.std = ''; S.backTo = ''; e.st.words = ''; $('gnote').value = '';
   e.st.gift = 'coffee'; e.st.amt = 10; S.nameTyped = !!who; $('who').value = who || ''; if (occ) { e.st.occ = occ; S.occSet = true; }
   show('who');
 }
@@ -1232,554 +1212,86 @@ const up = Object.assign(document.createElement('input'), { type: 'file', accept
 document.body.append(up);
 up.onchange = () => { const f = up.files[0]; up.value = ''; if (f) UI.review(f, 0, false); };
 
-// ---------- the preview of what Mum sees ----------
-WIRE.prevopen = r => {
-  routeToggle(r);
-  if (TRY23) { S.mode = 'preview'; on(r, 'Open my message', () => show('rcam')); on(r, 'What’s dottio?', () => show('whatis')); return; }   // the sender sees the same question their person will
-  on(r, 'Open my message', () => { try { const v = E().video; if (v && v.paused) { v.muted = false; const p = v.play(); if (p) p.then(() => v.pause()).catch(() => {}); } } catch {} preview(); });
-  on(r, 'What’s dottio?', () => show('whatis'));
-};
-WIRE.prevend = r => {
-  on(r, 'Looks good, back to send', () => { S.mode = 'send'; show('ready'); });
-  on(r, 'Record it again', () => { S.mode = 'send'; openCamera(); });
-  on(r, 'Close', () => { S.mode = 'send'; show('ready'); });
-  const snd = el(r, 'Sound'); if (snd) snd.remove();
-};
-
-// ---------- receiving ----------
-// ---- Mum's side, from the current walkthrough (screens 62 to 67)
-// the standard picture (blueprint, screen 62): the sender cut out over one standard living room with exactly the AR glass
-function stdPic(root) {
-  const ims = qa(root, 'img[src*="framed-glass.jpg"],img[src*="framed-neutral.jpg"]'); if (!ims.length) return;   // the frame carousel has one on every card
-  ims.forEach(im => { if (!im.dataset.was) im.dataset.was = im.getAttribute('src') || ''; const room = /framed-glass/.test(im.dataset.was), u = (room || S.mode === 'recv') ? (S.cover || E().coverURL) : (S.std || E().coverURL); if (u) { im.src = u; im.style.visibility = ''; } else im.style.visibility = 'hidden'; });   // never show the stand-in person while the real picture is still being made
+// ---------- opening the card: the sender's preview (27 to 29) and the real thing (62 to 67) ----------
+// The closed card on these pages sits exactly where the live one will be, so opening it has no cut: the page melts away round it.
+const dimOf = r => r.querySelector('.wDimIn');
+function layCard(r) {
+  const img = r.querySelector('img[data-was*="cc-front"]'); if (!img) return; const pv = S.mode === 'preview', H = r.clientHeight || fitOf().H, at = frontAt(390, H), wrap = img.parentElement.parentElement;
+  r.insertBefore(img, wrap); wrap.remove(); Object.assign(img.style, { position: 'absolute', left: at.left + 'px', top: at.top + 'px', width: at.width + 'px', height: at.height + 'px' });
+  const h = r.querySelector('h1'), box = h && h.parentElement; if (box) { box.style.top = at.top + at.k * 343 + 16 + 'px'; box.classList.add('lcT'); }
+  const logo = r.querySelector('svg[aria-label="dottio"]'), lb = logo && logo.parentElement; if (lb) { lb.style.top = Math.min(pv ? 112 : 54, at.top - 34) + 'px'; lb.classList.add('lcT'); }
+  const btns = el(r, 'Open my card'); if (btns) btns.parentElement.classList.add('lcT');
+  // the preview's own bar stays up all the way through
+  if (pv && S.key !== 'prevopen') { const h2 = document.createElement('div'); h2.innerHTML = WALK2.prevopen; const b = h2.querySelector('.wBanner'); b.style.animation = 'none'; b.dataset.key = 'prevopen'; fill(b); (dimOf(r) || r.lastElementChild).before(b); }
 }
-async function makeStandard(bgName = 'neutral-bg') {
-  const e = E(), W = 660, H = 857;
-  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  const bg = await loadImg(`ui/img/w/${bgName}.jpg`); if (bg) x.drawImage(bg, 0, 0, W, H); else { x.fillStyle = '#E9E1E6'; x.fillRect(0, 0, W, H); }
-  const cs = e.cutStill;
-  if (cs) {
-    // the same framing as the stage: head near the top (7%), cut about mid-thigh, never at a joint
-    const { c: im, bb } = cs; const tall = bb.h / bb.w > 2.2, span = tall ? bb.h * 0.62 : bb.h;
-    const k = (H * 0.96) / span, dw = im.width * k, cx = (bb.x + bb.w / 2) * k;
-    const f = e.framing || { dx: 0, dy: 0, s: 1 };
-    x.save(); x.translate(W / 2 + f.dx * W, H / 2 + f.dy * H); x.scale(f.s, f.s); x.translate(-W / 2, -H / 2);
-    x.shadowColor = 'rgba(20,8,30,.28)'; x.shadowBlur = 14 * 2.2; x.shadowOffsetY = 8 * 2.2;
-    x.drawImage(im, W / 2 - cx, H * 0.07 - bb.y * k, dw, im.height * k); x.restore();
-  } else if (S.still) { const st = await loadImg(S.still); if (st) { const k = Math.max(W / st.width, H / st.height); x.drawImage(st, (W - st.width * k) / 2, (H - st.height * k) * 0.3, st.width * k, st.height * k); } }
-  return c.toDataURL('image/jpeg', 0.88);
-}
-// Mum's arrival card (62): Open my message asks for the camera in our own pop-up first (64)
+WIRE.prevopen = r => { S.mode = 'preview'; S.film23 = false; layCard(r); cardPic(); on(r, 'Open my card', () => show('rcam')); on(r, 'What’s dottio?', () => show('whatis')); };
 WIRE.landing = r => {
-  routeToggle(r);
-  const go = el(r, 'Open my message');
+  layCard(r); const go = el(r, 'Open my card');
   if (S.recvLoading && go) { go.disabled = true; go.lastChild.nodeValue = S.recvMsg || 'Getting it ready…'; go.style.opacity = '.6'; }
   on(r, go, () => { if (S.recvLoading) { if (S.recvMsg) location.reload(); return; } show('rcam'); });
   on(r, 'What’s dottio?', () => show('whatis'));
 };
 WIRE.whatis = r => {
-  if (TRY23) { const n = txt(r, 'Your camera is never recorded'); if (n) n.textContent = 'You choose if we film it'; }
-  qa(r, 'button').filter(b => T(b) === 'Open my message').forEach(b => on(r, b, () => S.mode === 'preview' && !TRY23 ? preview() : show('rcam')));
-  // tapping outside the sheet goes back to the card
-  const dim = qa(r, 'div').find(d => /rgba\(43, ?26, ?58, ?\.55\)/.test(d.getAttribute('style') || ''));
-  if (dim) { dim.style.cursor = 'pointer'; dim.onclick = () => { const b = S.whatBack; S.whatBack = ''; show(b || (S.mode === 'preview' ? 'prevopen' : 'landing')); }; }
+  layCard(r); const back = () => { const b = S.whatBack; S.whatBack = ''; show(b || (S.mode === 'preview' ? 'prevopen' : 'landing')); };
+  qa(r, 'button').filter(b => T(b) === 'Open my card').forEach(b => on(r, b, () => S.whatBack ? back() : show('rcam')));
+  const dim = dimOf(r), sh = r.querySelector('.wSheetUp'); if (dim) { dim.style.cursor = 'pointer'; dim.onclick = back; } if (sh) swipeDown(sh, back);   // outside the sheet: back to the card
 };
+// 64: one question, nothing chosen in advance. No = no filming code is even loaded
 WIRE.rcam = r => {
-  // the card under the pop-up is only a picture now
-  qa(r, 'button, a').forEach(b => { if (!b.closest('.wPop')) { b.style.pointerEvents = 'none'; b.tabIndex = -1; } });
-  if (TRY23) { ask23(r); return; }
-  on(r, 'Sounds good', () => recvStage(true));
-  on(r, 'No camera? Watch on a backdrop', () => recvStage(false));
-};
-// the trial's camera pop-up (keep-video-photos-v1, screen 2): one question, nothing chosen in advance. No = no filming code is even loaded
-function ask23(r) {
-  const pop = r.querySelector('.wPop'); if (!pop) return; const W23 = "width:100%;height:56px;border:none;border-radius:28px;color:#2B1A3A;font:700 17px 'DM Sans',system-ui,sans-serif;flex:none;";
-  const img = pop.querySelector('img'), h = pop.querySelector('h1'), p = pop.querySelector('p'); pop.style.padding = '24px 22px 14px'; pop.style.left = pop.style.right = '26px'; pop.style.top = '140px';
-  p.textContent = `Your camera puts ${words().M} in your room. Shall we film it, so you can keep it?`; p.style.fontSize = '16px';
-  [...pop.children].forEach(n => { if (n !== img && n !== h && n !== p) n.remove(); });
-  pop.insertAdjacentHTML('beforeend', `<div style="width:100%;display:flex;flex-direction:column;gap:10px;margin-top:4px"><button type="button" style="${W23}background:#FDB52F">Yes, film it for me</button><button type="button" style="${W23}background:#fff;box-shadow:inset 0 0 0 1.5px #E6E1EA">No, just let me watch</button></div><p style="margin:2px 0 0;font-size:14px;line-height:1.45;color:#5E5268">It films your room, never your face or voice. It stays on your phone unless you share it.</p><a href="#" style="color:#2B1A3A;font-weight:700;font-size:15px;text-decoration:underline;text-underline-offset:3px;padding:6px">No camera? Watch on a backdrop</a>`);
-  const go = (cam, film) => { S.film23 = film; S.cam23 = cam; import('./stage23.js?v=179').catch(() => {}); if (S.mode === 'preview') { try { const v = E().video; if (v && v.paused) { v.muted = false; const p1 = v.play(); if (p1) p1.then(() => v.pause()).catch(() => {}); } } catch {} preview(); } else recvStage(cam); };
+  layCard(r); qa(r, 'button, a').forEach(b => { if (!b.closest('.wPop')) { b.style.pointerEvents = 'none'; b.tabIndex = -1; } });   // the page under it is only a picture now
+  const pop = r.querySelector('.wPop'); if (pop) pop.style.top = Math.max(S.mode === 'preview' ? 104 : 20, Math.min(132, r.clientHeight - pop.offsetHeight - 24)) + 'px';
+  const under = el(r, 'Open my card'); if (pop && under && !pop.contains(under) && pop.getBoundingClientRect().bottom > under.getBoundingClientRect().top) under.style.visibility = 'hidden';   // a short phone: no slivers of the button round the question
+  const go = (cam, film) => { S.film23 = film; S.cam23 = cam; openCard(cam); };
   on(r, 'Yes, film it for me', () => go(true, true));
   on(r, 'No, just let me watch', () => go(true, false));
   on(r, 'No camera? Watch on a backdrop', () => go(false, false));
-}
-function stage23(stream) {
-  const e = E(), w = words(), full = (S.head || `${w.head}, ${w.W}`).trim().replace(/[.]+$/, ''), cut = full.lastIndexOf(', ');
-  import('./stage23.js?v=179').then(m => m.openStage23({
-    E: e, w, stream, mode: S.mode === 'preview' ? 'preview' : 'recv', film: !!(S.film23 && stream), photos: S.photos || [], buzz, android,
-    head: { o: cut > 0 ? full.slice(0, cut) : full, n: cut > 0 ? full.slice(cut + 2) : '' }, giftIcon: GIMG(w.g), giftLine: e.GIFT_FOR[w.g] || 'To spend on ' + w.gw[0], code: e.giftCode, useBy: useBy(false),
-    thank: async k => { const t = k === 'love' ? `Love it ${w.M}! Thank you x` : `Thank you ${w.M}! I loved my dottio x`; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); } return true; } catch { return false; } },
-    onExit: why => {
-      const pv = S.mode === 'preview';
-      if (why === 'fail') { toast('This phone couldn’t play it here. Try again.', 3500); show(pv ? 'ready' : 'landing'); return; }
-      if (why === 'back') { newSend(w.me, 'thanks'); return; }
-      if (pv) { S.mode = 'send'; show('ready'); return; }
-      show('landing');
-    },
-  })).catch(err => { console.warn('stage23', err); if (stream) stream.getTracks().forEach(t => t.stop()); toast('This phone couldn’t play it here. Try again.', 3500); show(S.mode === 'preview' ? 'ready' : 'landing'); });
-}
-let lastCam = true;
-// open the stage. The tap that got us here unlocks sound, and (iPhone) asks for motion in the same go, for the tilt
-// trial routes for Mum's moment (design thread, 21 Dec): ?route=A, B or C, or the test toggle on Mum's arrival; none = today's stage
-function routeNow() { const q = (QS.get('route') || '').toUpperCase(); if (q === 'A' || q === 'B' || q === 'C' || q === 'D' || q === 'D1') return q; if (q === 'T' || q === 'NONE') return ''; try { const r = localStorage.getItem('dt-route'); return r === 'A' || r === 'B' || r === 'C' || r === 'D' || r === 'D1' ? r : ''; } catch { return ''; } }
-function routeToggle(r) {
-  if (!FREE || TRY23) return; const cur = routeNow(), bar = document.createElement('div');
-  bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Try a route for this screen (test build)');
-  bar.style.cssText = 'position:absolute;left:0;right:0;top:12px;display:flex;justify-content:center;gap:8px;z-index:60';
-  [['', 'Today'], ['A', 'Try A'], ['B', 'Try B'], ['C', 'Try C'], ['D', 'Try D']].forEach(([v, t]) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', String(cur === v));
-    b.style.cssText = `height:30px;padding:0 13px;border:none;border-radius:15px;font:700 13px 'DM Sans',sans-serif;color:#fff;background:${cur === v ? '#2B1A3A' : 'rgba(43,26,58,.55)'}`;
-    b.onclick = e => { e.stopPropagation(); try { localStorage.setItem('dt-route', v); } catch {} qa(bar, 'button').forEach(x => { const on0 = x === b; x.setAttribute('aria-pressed', String(on0)); x.style.background = on0 ? '#2B1A3A' : 'rgba(43,26,58,.55)'; }); toast(v ? 'Route ' + v + ' for the next open.' : 'Today’s stage for the next open.', 1800); };
-    bar.append(b);
-  });
-  r.append(bar);
-}
-function recvStage(cam, mode = S.mode === 'preview' ? 'preview' : 'recv') {
-  const e = E();
-  try { const v = e.video; if (v && v.paused) { v.muted = false; const p = v.play(); if (p) p.then(() => { v.pause(); }).catch(() => {}); } } catch {}
+};
+// this tap unlocks the sound, and on an iPhone asks for the motion sensor in the same go, for the tilt
+async function openCard(cam) {
+  const e = E(), stageJs = import('./stage23.js?v=180'); stageJs.catch(() => {});
+  try { const v = e.video; if (v && v.paused) { v.muted = false; const p = v.play(); if (p) p.then(() => v.pause()).catch(() => {}); } } catch {}
   try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => {}); } catch {}
-  (async () => {
-    let stream = null;
-    if (cam) { try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); } catch (err) { console.warn('camera', err); } }
-    lastCam = !!stream;
-    if (!e.win.can) { if (stream) stream.getTracks().forEach(t => t.stop()); toast('Still getting it ready. Try again in a moment.', 3000); return; }
-    stage.hidden = true; arStop(); $('ov').style.display = 'none'; barColour('#2B1A3A');
-    if (TRY23) { stage23(stream); return; }
-    const w = words();
-    openStage({
-      E: e, w, fr: frOf(S.fr), mode, cam: !!stream, stream, buzz, toast, android, route: routeNow(),
-      code: e.giftCode, useBy: useBy(false),
-      fill: root => { fill(root); if (S.head) { const t = txt(root, `${w.head}, ${w.W}`); if (t) t.textContent = S.head; } },
+  if (S.prep === 'fail') { errSheet(S.prepErr); return; }
+  // the question goes, and the card is alone on its page
+  const r = stage.querySelector('[data-key]'), pop = r.querySelector('.wPop'), dim = dimOf(r);
+  [pop, dim].forEach(n => { if (!n) return; n.style.pointerEvents = 'none'; n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }); });
+  const wait = setTimeout(() => { const b = el(r, 'Open my card'); if (b) { b.lastChild.nodeValue = 'Getting it ready…'; b.style.opacity = '.6'; const a = b.nextElementSibling; if (a) a.style.visibility = 'hidden'; } }, 200);
+  const failed = msg => { clearTimeout(wait); toast(msg, 3500); show(S.mode === 'preview' ? 'prevopen' : 'landing'); };
+  // the sender can get here before their own clip is cut out
+  for (let i = 0; S.mode === 'preview' && !e.ready && S.prep !== 'fail' && i < 240; i++) await new Promise(ok => setTimeout(ok, 250));
+  if (S.mode === 'preview' && !e.ready) { failed('Your video needs another go'); return; }
+  let stream = null;
+  if (cam) { try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); } catch (err) { console.warn('camera', err); } }
+  const stopCam = () => stream && stream.getTracks().forEach(t => t.stop());
+  if (S.key !== 'rcam') { stopCam(); clearTimeout(wait); return; }   // they went back while it was getting ready
+  if (!e.win.can) { stopCam(); failed('Still getting it ready. Try again in a moment.'); return; }
+  $('ov').style.display = 'none';
+  const w = words(), pv = S.mode === 'preview';
+  try {
+    (await stageJs).openStage23({
+      E: e, w, occ: e.st.occ, stream, mode: pv ? 'preview' : 'recv', film: !!(S.film23 && stream), photos: S.photos || [], buzz, android,
+      head: headOf(), inside: !headOut(), giftIcon: GIMG(w.g), giftLine: e.GIFT_FOR[w.g] || 'To spend on ' + w.gw[0], code: e.giftCode, useBy: useBy(false),
+      // the live card is ready: the words on the page fade, then it takes its picture's place
+      take: () => { clearTimeout(wait); qa(r, '.lcT').forEach(n => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards', easing: 'ease-out' })); return new Promise(ok => setTimeout(ok, 270)); },
+      hide: () => { stage.hidden = true; barColour('#2B1A3A'); },
+      thank: async k => { const t = k === 'love' ? `Love it ${w.M}! Thank you x` : `Thank you ${w.M}! I loved my dottio x`; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); } return true; } catch { return false; } },
       onExit: why => {
-        if (why === 'prev-send') { S.mode = 'send'; show('ready'); return; }
-        if (why === 'prev-film') { S.mode = 'send'; openCamera(); return; }
-        if (why === 'prev-back') { S.mode = 'send'; show('ready'); return; }
-        if (why === 'prev-replay') { setTimeout(() => { recvStage(lastCam, 'preview'); let n = 0; const iv = setInterval(() => { const b = document.querySelector('.uistg .xBReady button'); if (b && window.__stg && window.__stg() === 'ready') { clearInterval(iv); b.click(); } else if (++n > 40) clearInterval(iv); }, 150); }, 60); return; }
-        if (why === 'fail') { toast('This phone couldn’t play it here. Try again.', 3500); show(S.mode === 'preview' ? 'ready' : 'landing'); return; }
-        if (why === 'close') { show(S.mode === 'preview' ? 'ready' : 'landing'); return; }
-        show('thanks');
+        if (why === 'back') { sendOneBack(); return; }
+        if (!pv) { show('landing'); if (why === 'fail') toast('This phone couldn’t play it here. Try again.', 3500); return; }
+        S.mode = 'send';
+        if (why === 'send') { show('ready'); toPay(); return; }
+        if (why === 'again') { S.backTo = 'ready'; if (S.takes >= 3) show('review'); else { S.takes = (S.takes || 0) + 1; openCamera(); } return; }
+        show('ready'); if (why === 'fail') toast('This phone couldn’t play it here. Try again.', 3500);
       },
     });
-  })();
+  } catch (err) { console.warn('card', err); stopCam(); if (pv) S.mode = 'preview'; failed('This phone couldn’t play it here. Try again.'); }
 }
-UI.recvOpen = () => { S.recvLoading = false; if (S.key === 'landing' && S.mode !== 'preview') show('landing'); if (S.mode === 'preview') { recvStage(TRY23 ? S.cam23 !== false : true, 'preview'); return; } /* the sender's preview: the sender's own camera, like Mum's (the walkthrough's room photo is only a stand-in) */ S.fr = E().st.fr || 'blossom'; saveGot(); if (S.key === 'desktop') return; show('landing'); };
-UI.noAR = () => { recvStage(lastCam); };
-UI.noSpace = () => { recvStage(lastCam); };
-UI.arEnded = () => { winKill(); arStop(); if (S.watchNext) { S.watchNext = false; watch(); return; } if (S.mode === 'preview') { show('prevend'); return; } show('landing'); };
-UI.thanks = () => { WV = null; arStop(); clearInterval(S.wt); const wv = $('watch'); wv.hidden = true; wv.querySelectorAll('.uihost').forEach(h => h.remove()); if (S.mode === 'preview') show('prevend'); else show('thanks'); };
-// "That was from Sam" (67): the gift is one quiet row; See my gift reopens the sheet
-WIRE.thanks = r => {
-  const w = words(), e = E();
-  const row = qa(r, 'span').find(x => /^Your .* gift$/.test(T(x)));
-  const box = row && row.closest('div[style*="border-radius"]');
-  if (!w.has && box) box.remove();
-  const useEl = qa(r, 'span').find(x => /^Saved\. Use by /.test(T(x))); if (useEl) useEl.textContent = 'Saved. Use by ' + useBy(false);
-  const see = qa(r, 'span, button').find(x => T(x) === 'See my gift' && x.childElementCount === 0);
-  if (see) { see.setAttribute('role', 'button'); see.tabIndex = 0; see.style.cursor = 'pointer'; see.style.pointerEvents = 'auto';
-    see.onclick = () => { buzz(); stage.hidden = true; openStage({ E: e, w, fr: frOf(S.fr), mode: 'sheet', cam: false, stream: null, buzz, toast, android, code: e.giftCode, useBy: useBy(false), fill: root => fill(root), onExit: () => show('thanks') }); }; }
-  on(r, 'Say thank you', () => show('saythanks'));
-  on(r, 'Save the video', () => { const b = $('tSave'); if (b && !b.hidden) b.click(); else { const src = e.video && e.video.src; if (!src) return toast('Nothing to save yet.'); const a = Object.assign(document.createElement('a'), { href: src, download: 'dottio.webm' }); a.click(); } });
-  on(r, 'Watch again', () => recvStage(lastCam, 'again'));
-  const x = qa(r, 'button').find(b => !T(b)); if (x) { x.setAttribute('aria-label', 'Close'); x.onclick = () => { buzz(); show('landing'); }; }
+// the engine is ready to show this dottio
+UI.recvOpen = async () => {
+  if (S.mode !== 'recv') return;
+  saveGot(); await Promise.race([cardPic(false), new Promise(ok => setTimeout(ok, 4000))]);   // the first thing Mum sees is the card itself
+  S.recvLoading = false; if (S.key === 'desktop') return; show('landing');
 };
-WIRE.saythanks = r => {
-  const w = words();
-  on(r, 'Close', () => show('thanks'));
-  const share = async t => { try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); } return true; } catch { return false; } };
-  qa(r, 'div').filter(x => x.childElementCount === 0 && ['Love it', 'Thank you!'].includes(T(x))).forEach(p => { p.style.cursor = 'pointer'; p.onclick = () => { buzz(); share(T(p) === 'Love it' ? `Love it ${w.M}! Thank you x` : `Thank you ${w.M}! I loved my dottio x`).then(ok => { if (ok) show('dl_thanksent'); }); }; });
-  const rec = qa(r, 'span').find(x => x.style.width === '84px'); if (rec) { rec.style.cursor = 'pointer'; rec.onclick = () => toast('Thank-you videos come later. The quick replies work now.'); }
-};
-WIRE.qigfmg = r => {
-  const back = () => S.whereBack === 'ar' ? arShow('open') : show(S.whereBack || 'thanks');
-  on(r, 'Back', back); on(r, 'Back to my gift', back);
-  const [a, b] = [el(r, 'Near me'), el(r, 'A to Z')];
-  on(r, a, () => choose(b, a)); on(r, b, () => choose(a, b));
-  const inp = r.querySelector('input'); if (inp) inp.readOnly = true;
-};
-
-// watch without the camera: the person plays on screen (the walkthrough's preview chrome: close, sound, progress)
-function watch() {
-  stage.hidden = true; E().watch();
-  const wv = $('watch'); wv.classList.add('uiw');
-  wv.querySelectorAll('.art').forEach(x => x.remove());
-  const host = document.createElement('div'); host.className = 'uihost'; wv.append(host);
-  const r = mount(host, 'prev'); r.style.background = 'transparent'; photos(r); fill(r);
-  const v = $('wv');
-  const bar = r.querySelector('div[style*="width: 55%"]');
-  const snd = qa(r, 'button').find(b => /^Sound/.test(b.getAttribute('aria-label') || ''));
-  if (snd) snd.onclick = () => { buzz(6); v.muted = !v.muted; snd.style.opacity = v.muted ? '.5' : ''; };
-  const end = () => { clearInterval(S.wt); v.pause(); wv.hidden = true; host.remove(); if (S.mode === 'preview') show('prevend'); else show('landing'); };
-  on(r, 'Close', end);
-  clearInterval(S.wt); S.wt = setInterval(() => { if (wv.hidden) { clearInterval(S.wt); host.remove(); return; } if (bar && v.duration) bar.style.width = Math.min(100, v.currentTime / v.duration * 100) + '%'; }, 200);
-}
-
-// ---------- in the room (inside the AR overlay, so it shows over the camera) ----------
-const ov = $('ov'), arui = $('arui');
-let arKey = '', arTimer = 0, arSub = '', hideProblemUntil = 0;
-function arStop() { clearInterval(arTimer); arTimer = 0; arKey = ''; arui.innerHTML = ''; }
-function arCommon(r) {
-  if (r.dataset.key !== 'qigfmg') r.style.background = 'transparent';
-  photos(r);
-  const sound = qa(r, 'button').find(b => /^Sound/.test(b.getAttribute('aria-label') || ''));
-  if (sound) sound.onclick = () => { buzz(6); if (!$('bUnmute').hidden) $('bUnmute').click(); else $('bSound').click(); };
-  on(r, 'Close', () => E().exitAR());
-  const grad = r.children[0]; if (grad && !grad.querySelector('button')) grad.style.pointerEvents = 'none';
-}
-const unmute = () => { const b = $('bUnmute'); if (b && !b.hidden) b.click(); };
-function arProgress(r) {
-  const bar = r.querySelector('div[style*="width: 55%"]'); if (!bar) return;
-  const v = E().video, tr = E().trim; if (!v) return;
-  const a = tr ? tr.tin : 0, b = tr ? tr.tout : (v.duration || 1);
-  bar.style.width = Math.max(0, Math.min(100, (v.currentTime - a) / Math.max(0.1, b - a) * 100)) + '%';
-}
-function arShow(key) {
-  arKey = key; const r = mount(arui, key); fill(r); arCommon(r);
-  if (key === 'waiting') {
-    // the real envelope is on the floor in 3D, so the drawn one and its ring go
-    qa(r, '.wEnvBob, .wRing').forEach(x => x.remove());
-    // no name in the headline: "Sam left you something."
-    const w3 = r.querySelector('.wWord3'), w4 = r.querySelector('.wWord4'); if (w3) w3.textContent = 'something'; if (w4) w4.remove();
-  }
-  if (key === 'open') openGift(r);
-  if (key === 'qigfmg') WIRE.qigfmg(r);
-  if (key === 'open' || key === 'qigfmg') r.style.pointerEvents = 'auto';   // full panels
-  if (key === 'find' || key === 'BT07b') {
-    // no taps, no buttons: the words follow what the room needs, then they just appear
-    const me = S.mode === 'preview' ? 'You' : words().M;
-    const h = qa(r, 'span').find(x => x.style.fontSize === '24px'), sub = qa(r, 'span').find(x => x.style.fontSize === '15px');
-    const pr = problem(); arSub = $('tip').textContent.trim();
-    const plain = !pr || [SAY.tilt, SAY.wall, SAY.unseen].includes(pr[0]);
-    if (key === 'BT07b' && plain) return r;   // the drawn words: Point your phone at the floor
-    if (h) h.textContent = pr ? pr[1] : 'Hold your phone up, like taking a photo';
-    if (sub) sub.textContent = pr ? pr[2].replace(/\bSam\b/g, me === 'You' ? 'you' : me).replace(/ A clear patch.*$/, '') : `${me} ${me === 'You' ? 'appear' : 'appears'} in a moment. No tapping needed.`;
-  }
-  if (key === 'play' || key === 'playrec') {
-    const rec = qa(r, 'span').find(x => /^(Record|Stop)$/.test(T(x))), box = rec && rec.parentElement;
-    if (box) {
-      if ($('bRec').hidden && !ov.classList.contains('rec')) box.style.display = 'none';
-      else { box.style.cursor = 'pointer'; box.style.pointerEvents = 'auto'; box.onclick = () => { buzz(8); $('bRec').click(); }; }
-    }
-    CV_AR.time = qa(r, 'span').find(x => /^\d+:\d\d$/.test(T(x)));
-  }
-  if (key === 'prev') arProgress(r);
-  return r;
-}
-const CV_AR = {};
-// the gift: the envelope opens, the card floats, "See my gift", then the sheet rises (12 s journey, user paced)
-function openGift(r) {
-  const w = words();
-  if (!w.has) { arCommon(r); }
-  const nt = txtHas(r, 'Go and treat yourself x'); if (nt) { if (w.note) nt.textContent = w.note; else nt.style.display = 'none'; }
-  const anims = r.getAnimations({ subtree: true }).filter(a => /^wOp/.test(a.animationName || ''));
-  anims.forEach(a => { a.effect.updateTiming({ iterations: 1, fill: 'forwards' }); a.pause(); a.currentTime = 0; });
-  const set = t => anims.forEach(a => { a.currentTime = t; });
-  const HOLD1 = 5900, GO = 6050, END = 10950;
-  let t = 0, last = performance.now(), phase = 'a', raf = 0;
-  const tick = now => {
-    if (!r.isConnected) return;
-    const dt = now - last; last = now;
-    if (phase === 'a') { t = Math.min(HOLD1, t + dt); set(t); if (t >= HOLD1) phase = 'wait'; }
-    else if (phase === 'b') { t = Math.min(END, t + dt); set(t); if (t >= END) phase = 'done'; }
-    if (phase !== 'done') raf = requestAnimationFrame(tick);
-  };
-  raf = requestAnimationFrame(tick);
-  const see = el(r, 'See my gift');
-  on(r, see, () => { if (phase === 'wait' || phase === 'a') { phase = 'b'; t = Math.max(t, GO); last = performance.now(); } });
-  const code = e => { navigator.clipboard && navigator.clipboard.writeText(E().giftCode || ''); toast('Code copied'); };
-  on(r, 'Copy', () => { $('gCopy').click(); toast('Code copied'); });
-  const wal = qa(r, 'button').find(b => /Wallet/.test(T(b)));
-  if (wal) { if (android) wal.lastChild.nodeValue = 'Add to Google Wallet'; on(r, wal, () => toast('Adding to your wallet comes later.')); }
-  on(r, 'Email it to me', () => toast('Emailing the gift comes later.'));
-  on(r, 'Done', () => { cancelAnimationFrame(raf); arKey = ''; if (WV) { const rr = WV.root; if (WV.stream) WV.stream.getTracks().forEach(t => t.stop()); rr.remove(); WV = null; E().win.thanks(); return; } $('gClose').click(); });
-  void code;
-}
-// what the room needs, in the mock-up's words
-function problem() {
-  const t = $('tip').textContent.trim();
-  const P = [
-    [SAY.tilt, 'Tilt your phone down a little', 'We need to see a bit of floor so Sam can stand on it. A clear patch about two steps away is perfect.'],
-    [SAY.wall, 'Point down at the floor', 'We need to see a bit of floor so Sam can stand on it. A clear patch about two steps away is perfect.'],
-    [SAY.raised, 'That’s not the floor', 'Aim at the floor, so Sam isn’t standing on furniture. A clear patch about two steps away is perfect.'],
-    [SAY.blocked, 'Something’s in the way', 'Try a clearer spot. A clear patch about two steps away is perfect.'],
-    [SAY.unseen, 'We can’t see the floor here yet', 'Move your phone slowly and show us more floor. A clear patch about two steps away is perfect.'],
-    [SAY.noroom, 'Not enough room here', 'Turn towards a clearer bit of floor, about two steps away.'],
-  ];
-  const hit = P.find(p => p[0] === t);
-  if (hit) return hit;
-  if (!$('bAnyway').hidden) return [t, t.split('.')[0], 'We’re not sure this is the floor. Put Sam here anyway, or move your phone slowly to show us more.'];
-  return null;
-}
-function arTick() {
-  if (ov.style.display !== 'block' && !document.querySelector('#ov.finding, #ov.playing, #ov.nudging')) return;
-  stage.hidden = true;
-  const gift = $('gcard').classList.contains('on');
-  const pre = S.mode === 'preview';
-  let k;
-  if (arKey === 'qigfmg' && gift) k = 'qigfmg';
-  else if (gift) k = 'open';
-  else if (ov.classList.contains('nudging') && !ov.classList.contains('playing')) k = 'waiting';
-  else if (ov.classList.contains('playing')) k = pre ? 'prev' : (ov.classList.contains('rec') ? 'playrec' : 'play');
-  else if (ov.classList.contains('finding')) k = problem() ? 'BT07b' : 'find';
-  else k = ov.classList.contains('nudging') ? 'waiting' : pre ? 'prev' : 'play';
-  if (k !== arKey) arShow(k);
-  else if ((k === 'find' || k === 'BT07b') && ($('tip').textContent.trim() !== arSub)) arShow(k);
-  const cur = arui.querySelector('.art > div');
-  if (cur && k === 'prev') arProgress(cur);
-  if (cur && k === 'playrec' && CV_AR.time) { const m = /(\d+:\d\d)/.exec($('bRecT').textContent); if (m) CV_AR.time.lastChild.nodeValue = m[1]; }
-}
-UI.gift = () => { arTick(); };
-// ---------- window mode: the person inside the card's frame, over the live camera ----------
-// Used when there is no floor space, or the phone can't do floor AR. Same person, same engine.
-let WV = null;
-const OUTW = 'cubic-bezier(.05,.7,.1,1)', SPRW = 'cubic-bezier(.34,1.45,.64,1)';
-const ENV_BK = 'M0 0 H260 V158 Q260 170 248 170 H12 Q0 170 0 158 Z';
-function envSvg(w, open) {
-  const h = w * 170 / 260, id = 'we' + Math.round(Math.random() * 1e6);
-  const base = `width="${w}" height="${h}" viewBox="0 0 260 170" style="position:absolute;left:0;top:0;overflow:visible"`;
-  const sh = 'filter:drop-shadow(0 8px 10px rgba(20,10,30,.35))';
-  const flaps = `<path d="M0 0 L126 112 L0 170 Z" fill="#F3E7D5"/><path d="M260 0 L134 112 L260 170 Z" fill="#F3E7D5"/><path d="M0 170 L118 102 Q130 92 142 102 L260 170 Z" fill="#E7D5BB"/>`;
-  const edge = `<path d="${ENV_BK}" fill="none" stroke="#DCC8A9" stroke-opacity=".35"/>`;
-  if (!open) return { back: `<svg ${base.replace('overflow:visible', 'overflow:visible;' + sh)}><path d="${ENV_BK}" fill="#EEDFC8"/><defs><clipPath id="${id}"><path d="${ENV_BK}"/></clipPath></defs><g clip-path="url(#${id})">${flaps}</g><path d="M0 0 L116 106 Q130 118 144 106 L260 0 Z" fill="#000" opacity=".08" transform="translate(0 4)"/><path d="M0 0 L116 106 Q130 118 144 106 L260 0 Z" fill="#F8EFE2"/>${edge}</svg>`, front: '' };
-  return {
-    back: `<svg ${base.replace('overflow:visible', 'overflow:visible;' + sh)}><path d="M0 0 L120 -80 Q130 -88 140 -80 L260 0 Z" fill="#F6EBDC"/><path d="${ENV_BK}" fill="#FFFBF4"/><path d="M0 0 H260 V30 H0 Z" fill="#000" opacity=".05"/></svg>`,
-    front: `<svg ${base}><defs><clipPath id="${id}"><path d="${ENV_BK}"/></clipPath></defs><g clip-path="url(#${id})">${flaps}</g>${edge}</svg>`,
-  };
-}
-// the gift card as on the Ready screen, at any width, with real-card corners (about 5% of its width)
-function giftEl(width) {
-  const host = document.createElement('div'); const r = mount(host, 'ready'); fill(r);
-  const c = qa(r, 'div').find(d => /width: 204px/.test(d.getAttribute('style') || '') && /height: 124px/.test(d.getAttribute('style') || ''));
-  const wrap = document.createElement('div'); const k = width / 204;
-  wrap.className = 'wgift';
-  wrap.style.cssText = `position:absolute;width:${width}px;height:${124 * k}px;pointer-events:none;border-radius:${GIFT_R * width}px;box-shadow:0 2px 4px rgba(20,10,30,.2),0 14px 30px rgba(20,10,30,.35)`;
-  if (!c) return wrap;
-  const g = c.cloneNode(true); g.style.transform = `scale(${k})`; g.style.transformOrigin = '0 0'; g.style.position = 'absolute'; g.style.left = g.style.top = '0'; g.style.borderRadius = (GIFT_R * 204) + 'px';
-  wrap.append(g); return wrap;
-}
-const GIFT_R = 0.05;
-function winKill() {
-  if (!WV) return;
-  try { E().win.stop(); } catch {}
-  if (WV.stream) WV.stream.getTracks().forEach(t => t.stop());
-  WV.root.remove(); WV = null;
-}
-const WIN_CSS = `
-.uiwin{position:fixed;inset:0;z-index:80;background:#1E1428;overflow:hidden;font-family:'DM Sans',system-ui,sans-serif;color:#2B1A3A;touch-action:manipulation;display:flex;flex-direction:column}
-.uiwin .wcam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.uiwin .wtop{position:relative;flex:none;height:max(116px,calc(env(safe-area-inset-top) + 92px));z-index:30}
-.uiwin .wcirc{position:absolute;bottom:16px;width:44px;height:44px;border-radius:50%;background:rgba(43,26,58,.82);box-shadow:0 2px 10px rgba(0,0,0,.25);display:grid;place-items:center;border:0;padding:0;cursor:pointer}
-.uiwin .wcirc svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.uiwin .wmid{position:relative;flex:1;min-height:0}
-.uiwin .wbot{position:relative;flex:none;height:calc(env(safe-area-inset-bottom) + 158px);z-index:20}
-.uiwin .wframe{position:absolute;border-radius:30px;box-shadow:0 1px 2px rgba(0,0,0,.22),0 8px 18px rgba(0,0,0,.22),0 26px 52px rgba(0,0,0,.26);z-index:2}
-.uiwin .wframe>svg{position:absolute;left:0;top:0;pointer-events:none}
-.uiwin .whole{position:absolute;overflow:hidden;border-radius:20px}
-.uiwin .wdim{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 45%,rgba(24,14,34,.16) 0%,rgba(24,14,34,.30) 100%);pointer-events:none}
-.uiwin .wrim{position:absolute;inset:0;border-radius:20px;pointer-events:none;z-index:3}
-.uiwin .wcap{position:absolute;left:44px;right:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:3px}
-.uiwin .wcap b{font:800 20px/1.15 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:-.01em;color:#2B1A3A;text-wrap:balance}
-.uiwin .wcap span{font:500 14px/1.35 'DM Sans',system-ui,sans-serif;text-wrap:balance}
-.uiwin .wnote{position:absolute;left:50%;transform:translateX(-50%);z-index:9;background:rgba(43,26,58,.9);color:#fff;border-radius:22px;padding:11px 16px;font:700 14px/1.25 'DM Sans',system-ui,sans-serif;text-align:center;width:max-content;max-width:80%;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-.uiwin .wbtn{position:absolute;left:24px;right:24px;height:56px;border:0;border-radius:28px;background:#FDB52F;color:#2B1A3A;font:800 17px 'DM Sans',system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.22)}
-.uiwin .wlink{position:absolute;left:0;right:0;border:0;background:none;color:#fff;font:700 15px 'DM Sans',system-ui,sans-serif;text-shadow:0 1px 6px rgba(0,0,0,.6);height:40px;cursor:pointer}
-.uiwin .wtap{position:absolute;left:0;right:0;text-align:center;color:#fff;font:700 15px 'DM Sans',system-ui,sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 14px rgba(0,0,0,.45);pointer-events:none}
-.uiwin .wenv{position:absolute;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.uiwin .wgp{position:absolute;inset:0;z-index:40;background:transparent;display:flex;align-items:center;justify-content:center;overflow:hidden}
-`;
-async function winView(reason) {
-  winKill();
-  const e = E(); if (!e.win.can) { toast('This phone can’t put them in your room, so here they are on screen.', 4000); setTimeout(watch, 800); return; }
-  stage.hidden = true; arStop(); $('ov').style.display = 'none';
-  const w = words(), f = frOf(S.fr), me = S.mode === 'preview' ? 'You' : w.M, meL = me === 'You' ? 'you' : me;
-  const hasGift = w.has || !!w.note;
-  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const head = S.head || `${w.head}, ${w.W}`;
-  const root = document.createElement('div'); root.className = 'uiwin';
-  root.innerHTML = `<style>${WIN_CSS}</style>
-<video class="wcam" playsinline muted autoplay></video>
-<div class="wtop"><button class="wcirc" aria-label="Sound" style="left:16px"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg></button><button class="wcirc" aria-label="Close" style="right:16px"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-<div class="wmid"></div>
-<div class="wbot"></div>`;
-  document.body.append(root);
-  WV = { root, stream: null, opened: false };
-  const q = s => root.querySelector(s), mid = q('.wmid'), bot = q('.wbot');
-  // ---- the frame: a card with a window cut through it, so her room shows round it and through it
-  const mw = mid.clientWidth, mh = mid.clientHeight, B = 13, R = 30, HR = 20;
-  // the words under the window are measured, so long names wrap instead of running into it
-  const measure = (fw, t1, t2) => { const m = document.createElement('div'); m.className = 'wcap'; m.style.cssText = `position:absolute;visibility:hidden;left:0;right:auto;width:${fw - 88}px`; m.innerHTML = `<b>${esc(t1)}</b>${t2 ? `<span>${esc(t2)}</span>` : ''}`; root.append(m); const h = m.offsetHeight; m.remove(); return h; };
-  const giftHead = `A little treat from ${meL}`, giftSub = w.note ? `“${w.note}”` : '';
-  let fw = Math.min(mw * 0.8, 350), capH, holeH;
-  for (let i = 0; i < 8; i++) {
-    capH = Math.max(measure(fw, head, ''), hasGift ? measure(fw, giftHead, giftSub) : 0) + 56;
-    // portrait 0.74 when there is room; on short screens the window gets a little squarer (up to 0.9) before the card gets narrower
-    holeH = Math.min((fw - 2 * B) / 0.74, mh - 36 - B - capH);
-    if ((fw - 2 * B) / holeH <= 0.9) break;
-    fw *= 0.94;
-  }
-  const fh = B + holeH + capH, fx = (mw - fw) / 2, fy = 0;
-  const hw = fw - 2 * B;
-  const ring = `M${R} 0H${fw - R}A${R} ${R} 0 0 1 ${fw} ${R}V${fh - R}A${R} ${R} 0 0 1 ${fw - R} ${fh}H${R}A${R} ${R} 0 0 1 0 ${fh - R}V${R}A${R} ${R} 0 0 1 ${R} 0Z` +
-    `M${B + HR} ${B}H${B + hw - HR}A${HR} ${HR} 0 0 1 ${B + hw} ${B + HR}V${B + holeH - HR}A${HR} ${HR} 0 0 1 ${B + hw - HR} ${B + holeH}H${B + HR}A${HR} ${HR} 0 0 1 ${B} ${B + holeH - HR}V${B + HR}A${HR} ${HR} 0 0 1 ${B + HR} ${B}Z`;
-  const frame = document.createElement('div'); frame.className = 'wframe';
-  frame.style.cssText = `left:${fx}px;top:${fy}px;width:${fw}px;height:${fh}px`;
-  // the shadow is drawn outside the card only (an outer shadow never shows through the window)
-  frame.innerHTML = `<svg width="${fw}" height="${fh}" viewBox="0 0 ${fw} ${fh}" aria-hidden="true"><defs><clipPath id="wclip"><rect width="${fw}" height="${fh}" rx="${R}"/></clipPath></defs><g clip-path="url(#wclip)"><path d="${ring}" fill="${f.bg}" fill-rule="evenodd"/></g></svg>
-<div class="whole" style="left:${B}px;top:${B}px;width:${hw}px;height:${holeH}px"><div class="wdim"></div><div class="wcv" style="position:absolute;inset:0"></div><div class="wrim"></div></div>
-${f.id === 'plain' ? '' : `<svg width="${fw}" height="${fh}" viewBox="0 0 ${fw} ${fh}" aria-hidden="true" style="z-index:4"><g clip-path="url(#wclip)">${decoSlice(f, fw, fh)}</g></svg>`}
-<div class="wcap" style="top:${B + holeH}px;height:${capH}px;color:${f.sub}"><b>${esc(head)}</b></div>`;
-  mid.append(frame);
-  frame.animate([{ opacity: 0, transform: 'translateY(16px) scale(.96)' }, { opacity: 1, transform: 'translateY(-3px) scale(1.005)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 620, easing: OUTW, fill: 'backwards' });
-  // a few of the frame's own flowers (or clouds) float off it at different depths: the near ones are
-  // big and soft-focus, the ones at the frame cast a small shadow on it, one far one sits behind
-  const pop = document.createElement('div'); pop.className = 'wpop'; pop.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:4';
-  const motif = popMotif(f);
-  if (motif) {
-    const P = [
-      // [x, y, size, blur, depth: 0 behind the frame, 1 at the frame, 2 near the viewer, turn]
-      [fx + 10, fy + 16, 50, 0, 1, -12],
-      [fx + fw - 2, fy + fh * 0.30, 30, 0, 1, 18],
-      [fx - 4, fy + fh * 0.60, 62, 2.6, 2, 8],
-      [fx + fw - 36, fy - 12, 24, 1.4, 0, -20],
-      [fx + fw - 8, fy + fh - 10, 36, 0, 1, 30],
-    ];
-    P.forEach(([x, y, sz, bl, dp, rot], i) => {
-      const d = document.createElement('div'); d.className = 'wpop';
-      const tint = f.id === 'sky' ? '30,70,110' : '60,30,30', sh = dp === 2 ? `drop-shadow(6px 12px 9px rgba(${tint},.22))` : dp === 1 ? `drop-shadow(2px 4px 3px rgba(${tint},${f.id === 'sky' ? .2 : .3}))` : '';
-      d.style.cssText = `position:absolute;left:${x - sz / 2}px;top:${y - sz / 2}px;width:${sz}px;height:${sz}px;transform:rotate(${rot}deg);filter:${bl ? `blur(${bl}px) ` : ''}${dp === 0 ? 'saturate(.85) brightness(.97)' : sh || 'none'};z-index:${dp === 0 ? 1 : 4}`;
-      d.innerHTML = motif; d.dataset.k = dp === 2 ? 1 : dp === 1 ? 0.32 : -0.55;
-      (dp === 0 ? mid : pop).append(d);
-      if (dp === 0) frame.before(d);
-      d.animate([{ opacity: 0, transform: `rotate(${rot - 25}deg) scale(.4)` }, { opacity: 1, transform: `rotate(${rot + 4}deg) scale(1.08)`, offset: .7 }, { opacity: 1, transform: `rotate(${rot}deg) scale(1)` }], { duration: 560, delay: 260 + i * 70, easing: SPRW, fill: 'backwards' });
-    });
-    mid.append(pop);
-    // parallax: tilting the phone (or moving the pointer on a computer) slides each piece by its depth,
-    // so the near blurred ones travel most, the ones on the frame a little, the far ones the other way
-    const pcs = [...mid.querySelectorAll('.wpop')].filter(n => n.dataset.k), tgt = { x: 0, y: 0 }, cur = { x: 0, y: 0 }; let base = null, raf = 0;
-    const onTilt = ev => { if (ev.gamma == null) return; if (!base) base = { g: ev.gamma, b: ev.beta }; tgt.x = Math.max(-1, Math.min(1, (ev.gamma - base.g) / 18)); tgt.y = Math.max(-1, Math.min(1, (ev.beta - base.b) / 18)); };
-    const onPtr = ev => { if (ev.pointerType === 'touch') return; tgt.x = ev.clientX / innerWidth * 2 - 1; tgt.y = ev.clientY / innerHeight * 2 - 1; };
-    const step = () => {
-      if (!root.isConnected) { removeEventListener('deviceorientation', onTilt); removeEventListener('pointermove', onPtr); return; }
-      cur.x += (tgt.x - cur.x) * 0.1; cur.y += (tgt.y - cur.y) * 0.1;
-      for (const n of pcs) { const k = +n.dataset.k; n.style.translate = `${(cur.x * 16 * k).toFixed(2)}px ${(cur.y * 11 * k).toFixed(2)}px`; }
-      raf = requestAnimationFrame(step);
-    };
-    addEventListener('deviceorientation', onTilt); addEventListener('pointermove', onPtr); raf = requestAnimationFrame(step);
-    window.__winTilt = (x, y) => { tgt.x = x; tgt.y = y; };
-  }
-  // ---- the live camera, full screen and sharp: the frame sits in her room
-  try {
-    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-    if (!WV || WV.root !== root) { st.getTracks().forEach(t => t.stop()); return; }
-    WV.stream = st; q('.wcam').srcObject = st; q('.wcam').play().catch(() => {});
-  } catch (err) { console.warn('window camera', err); }
-  const close = () => { winKill(); buzz(8); if (S.mode === 'preview') show('prevend'); else show('landing'); };
-  const [snd, x] = root.querySelectorAll('.wcirc');
-  x.onclick = close;
-  snd.onclick = () => { buzz(6); e.win.unlock(); const m = e.win.setMuted(!e.win.muted); snd.style.opacity = m ? '.55' : ''; };
-  snd.style.opacity = e.win.muted ? '.55' : '';
-  // any tap in the window wakes the sound (phones hold it back until you touch the screen)
-  root.addEventListener('pointerdown', () => { const r0 = e.win.unlock(); if (r0 && !r0.muted) snd.style.opacity = ''; }, { passive: true });
-  e.win.unlock();
-  if (reason === 'space') {
-    const n = document.createElement('div'); n.className = 'wnote'; n.textContent = `Cosy space here. ${me === 'You' ? 'You pop' : me + '’s popping'} in instead.`;
-    n.style.top = (q('.wtop').clientHeight + fy + B + 14) + 'px'; n.style.maxWidth = (hw - 28) + 'px'; root.append(n);
-    n.animate([{ opacity: 0, transform: 'translate(-50%,-10px)' }, { opacity: 1, transform: 'translate(-50%,2px)', offset: .7 }, { opacity: 1, transform: 'translate(-50%,0)' }], { duration: 520, easing: OUTW, fill: 'forwards' });
-    setTimeout(() => { if (n.isConnected) n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' }).onfinish = () => n.remove(); }, 4200);
-  }
-  // ---- the person, in the window
-  let done = false;
-  const started = await e.win.start({ host: q('.wcv'), w: hw, h: holeH, onEnd: () => { if (!done) ended(); } });
-  if (!started) { winKill(); toast('This phone can’t put them in your room, so here they are on screen.', 4000); setTimeout(watch, 800); return; }
-  const cap = q('.wcap');
-  // ---- under the frame: the envelope (or, with nothing in it, Done)
-  const ew = 116, eh = ew * 170 / 260, ex = (mw - ew) / 2, ey = fy + fh + 12 - mh; // envelope sits just under the frame, clear of the caption
-  let envBtn = null, tapLbl = null;
-  const btn = (t, top) => { const b = document.createElement('button'); b.className = 'wbtn'; b.textContent = t; b.style.top = top + 'px'; bot.append(b); b.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'translateY(-2px)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 480, easing: OUTW, fill: 'backwards' }); return b; };
-  if (hasGift) {
-    envBtn = document.createElement('button'); envBtn.className = 'wenv'; envBtn.setAttribute('aria-label', 'Open your gift');
-    envBtn.style.cssText = `left:${ex}px;top:${ey}px;width:${ew}px;height:${eh}px`;
-    envBtn.innerHTML = envSvg(ew, false).back; bot.append(envBtn);
-    tapLbl = document.createElement('div'); tapLbl.className = 'wtap'; tapLbl.textContent = 'Tap to open your gift'; tapLbl.style.top = (ey + eh + 14) + 'px'; bot.append(tapLbl);
-    envBtn.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'translateY(-3px)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 650, delay: 250, easing: OUTW, fill: 'backwards' });
-    envBtn.onclick = openIt;
-  }
-  function ended() {
-    done = true;
-    if (hasGift) { if (envBtn && !WV.opened) { envBtn.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)', offset: .4 }, { transform: 'scale(1)' }], { duration: 560, easing: SPRW }); buzz([10, 50, 10]); } return; }
-    const b = btn('Done', 20); b.onclick = () => finish();
-    const again = document.createElement('button'); again.className = 'wlink'; again.textContent = 'Watch again'; again.style.top = '84px'; bot.append(again);
-    again.onclick = () => { buzz(6); done = false; b.remove(); again.remove(); e.win.replay(); };
-  }
-  const finish = () => { const r = WV && WV.root; if (WV && WV.stream) WV.stream.getTracks().forEach(t => t.stop()); if (r) r.remove(); WV = null; e.win.thanks(); };
-  // ---- tapping the envelope: the person steps back, the envelope opens, the gift card rises into the window
-  function openIt() {
-    if (WV.opened) return; WV.opened = true; buzz(10);
-    e.video.pause(); done = true;
-    const cv = e.win.canvas; if (cv) cv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, fill: 'forwards' });
-    tapLbl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
-    const o = envSvg(ew, true);
-    envBtn.remove();
-    const mk = (html, z) => { const d = document.createElement('div'); d.style.cssText = `position:absolute;left:${ex}px;top:${ey}px;width:${ew}px;height:${eh}px;z-index:${z};pointer-events:none`; d.innerHTML = html; bot.append(d); return d; };
-    const back = mk(o.back, 1), front = mk(o.front, 3);
-    // the card travels in screen space, from inside the envelope up into the middle of the window
-    const top0 = q('.wtop').clientHeight, gw = Math.min(hw * 0.86, 300), gh = gw * 124 / 204, g = giftEl(gw);
-    const gx = (mw - gw) / 2, gy1 = top0 + fy + B + (holeH - gh) / 2, gy0 = top0 + mh + ey + eh * 0.3;
-    g.style.left = gx + 'px'; g.style.top = gy1 + 'px'; g.style.zIndex = 25;
-    // starts tucked behind the envelope front, so it comes out of it
-    const clip = document.createElement('div'); clip.style.cssText = 'position:absolute;inset:0;z-index:25;pointer-events:none'; clip.append(g); root.append(clip);
-    bot.style.zIndex = 26; front.style.zIndex = 30;
-    const dy = gy0 - gy1, s0 = (ew - 20) / gw;
-    // one smooth rise (0.65 s), 16px past its spot, then two soft damped bounces (+5, -2, rest; 0.8 s)
-    const sm = 'cubic-bezier(.4,0,.6,1)';
-    g.animate([
-      { transform: `translateY(${dy}px) scale(${s0})`, opacity: 0, offset: 0, easing: 'linear' },
-      { transform: `translateY(${dy}px) scale(${s0})`, opacity: 1, offset: .03, easing: 'cubic-bezier(.2,.85,.35,1)' },
-      { transform: 'translateY(-16px) scale(1)', opacity: 1, offset: .448, easing: sm },
-      { transform: 'translateY(5px) scale(1)', opacity: 1, offset: .632, easing: sm },
-      { transform: 'translateY(-2px) scale(1)', opacity: 1, offset: .816, easing: sm },
-      { transform: 'none', opacity: 1, offset: 1 }], { duration: 1450, delay: 300, fill: 'both' })
-      .onfinish = () => { bot.style.zIndex = ''; };
-    // once the card is out, the envelope steps away and the button takes its place
-    [back, front].forEach(n => n.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(16px) scale(.94)' }], { duration: 420, delay: 1500, easing: 'cubic-bezier(.3,0,.8,.15)', fill: 'forwards' }));
-    cap.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: 300, fill: 'forwards' }).onfinish = () => {
-      cap.querySelector('b').textContent = giftHead; if (giftSub) { const sp = document.createElement('span'); sp.textContent = giftSub; sp.style.fontStyle = 'italic'; cap.append(sp); }
-      cap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, fill: 'forwards' });
-    };
-    const b = btn('See my gift', fy + fh + 24 - mh); b.getAnimations().forEach(a => { a.effect.updateTiming({ delay: 1800 }); });
-    b.onclick = () => seeGift(g, b);
-  }
-  // "See my gift": the card glides up to where the gift sheet keeps it, and the sheet rises under it
-  function seeGift(g, b) {
-    buzz(8); e.winGift(); b.disabled = true;
-    [frame, b, q('.wtop'), ...mid.querySelectorAll('.wpop')].forEach(n => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' })); q('.wtop').style.pointerEvents = 'none';
-    const gp = document.createElement('div'); gp.className = 'wgp'; root.append(gp);
-    const r = mount(gp, 'open'); fill(r); arCommon(r); r.style.pointerEvents = 'auto';
-    const pc = r.querySelector('.wOpCard'), pin = pc && pc.firstElementChild;
-    let to = null;
-    if (pc) { pc.style.animation = 'none'; const rc = pin.getBoundingClientRect(); to = rc; pc.style.animation = ''; pc.style.visibility = 'hidden'; }
-    const env = r.querySelector('.wOpEnv'); if (env) env.style.visibility = 'hidden';
-    const cap2 = r.querySelector('.wOpCap'), btn2 = r.querySelector('.wOpBtn'); [cap2, btn2].forEach(n => n && (n.style.visibility = 'hidden'));
-    openGift(r); const sg = el(r, 'See my gift'); if (sg) sg.click();
-    if (to) {
-      const from = g.getBoundingClientRect(), k = to.width / from.width;
-      g.parentElement.style.zIndex = 45;
-      g.getAnimations().forEach(a => a.cancel());
-      g.style.transformOrigin = '0 0';
-      g.animate([{ transform: 'none' }, { transform: `translate(${to.left - from.left}px,${to.top - from.top}px) scale(${k})` }], { duration: 700, easing: OUTW, fill: 'forwards' });
-    }
-  }
-}
-
-function moreSheet() {
-  const c = document.createElement('div'); c.className = 'uimore';
-  // the person opening it never has to size or move anyone: that's all automatic
-  c.innerHTML = (S.mode === 'recv' ? '' : '<button type="button" data-b="bMove">Move them</button><button type="button" data-b="size">Change their size</button>') + '<button type="button" data-b="bSound">Sound on or off</button>';
-  const s = sheet(arui, { title: 'More', content: c, no: 'Back to the room' });
-  qa(c, 'button').forEach(b => b.onclick = () => { buzz(); s.close(); if (b.dataset.b === 'size') sizeSheet(arui, true); else $(b.dataset.b).click(); });
-}
-// start watching the AR overlay whenever a session starts
-new MutationObserver(() => { if (ov.style.display === 'block' && !arTimer) { arTimer = setInterval(arTick, 150); arTick(); } }).observe(ov, { attributes: true, attributeFilter: ['style', 'class'] });
-
 
 // ---------- stamps (walkthrough 38 to 53): every dottio sent earns one, ten fill a card, the next one's on us ----------
 // Kept on this phone in the test (the real app keeps the card on the server and only stamps once the payment clears).
@@ -1872,6 +1384,9 @@ function nextDay() {
 // ---------- Sent (36 to 41): the full celebration the first time, a wave after that; the stamp lands; one ask for notifications ----------
 function sentFill(r) {
   sentBase(r);
+  if (!words().has) {   // no treat in this one: nothing to say about opening it
+    const row = txt(r, 'Gift opened'), t = txtHas(r, 'watches it and opens the gift'); if (row) row.parentElement.style.display = 'none'; if (t) t.textContent = t.textContent.replace(' and opens the gift', '');
+  }
   let row = stampRowOf(r);
   if (!row && ST.n) {   // the first screen (36) has no stamp row in the drawing: the same row as 38, under the ticks
     const m = (WALK2.ly3_sent || '').match(/<div style="margin: 14px 24px 0; display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 20px;[\s\S]*?<path d="M9 5l7 7-7 7"\/><\/svg><\/div>/);
@@ -1954,13 +1469,6 @@ function sendOneBack() {
   const w = words(); buzz();
   location.href = `${location.origin}${location.pathname}?back=${encodeURIComponent(w.M)}`;
 }
-WIRE.dl_thanksent = r => {
-  const w = words();
-  if (!w.has) { const g = qa(r, 'span,div').find(x => /^Your .* is saved$/.test(T(x))); const box = g && g.closest('div[style*="border-radius"]'); if (box) box.remove(); }
-  on(r, 'Done', () => show('thanks'));
-  on(r, 'Send one back', sendOneBack);
-};
-
 // ---------- Mum's link when it can't open yet (78, 79) or is opened on a computer (80) ----------
 UI.recvFail = kind => {
   S.recvLoading = false; S.recvFailKind = kind;
@@ -2026,7 +1534,7 @@ addEventListener('popstate', () => {
 
 // the keyboard (119 to 122): whatever you're typing in stays in view above it
 document.addEventListener('focusin', ev => {
-  const t = ev.target; if (!t.closest || !t.closest('#stage') || !t.matches('input, textarea, [contenteditable]')) return;
+  const t = ev.target; if (!t.closest || !t.closest('#stage') || !t.matches('input, textarea, [contenteditable]') || t.closest('.uish')) return;   // sheets move themselves
   setTimeout(() => { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch {} }, 350);
 });
 
@@ -2057,7 +1565,7 @@ async function editSave() {
   S.trimmed = d.tin > 0.05 || d.tout < vidDur() - 0.05; S.dur = d.tout - d.tin; S.noteShown = true;
   S.trimNote = S.trimmed ? `${d.tin > 0.05 && d.tout < vidDur() - 0.05 ? 'Start and end' : d.tin > 0.05 ? 'Start' : 'End'} trimmed` : '';
   void a;
-  if (moved && S.std) { try { await makeCoverCard(); } catch {} }
+  if (moved) { try { await makeCovers(); } catch {} }
   editBack(true);
 }
 // small pictures along the filmstrip, taken once per clip
@@ -2074,7 +1582,7 @@ WIRE.edit = r => {
   on(r, 'Close', () => editBack(false));
   editTabs(r, 'edit');
   // the clip itself, in the card
-  const pic = r.querySelector('img[src*="framed.jpg"]'), card = pic && pic.parentElement, badge = card && card.querySelector('span');
+  const pic = r.querySelector('img[src*="framed"]'), card = pic && pic.parentElement, badge = card && card.querySelector('span');
   let v = null;
   if (card && S.url) {
     v = document.createElement('video'); Object.assign(v, { src: S.url, playsInline: true }); v.setAttribute('playsinline', '');
@@ -2097,6 +1605,7 @@ WIRE.edit = r => {
     if (S.key !== 'edit' || !strip) return;
     cells.forEach((c, i) => { const th = S.thumbs && S.thumbs[Math.min(S.thumbs.length - 1, Math.floor(i / cells.length * S.thumbs.length))]; c.style.background = th ? `url(${th}) center / cover` : 'rgba(255,255,255,.08)'; const mid = (i + 0.5) / cells.length * D; c.style.opacity = mid >= d.tin && mid <= d.tout ? '1' : '.45'; });
   };
+  if (box) { box.style.bottom = 'auto'; box.style.height = '70px'; }   // round the pictures only, clear of the times under them
   const paint = () => {
     if (box && D) { box.style.left = (d.tin / D * 100) + '%'; box.style.right = ((1 - d.tout / D) * 100) + '%'; }
     if (times && times.length === 2) { times[0].textContent = mmss(d.tin); times[1].textContent = mmss(d.tout); }
@@ -2131,31 +1640,20 @@ WIRE.framing = r => {
   const d = S.ed; if (!d) { show('review'); return; }
   on(r, 'Close', () => editBack(false));
   editTabs(r, 'framing');
-  const cut = r.querySelector('img[src*="sender-cut"]'), win = cut && cut.parentElement;
-  if (!win) return;
-  // the picture Mum's card uses: the standard backdrop with the cut-out on it
-  qa(win, ':scope > img, :scope > div').forEach(x => { if (x !== cut && /room_wide/.test(x.innerHTML + (x.src || ''))) x.style.display = 'none'; });
-  const W = 230, H = 300, R = 2, c = document.createElement('canvas'); c.width = W * R; c.height = H * R;
-  c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab';
-  cut.replaceWith(c);
-  // the grid lines and the edge sit over the picture: let touches through to it
-  let sib = c.nextElementSibling; while (sib) { sib.style.pointerEvents = 'none'; sib = sib.nextElementSibling; }
-  const from = txtHas(r.querySelector('[style*="padding: 10px 6px 12px"]') || r, 'from '); if (from && !$('fname').value.trim()) from.textContent = 'from you';
-  const x = c.getContext('2d'); let bg = null; loadImg('ui/img/w/neutral-bg.jpg').then(i => { bg = i; draw(); });
-  const cs = E().cutStill; let liveCut = null, alive = true, lv = null;
-  function draw() {
-    const CW = c.width, CH = c.height; x.clearRect(0, 0, CW, CH);
-    if (bg) { const k = Math.max(CW / bg.width, CH / bg.height); x.drawImage(bg, (CW - bg.width * k) / 2, (CH - bg.height * k) / 2, bg.width * k, bg.height * k); } else { x.fillStyle = '#E9E1E6'; x.fillRect(0, 0, CW, CH); }
-    if (!cs) return;
-    const { bb } = cs, im = liveCut || cs.c, tall = bb.h / bb.w > 2.2, span = tall ? bb.h * 0.62 : bb.h, k = (CH * 0.96) / span, f = d.f;
-    x.save(); x.translate(CW / 2 + f.dx * CW, CH / 2 + f.dy * CH); x.scale(f.s, f.s); x.translate(-CW / 2, -CH / 2);
-    x.shadowColor = 'rgba(20,8,30,.28)'; x.shadowBlur = 14 * R; x.shadowOffsetY = 8 * R;
-    x.drawImage(im, CW / 2 - (bb.x + bb.w / 2) * k, CH * 0.07 - bb.y * k, im.width * k, im.height * k); x.restore();
-  }
-  draw();
-  // the real cut-out video, looping inside the trimmed part, moving as they drag or pinch (and the same crop everywhere else)
+  // the real open card, live, with them in it exactly as it will be sent
+  const img = r.querySelector('img[data-was*="cc-open"]'), win = img && img.parentElement; if (!win) return;
+  const R = Math.min(2, devicePixelRatio || 1), c = document.createElement('canvas'); c.style.cssText = 'display:block;width:310px;height:360.5px;touch-action:none;cursor:grab';
+  img.replaceWith(c); qa(win, ':scope > div').forEach(x => { x.style.pointerEvents = 'none'; });   // the crop box sits over the picture: touches go through to it
+  const cs = E().cutStill; let liveCut = null, alive = true, view = null, asked = false;
+  const paint = () => { asked = false; if (view && c.isConnected) { const p = personRaw(liveCut, d.f); if (p) view.draw(p); } };
+  const draw = () => { if (!asked) { asked = true; requestAnimationFrame(paint); } };
+  cardView(c, { occ: E().st.occ, head: headOf(), inside: !headOut() }, 310 / 350 * R).then(v => { if (!c.isConnected) { v.drop(); return; } view = v; draw(); }).catch(err => {
+    console.warn('framing', err); const x = (c.width = 620, c.height = 721, c.getContext('2d')); view = { draw: p => { x.fillStyle = coloursFor(E().st.occ).deep; x.fillRect(0, 0, 620, 721); x.drawImage(p, 34, 0, 552, 662); }, drop() {} }; draw();
+  });
+  const letGo = new MutationObserver(() => { if (!c.isConnected) { letGo.disconnect(); alive = false; if (view) view.drop(); view = null; } }); letGo.observe(stage, { childList: true });
+  // the cut-out video, looping inside the trimmed part, moving as they drag or pinch
   if (cs && S.url) {
-    lv = document.createElement('video'); Object.assign(lv, { src: S.url, muted: true, loop: false, playsInline: true }); lv.setAttribute('playsinline', '');
+    const lv = document.createElement('video'); Object.assign(lv, { src: S.url, muted: true, loop: false, playsInline: true }); lv.setAttribute('playsinline', '');
     const tmp = document.createElement('canvas'), mk = document.createElement('canvas'), mx = mk.getContext('2d'), tx = tmp.getContext('2d');
     tmp.width = cs.c.width; tmp.height = cs.c.height; let lastF = null;
     const a0 = (d.tin || 0), b0 = (d.tout || vidDur());
@@ -2164,8 +1662,8 @@ WIRE.framing = r => {
       if (!alive || !r.isConnected) { try { lv.pause(); } catch {} return; }
       if (lv.currentTime >= b0 - 0.03 || lv.ended) { lv.currentTime = a0; lv.play().catch(() => {}); }
       const mm = lv.readyState >= 2 && E().maskAt(lv.currentTime);
-      if (mm) {
-        if (mm.f !== lastF) { lastF = mm.f; mk.width = mk.height = mm.MS; const id = mx.createImageData(mm.MS, mm.MS); for (let i = 0; i < mm.MS * mm.MS; i++) { id.data[i * 4 + 3] = mm.f.m[i]; } mx.putImageData(id, 0, 0); }
+      if (mm && mm.f !== lastF) {
+        lastF = mm.f; mk.width = mk.height = mm.MS; const id = mx.createImageData(mm.MS, mm.MS); for (let i = 0; i < mm.MS * mm.MS; i++) id.data[i * 4 + 3] = mm.f.m[i]; mx.putImageData(id, 0, 0);
         tx.globalCompositeOperation = 'source-over'; tx.clearRect(0, 0, tmp.width, tmp.height); tx.drawImage(lv, 0, 0, tmp.width, tmp.height);
         tx.globalCompositeOperation = 'destination-in'; tx.drawImage(mk, 0, 0, tmp.width, tmp.height);
         liveCut = tmp; draw();
@@ -2173,9 +1671,8 @@ WIRE.framing = r => {
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
-    const stopLive = () => { alive = false; };
-    r.addEventListener('uiGone', stopLive);
   }
+
   const clamp = () => { const f = d.f; f.s = Math.max(1, Math.min(1.8, f.s)); f.dx = Math.max(-0.3, Math.min(0.3, f.dx)); f.dy = Math.max(-0.3, Math.min(0.3, f.dy)); };
   const snap = () => { const f = d.f, from = { ...f }; const S0 = [1, 1.15, 1.3, 1.5].find(z => Math.abs(z - f.s) < 0.07); if (S0) f.s = S0; if (Math.abs(f.dx) < 0.04) f.dx = 0; if (Math.abs(f.dy) < 0.04) f.dy = 0;
     if (JSON.stringify(from) !== JSON.stringify(f)) { buzz(6); const to = { ...f }, t0 = performance.now(); const step = now => { const p = Math.min(1, (now - t0) / 220), e2 = 1 - Math.pow(1 - p, 3); f.dx = from.dx + (to.dx - from.dx) * e2; f.dy = from.dy + (to.dy - from.dy) * e2; f.s = from.s + (to.s - from.s) * e2; draw(); if (p < 1) requestAnimationFrame(step); else Object.assign(f, to); }; requestAnimationFrame(step); } };
@@ -2217,5 +1714,4 @@ else if (G.recv) {
   setTimeout(() => { if (S.key === 'launch') show('welcome'); }, 1400);
 }
 // for the automated checks
-window.__wk2 = WALK2;
-window.__ui = { winView, arShow, makeCoverCard, show, S, words, arShow, sizeSheet, nameSheet, toast, WALK };
+window.__ui = { show, S, words, toast, CP, cardPic, WALK2 };

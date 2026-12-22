@@ -1,4 +1,5 @@
-// Trial ?try=23 (T05): the recipient's own film of the moment. This file is only ever loaded after "Yes, film it for me".
+// The recipient's own film of the moment. This file is only ever loaded after "Yes, film it for me", or when they ask for a video of
+// the card on a plain colour (ui/share23.js).
 // One canvas per frame: the camera picture, the dark layer, the 3D card and the handwritten note. Its sound is the message's own
 // sound, handed over by the engine. There is no microphone anywhere in here, and nothing leaves the phone: the film is held in
 // memory and dropped when the card closes. If anything goes wrong it just stops; the card carries on and nobody sees an error.

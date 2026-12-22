@@ -3640,7 +3640,9 @@ const APP_URL = location.origin + location.pathname;
 const API = (p, o) => fetch(CUTOUT_SERVER + p, o).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'server ' + r.status); return j; });
 const esc = t => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const whoName = () => $('who').value.trim() || (G.card && G.card.who) || '';
-const cardBody = () => ({ occ: st.occ, who: $('who').value.trim(), from: $('fname').value.trim(), frame: (st.fr || '') + (st.framing ? `|${Math.round(st.framing.dx * 100)},${Math.round(st.framing.dy * 100)},${Math.round(st.framing.s * 100)}` : ''), gift: st.gift, note: $('gnote').value.trim(), phone: $('fphone').value.trim(), call: $('fcall').value.trim(), amt: st.amt });
+// frame: how the sender sits in the card (move and zoom). call: the front's words when they changed them, as 'front:…' (the server
+// has no field of its own for them yet)
+const cardBody = () => ({ occ: st.occ, who: $('who').value.trim(), from: $('fname').value.trim(), frame: (st.framing ? `|${Math.round(st.framing.dx * 100)},${Math.round(st.framing.dy * 100)},${Math.round(st.framing.s * 100)}` : ''), gift: st.gift, note: $('gnote').value.trim(), phone: $('fphone').value.trim(), call: st.words ? 'front:' + st.words : '', amt: st.amt });
 const myPart = () => ({ name: $('fname').value.trim(), job: bg.id, height: st.height, tin: trim.tin, tout: trim.tout, dur: video ? video.dur : trim.tout, ...(st.lit ? { lit: st.lit } : {}) });
 let grpPoll = 0, grpTok = 0;
 
@@ -3948,7 +3950,7 @@ async function startJoin() {
   go('s-join'); $('dJoin').innerHTML = dSvg(DOTX.wave); $('jGo').disabled = true; $('jGo').textContent = 'Opening it…';
   try {
     const g = await API('/group/' + G.join); G.card = g; G.parts = g.parts;
-    if (g.occ && OCC[g.occ]) st.occ = g.occ; $('who').value = g.who || ''; if (g.frame) st.fr = String(g.frame).split('|')[0]; st.gift = 'none';
+    if (g.occ && OCC[g.occ]) st.occ = g.occ; $('who').value = g.who || ''; st.gift = 'none';
     const from = g.from || 'Someone', who = g.who;
     fstop($('jT'), who ? `Join in for ${who}` : `Join in`);
     $('jS').textContent = `Record a short ${(FILM_W[st.occ] || '').trim() || ''} message${who ? ' for ' + who : ''}. You’ll all stand together in ${who ? who + '’s' : 'their'} room and take turns.`.replace('  ', ' ');
@@ -4013,8 +4015,8 @@ async function startRecv() {
   oo.disabled = true; oo.textContent = 'Getting it ready…';
   try {
     const g = await API('/group/' + G.recv); G.card = g;
-    if (g.occ && OCC[g.occ]) st.occ = g.occ; $('who').value = g.who || ''; $('fname').value = g.from || ''; $('fphone').value = g.phone || ''; $('fcall').value = g.call || '';
-    st.gift = g.gift && GIFTS[g.gift] ? g.gift : 'none'; if (Number.isInteger(+g.amt) && +g.amt >= 5 && +g.amt <= 100) st.amt = +g.amt; $('gnote').value = g.note || ''; { const [f0, fz] = String(g.frame || '').split('|'); st.fr = /^(plain|blossom|sunny|sky)$/.test(f0) ? f0 : 'blossom'; const n = (fz || '').split(',').map(Number); st.framing = n.length === 3 && n.every(isFinite) && n[2] >= 80 && n[2] <= 200 ? { dx: n[0] / 100, dy: n[1] / 100, s: n[2] / 100 } : null; }
+    if (g.occ && OCC[g.occ]) st.occ = g.occ; $('who').value = g.who || ''; $('fname').value = g.from || ''; $('fphone').value = g.phone || ''; st.words = /^front:/.test(g.call || '') ? g.call.slice(6, 86) : '';
+    st.gift = g.gift && GIFTS[g.gift] ? g.gift : 'none'; if (Number.isInteger(+g.amt) && +g.amt >= 5 && +g.amt <= 100) st.amt = +g.amt; $('gnote').value = g.note || ''; { const fz = String(g.frame || '').split('|')[1]; const n = (fz || '').split(',').map(Number); st.framing = n.length === 3 && n.every(isFinite) && n[2] >= 80 && n[2] <= 200 ? { dx: n[0] / 100, dy: n[1] / 100, s: n[2] / 100 } : null; }
     coverURL = g.cover || '';
     G.parts = g.parts; const done = g.parts.filter(p => p.status === 'done' && p.url);
     if (!done.length) throw new Error('not ready');
