@@ -2,19 +2,24 @@
 // (ui/screens.js, made by ui/gen/build.py). This file only puts in the real names, numbers
 // and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out, sizing, AR and sending. Nothing from the old prototype's screens is shown.
-import { SCREENS } from './screens.js?v=178';
-import { WALK, FR } from './walk.js?v=178';
-import { WALK2 } from './walk2.js?v=178';
-import { openStage } from './stage.js?v=178';
+import { SCREENS } from './screens.js?v=179';
+import { WALK, FR } from './walk.js?v=179';
+import { WALK2 } from './walk2.js?v=179';
+import { openStage } from './stage.js?v=179';
+import { PHOTOS_HTML, wirePhotos } from './photos23.js?v=179';
 import { SAY } from '../place.js?v=95';
 
-const VER = 'v178';
+const VER = 'v179';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
 const T = el => (el.textContent || '').replace(/\s+/g, ' ').trim();
 const buzz = (p = 8) => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
 const QS = new URLSearchParams(location.search);
+// Trial ?try=23 (T05, 22 Dec): the new card, photos and filming, on its own link. Without it nothing changes.
+// (Not ?card=23: ?card= already carries the id of a real dottio.)
+const TRY23 = QS.get('try') === '23';
+if (TRY23) WALK2.photos23 = PHOTOS_HTML;
 const FREE = (() => { try { return !!localStorage.getItem('arcard-free'); } catch { return false; } })();
 const android = /[?&]os=android/i.test(location.search) ? true : /[?&]os=ios/i.test(location.search) ? false : /Android/i.test(navigator.userAgent);   // ?os=android or ?os=ios to preview the other platform
 
@@ -823,7 +828,7 @@ WIRE.review = r => {
     on(r, tb, () => openEdit());
     if (S.trimmed && S.trimNote) tb.remove();
   }
-  on(r, 'Love it, use this', () => { stopRevVideo(); show('saved'); });
+  on(r, 'Love it, use this', () => { stopRevVideo(); show(TRY23 ? 'photos23' : 'saved'); });
   setTimeout(reviewNote, 0);
 };
 UI.trimDone = () => {
@@ -862,8 +867,9 @@ function preview() {
   if (!E().ready) { S.waitPreview = true; toast('Getting it ready. One moment…', 4000); return; }
   S.mode = 'preview'; S.back = 'ready'; stopRevVideo(); E().preview();
 }
+WIRE.photos23 = r => wirePhotos(r, { list: S.photos || (S.photos = []), back: () => show('review'), next: () => show('saved'), toast, buzz });
 WIRE.saved = r => {
-  on(r, 'Back', () => show('review'));
+  on(r, 'Back', () => show(TRY23 ? 'photos23' : 'review'));
   on(r, 'Next: pick a treat', () => show('gift'));
   on(r, 'Just the message this time', () => { E().st.gift = 'none'; toFrame(); });
 };
@@ -1166,7 +1172,7 @@ function sentBase(r) {
   const paid = txtHas(r, 'Paid £'); if (paid) paid.textContent = S.lastFree ? (w.has ? `Paid ${money(w.amtN)} with ${android ? 'Google Pay' : 'Apple Pay'}. Your stamp card paid the fee.` : 'Sent free with your stamp card.') : `Paid ${money((w.has ? w.amtN : 0) + e.GIFT_FEE)} with ${android ? 'Google Pay' : 'Apple Pay'}. Receipt sent to your email.`;
 };
 function newSend(who, occ) {
-  const e = E(); S.takes = 0; S.prep = 'idle'; S.sent = false; S.head = null; S.noteSet = false; S.cover = ''; S.still = ''; S.fr = 'blossom'; e.st.fr = 'blossom'; $('gnote').value = '';
+  const e = E(); S.takes = 0; S.prep = 'idle'; S.sent = false; S.head = null; S.photos = []; S.noteSet = false; S.cover = ''; S.still = ''; S.fr = 'blossom'; e.st.fr = 'blossom'; $('gnote').value = '';
   e.st.gift = 'coffee'; e.st.amt = 10; S.nameTyped = !!who; $('who').value = who || ''; if (occ) { e.st.occ = occ; S.occSet = true; }
   show('who');
 }
@@ -1229,6 +1235,7 @@ up.onchange = () => { const f = up.files[0]; up.value = ''; if (f) UI.review(f, 
 // ---------- the preview of what Mum sees ----------
 WIRE.prevopen = r => {
   routeToggle(r);
+  if (TRY23) { S.mode = 'preview'; on(r, 'Open my message', () => show('rcam')); on(r, 'What’s dottio?', () => show('whatis')); return; }   // the sender sees the same question their person will
   on(r, 'Open my message', () => { try { const v = E().video; if (v && v.paused) { v.muted = false; const p = v.play(); if (p) p.then(() => v.pause()).catch(() => {}); } } catch {} preview(); });
   on(r, 'What’s dottio?', () => show('whatis'));
 };
@@ -1271,7 +1278,8 @@ WIRE.landing = r => {
   on(r, 'What’s dottio?', () => show('whatis'));
 };
 WIRE.whatis = r => {
-  qa(r, 'button').filter(b => T(b) === 'Open my message').forEach(b => on(r, b, () => S.mode === 'preview' ? preview() : show('rcam')));
+  if (TRY23) { const n = txt(r, 'Your camera is never recorded'); if (n) n.textContent = 'You choose if we film it'; }
+  qa(r, 'button').filter(b => T(b) === 'Open my message').forEach(b => on(r, b, () => S.mode === 'preview' && !TRY23 ? preview() : show('rcam')));
   // tapping outside the sheet goes back to the card
   const dim = qa(r, 'div').find(d => /rgba\(43, ?26, ?58, ?\.55\)/.test(d.getAttribute('style') || ''));
   if (dim) { dim.style.cursor = 'pointer'; dim.onclick = () => { const b = S.whatBack; S.whatBack = ''; show(b || (S.mode === 'preview' ? 'prevopen' : 'landing')); }; }
@@ -1279,15 +1287,43 @@ WIRE.whatis = r => {
 WIRE.rcam = r => {
   // the card under the pop-up is only a picture now
   qa(r, 'button, a').forEach(b => { if (!b.closest('.wPop')) { b.style.pointerEvents = 'none'; b.tabIndex = -1; } });
+  if (TRY23) { ask23(r); return; }
   on(r, 'Sounds good', () => recvStage(true));
   on(r, 'No camera? Watch on a backdrop', () => recvStage(false));
 };
+// the trial's camera pop-up (keep-video-photos-v1, screen 2): one question, nothing chosen in advance. No = no filming code is even loaded
+function ask23(r) {
+  const pop = r.querySelector('.wPop'); if (!pop) return; const W23 = "width:100%;height:56px;border:none;border-radius:28px;color:#2B1A3A;font:700 17px 'DM Sans',system-ui,sans-serif;flex:none;";
+  const img = pop.querySelector('img'), h = pop.querySelector('h1'), p = pop.querySelector('p'); pop.style.padding = '24px 22px 14px'; pop.style.left = pop.style.right = '26px'; pop.style.top = '140px';
+  p.textContent = `Your camera puts ${words().M} in your room. Shall we film it, so you can keep it?`; p.style.fontSize = '16px';
+  [...pop.children].forEach(n => { if (n !== img && n !== h && n !== p) n.remove(); });
+  pop.insertAdjacentHTML('beforeend', `<div style="width:100%;display:flex;flex-direction:column;gap:10px;margin-top:4px"><button type="button" style="${W23}background:#FDB52F">Yes, film it for me</button><button type="button" style="${W23}background:#fff;box-shadow:inset 0 0 0 1.5px #E6E1EA">No, just let me watch</button></div><p style="margin:2px 0 0;font-size:14px;line-height:1.45;color:#5E5268">It films your room, never your face or voice. It stays on your phone unless you share it.</p><a href="#" style="color:#2B1A3A;font-weight:700;font-size:15px;text-decoration:underline;text-underline-offset:3px;padding:6px">No camera? Watch on a backdrop</a>`);
+  const go = (cam, film) => { S.film23 = film; S.cam23 = cam; import('./stage23.js?v=179').catch(() => {}); if (S.mode === 'preview') { try { const v = E().video; if (v && v.paused) { v.muted = false; const p1 = v.play(); if (p1) p1.then(() => v.pause()).catch(() => {}); } } catch {} preview(); } else recvStage(cam); };
+  on(r, 'Yes, film it for me', () => go(true, true));
+  on(r, 'No, just let me watch', () => go(true, false));
+  on(r, 'No camera? Watch on a backdrop', () => go(false, false));
+}
+function stage23(stream) {
+  const e = E(), w = words(), full = (S.head || `${w.head}, ${w.W}`).trim().replace(/[.]+$/, ''), cut = full.lastIndexOf(', ');
+  import('./stage23.js?v=179').then(m => m.openStage23({
+    E: e, w, stream, mode: S.mode === 'preview' ? 'preview' : 'recv', film: !!(S.film23 && stream), photos: S.photos || [], buzz, android,
+    head: { o: cut > 0 ? full.slice(0, cut) : full, n: cut > 0 ? full.slice(cut + 2) : '' }, giftIcon: GIMG(w.g), giftLine: e.GIFT_FOR[w.g] || 'To spend on ' + w.gw[0], code: e.giftCode, useBy: useBy(false),
+    thank: async k => { const t = k === 'love' ? `Love it ${w.M}! Thank you x` : `Thank you ${w.M}! I loved my dottio x`; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); } return true; } catch { return false; } },
+    onExit: why => {
+      const pv = S.mode === 'preview';
+      if (why === 'fail') { toast('This phone couldn’t play it here. Try again.', 3500); show(pv ? 'ready' : 'landing'); return; }
+      if (why === 'back') { newSend(w.me, 'thanks'); return; }
+      if (pv) { S.mode = 'send'; show('ready'); return; }
+      show('landing');
+    },
+  })).catch(err => { console.warn('stage23', err); if (stream) stream.getTracks().forEach(t => t.stop()); toast('This phone couldn’t play it here. Try again.', 3500); show(S.mode === 'preview' ? 'ready' : 'landing'); });
+}
 let lastCam = true;
 // open the stage. The tap that got us here unlocks sound, and (iPhone) asks for motion in the same go, for the tilt
 // trial routes for Mum's moment (design thread, 21 Dec): ?route=A, B or C, or the test toggle on Mum's arrival; none = today's stage
 function routeNow() { const q = (QS.get('route') || '').toUpperCase(); if (q === 'A' || q === 'B' || q === 'C' || q === 'D' || q === 'D1') return q; if (q === 'T' || q === 'NONE') return ''; try { const r = localStorage.getItem('dt-route'); return r === 'A' || r === 'B' || r === 'C' || r === 'D' || r === 'D1' ? r : ''; } catch { return ''; } }
 function routeToggle(r) {
-  if (!FREE) return; const cur = routeNow(), bar = document.createElement('div');
+  if (!FREE || TRY23) return; const cur = routeNow(), bar = document.createElement('div');
   bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Try a route for this screen (test build)');
   bar.style.cssText = 'position:absolute;left:0;right:0;top:12px;display:flex;justify-content:center;gap:8px;z-index:60';
   [['', 'Today'], ['A', 'Try A'], ['B', 'Try B'], ['C', 'Try C'], ['D', 'Try D']].forEach(([v, t]) => {
@@ -1308,6 +1344,7 @@ function recvStage(cam, mode = S.mode === 'preview' ? 'preview' : 'recv') {
     lastCam = !!stream;
     if (!e.win.can) { if (stream) stream.getTracks().forEach(t => t.stop()); toast('Still getting it ready. Try again in a moment.', 3000); return; }
     stage.hidden = true; arStop(); $('ov').style.display = 'none'; barColour('#2B1A3A');
+    if (TRY23) { stage23(stream); return; }
     const w = words();
     openStage({
       E: e, w, fr: frOf(S.fr), mode, cam: !!stream, stream, buzz, toast, android, route: routeNow(),
@@ -1325,7 +1362,7 @@ function recvStage(cam, mode = S.mode === 'preview' ? 'preview' : 'recv') {
     });
   })();
 }
-UI.recvOpen = () => { S.recvLoading = false; if (S.key === 'landing' && S.mode !== 'preview') show('landing'); if (S.mode === 'preview') { recvStage(true, 'preview'); return; } /* the sender's preview: the sender's own camera, like Mum's (the walkthrough's room photo is only a stand-in) */ S.fr = E().st.fr || 'blossom'; saveGot(); if (S.key === 'desktop') return; show('landing'); };
+UI.recvOpen = () => { S.recvLoading = false; if (S.key === 'landing' && S.mode !== 'preview') show('landing'); if (S.mode === 'preview') { recvStage(TRY23 ? S.cam23 !== false : true, 'preview'); return; } /* the sender's preview: the sender's own camera, like Mum's (the walkthrough's room photo is only a stand-in) */ S.fr = E().st.fr || 'blossom'; saveGot(); if (S.key === 'desktop') return; show('landing'); };
 UI.noAR = () => { recvStage(lastCam); };
 UI.noSpace = () => { recvStage(lastCam); };
 UI.arEnded = () => { winKill(); arStop(); if (S.watchNext) { S.watchNext = false; watch(); return; } if (S.mode === 'preview') { show('prevend'); return; } show('landing'); };

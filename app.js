@@ -2804,10 +2804,18 @@ async function startWindow(o) {
   // draw the person taller than the window, so the head can break out over the frame's top edge)
   const hk = o.headK > 0 && o.headK < 0.6 ? o.headK : 0;
   const top = hk ? (h - hk * bot) / (1 - hk) : h * 1.07;
+  let topW = top;
   camera.fov = fov; camera.aspect = W / H; camera.near = 0.05; camera.updateProjectionMatrix();
   // the sender's own framing (Edit video, Framing): zoom about the middle, then move the picture
-  const fz = st.framing || { dx: 0, dy: 0, s: 1 }, V = (top - bot) / fz.s;
-  const d = V / 2 / Math.tan(fov / 2 * Math.PI / 180), cy = (top + bot) / 2 + fz.dy * V, cx = -fz.dx * V * (W / H);
+  // o.fillSides (trial 23): someone filmed close, whose shoulders run off both sides of the video, is brought in until the
+  // video's edges meet the edges of the picture, so there is never a straight cut down an arm in the middle of the card
+  let bt = bot, mx = 0;
+  if (o.fillSides && cutOff && stats.wid > 0.93) {
+    const want = personPivot.userData.W * (H / W), V0 = top - bot, V1 = Math.max(V0 * 0.6, Math.min(V0, want));
+    if (V1 < V0 - 0.001) { const tp = h + (hk || 0.066) * V1; bt = tp - V1; mx = person.position.x; topW = tp; }
+  }
+  const fz = st.framing || { dx: 0, dy: 0, s: 1 }, V = (topW - bt) / fz.s;
+  const d = V / 2 / Math.tan(fov / 2 * Math.PI / 180), cy = (topW + bt) / 2 + fz.dy * V, cx = mx - fz.dx * V * (W / H);
   camera.position.set(cx, cy, d); camera.lookAt(cx, cy, 0);
   try { audioCtx = audioCtx || new AudioContext(); audioCtx.resume(); } catch {}
   placed = true; giftOpen = false;
@@ -3309,7 +3317,7 @@ function spatialTick(xc) {
     try {
       const src = mediaSrc.get(video);
       if (src && !spatial.direct) {
-        src.disconnect(); const lv = audioCtx.createGain(); lv.gain.value = voiceLv; spatial.lv = lv; src.connect(lv); lv.connect(audioCtx.destination);
+        src.disconnect(); const lv = audioCtx.createGain(); lv.gain.value = voiceLv; spatial.lv = lv; src.connect(lv); lv.connect(audioCtx.destination); if (WIN.dest) src.connect(WIN.dest);
         spatial.direct = true; spatial.ok = false;
       }
     } catch (e) { try { mediaSrc.get(video).connect(audioCtx.destination); } catch {} }
@@ -4034,7 +4042,19 @@ window.ENG = {
   open() { openEnvelope(); },
   watch() { $('oWatch').click(); },
   exitAR() { if (session) session.end(); },
-  win: { start: startWindow, get canvas() { return WIN.on ? renderer.domElement : null; }, stop: stopWindow, get on() { return WIN.on; }, get can() { return !G.on && !!video; }, thanks() { stopWindow(); showThanks(); }, setMuted(m) { WIN.auto = false; userMuted = m; if (video) video.muted = m; return m; }, get muted() { return userMuted || WIN.auto; }, unlock() { if (!WIN.on) return; try { audioCtx && audioCtx.resume(); } catch {} WIN.auto = false; if (video) { video.muted = userMuted; if (video.paused && phase === 'msg' && !WIN.hold) video.play().catch(() => {}); } return { muted: userMuted, ctx: audioCtx && audioCtx.state }; }, wake() { if (!WIN.on) return; try { audioCtx && audioCtx.resume(); } catch {} WIN.auto = false; if (video) video.muted = userMuted || !!WIN.hold; }, hush(on) { WIN.hold = !!on; if (on && video) { video.pause(); video.muted = true; } else if (video) video.muted = userMuted; }, replay() { if (!WIN.on) return; WIN.hold = false; phase = 'msg'; try { audioCtx && audioCtx.resume(); } catch {} video.muted = userMuted; video.currentTime = trim.tin; video.play().catch(() => { video.muted = true; WIN.auto = true; video.play().catch(() => {}); }); } },
+  win: {
+    // trial 23. rewind: back to the first picture, silent and still. filmSound: the message's own sound as a stream for the
+    // saved video (never the microphone); filmSound(false) lets it go again
+    rewind() { if (!WIN.on || !video) return; WIN.hold = true; phase = 'msg'; video.pause(); video.muted = true; video.currentTime = trim.tin; },
+    filmSound(on) {
+      let src = video && mediaSrc.get(video);
+      if (on === false) { if (WIN.dest && src) { try { src.disconnect(WIN.dest); } catch {} } WIN.dest = null; return null; }
+      if (!WIN.on || !audioCtx || !video) return null;
+      if (!src) { src = audioCtx.createMediaElementSource(video); src.connect(audioCtx.destination); mediaSrc.set(video, src); }
+      if (!WIN.dest) { WIN.dest = audioCtx.createMediaStreamDestination(); src.connect(WIN.dest); }
+      return WIN.dest.stream;
+    },
+    start: startWindow, get canvas() { return WIN.on ? renderer.domElement : null; }, stop: stopWindow, get on() { return WIN.on; }, get can() { return !G.on && !!video; }, thanks() { stopWindow(); showThanks(); }, setMuted(m) { WIN.auto = false; userMuted = m; if (video) video.muted = m; return m; }, get muted() { return userMuted || WIN.auto; }, unlock() { if (!WIN.on) return; try { audioCtx && audioCtx.resume(); } catch {} WIN.auto = false; if (video) { video.muted = userMuted; if (video.paused && phase === 'msg' && !WIN.hold) video.play().catch(() => {}); } return { muted: userMuted, ctx: audioCtx && audioCtx.state }; }, wake() { if (!WIN.on) return; try { audioCtx && audioCtx.resume(); } catch {} WIN.auto = false; if (video) video.muted = userMuted || !!WIN.hold; }, hush(on) { WIN.hold = !!on; if (on && video) { video.pause(); video.muted = true; } else if (video) video.muted = userMuted; }, replay() { if (!WIN.on) return; WIN.hold = false; phase = 'msg'; try { audioCtx && audioCtx.resume(); } catch {} video.muted = userMuted; video.currentTime = trim.tin; video.play().catch(() => { video.muted = true; WIN.auto = true; video.play().catch(() => {}); }); } },
   winGift,
   fallToWindow() { if (!session) return false; WINNEXT = true; session.end(); return true; },
   pause() { if (!video) return; if (video.paused) video.play().catch(() => {}); else video.pause(); },
