@@ -112,6 +112,9 @@ function frameAt(sh,s,off){const y=sh.P[s*2],z=sh.P[s*2+1],ny=sh.Nn[s*2],nz=sh.N
 
 // ---------- scene ----------
 function greyPaper(P){const cv=document.createElement('canvas');cv.width=P.width;cv.height=P.height;const c=cv.getContext('2d');c.drawImage(P,0,0);const d=c.getImageData(0,0,cv.width,cv.height),a=d.data;for(let i=0;i<a.length;i+=4){const l=Math.min(255,(a[i]*.3+a[i+1]*.59+a[i+2]*.11)*1.03);a[i]=a[i+1]=a[i+2]=l}c.putImageData(d,0,0);return cv}
+// a soft white shape without canvas filters (iPhones may not have them): the shape is drawn off the side and only its own shadow lands
+// in the picture. A shadow of 2 x r is the same blur as filter: blur(r)
+const OFF=4000;function blurred(g,r,draw){g.save();g.fillStyle='#fff';g.shadowColor='#fff';g.shadowBlur=r*2;g.shadowOffsetX=OFF;draw();g.restore()}
 function makeStage(canvas){
  const ren=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
  ren.outputColorSpace=THREE.SRGBColorSpace;
@@ -127,7 +130,7 @@ function makeStage(canvas){
  const rig=new THREE.Group();scene.add(rig);           // whole card: tilt + arrival
  const B=new THREE.Group();rig.add(B);                  // frame B (window side +z)
  B.position.y=158;
- const shc=document.createElement('canvas');shc.width=230;shc.height=236;{const g=shc.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,230,236);g.filter='blur(15px)';g.fillStyle='#fff';g.fillRect(40,40,150,158)}
+ const shc=document.createElement('canvas');shc.width=230;shc.height=236;{const g=shc.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,230,236);blurred(g,15,()=>g.fillRect(40-OFF,40,150,158))}
  const air=new THREE.Mesh(new THREE.PlaneGeometry(460,472),new THREE.MeshBasicMaterial({color:0x1d1022,alphaMap:new THREE.CanvasTexture(shc),transparent:true,depthWrite:false,opacity:.3}));air.renderOrder=-5;scene.add(air);
  const lc=document.createElement('canvas');lc.width=256;lc.height=128;{const g=lc.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,256,128);g.setTransform(1,0,0,.5,0,0);const q=g.createRadialGradient(128,128,0,128,128,126);q.addColorStop(0,'#fff');q.addColorStop(.35,'#a8a8a8');q.addColorStop(.7,'#2c2c2c');q.addColorStop(1,'#000');g.fillStyle=q;g.fillRect(0,0,256,256)}
  const low=new THREE.Mesh(new THREE.PlaneGeometry(520,190),new THREE.MeshBasicMaterial({color:0x140a16,alphaMap:new THREE.CanvasTexture(lc),transparent:true,depthWrite:false,opacity:0}));low.renderOrder=-6;scene.add(low);
@@ -202,7 +205,8 @@ function printTex(ph,i){const k=9,cv=document.createElement('canvas');cv.width=P
  c.globalCompositeOperation='lighten';c.fillStyle='#231F2B';c.fillRect(5,6,74,74);c.globalCompositeOperation='soft-light';c.fillStyle='rgba(255,214,160,.28)';c.fillRect(5,6,74,74);c.globalCompositeOperation='source-over';
  c.strokeStyle='rgba(60,45,40,.22)';c.lineWidth=.35;c.strokeRect(5,6,74,74);
  c.save();c.translate(PW/2,93.2);c.rotate([-.02,.012,-.012,.018][i]);c.fillStyle='#2F2B45';c.textAlign='center';let f=11.5;do{c.font=`500 ${f}px 'Caveat'`;f-=.25}while(c.measureText(ph.cap||'').width>75&&f>4);c.fillText(ph.cap||'',0,0);c.restore();return cv}
-const SHT={};function softCard(w,h,blur){const k=w+'x'+h;if(!SHT[k]){const m=blur*2,c=document.createElement('canvas'),q=2;c.width=(w+m*2)*q;c.height=(h+m*2)*q;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);g.filter=`blur(${blur*q*.55}px)`;g.fillStyle='#fff';g.beginPath();g.roundRect(m*q,m*q,w*q,h*q,4*q);g.fill();SHT[k]=new THREE.CanvasTexture(c)}
+const SHT={};
+function softCard(w,h,blur){const k=w+'x'+h;if(!SHT[k]){const m=blur*2,c=document.createElement('canvas'),q=2;c.width=(w+m*2)*q;c.height=(h+m*2)*q;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);blurred(g,blur*q*.55,()=>{g.beginPath();g.roundRect(m*q-OFF,m*q,w*q,h*q,4*q);g.fill()});SHT[k]=new THREE.CanvasTexture(c)}
  return new THREE.Mesh(new THREE.PlaneGeometry(w+blur*4,h+blur*4),new THREE.MeshBasicMaterial({color:0x2a1020,alphaMap:SHT[k],transparent:true,depthWrite:false,opacity:0}))}
 function makePrint(ph,i,tex){const G=new THREE.Group(),bend=(g,o)=>{const p=g.attributes.position;for(let k=0;k<p.count;k++){const x=p.getX(k)/42,y=p.getY(k)/51;p.setZ(k,o+1.5*x*x+1.1*y*y*(y>0?1:.4))}g.computeVertexNormals();return g};
  const front=new THREE.Mesh(bend(new THREE.PlaneGeometry(PW,PH,10,12),0),new THREE.MeshStandardMaterial({map:tex(printTex(ph,i)),alphaTest:.05,transparent:true,roughness:.42}));
