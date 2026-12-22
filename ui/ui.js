@@ -1,12 +1,12 @@
 // dottio test app: every page is a page of the walkthrough, copied as is (ui/walk2.js, made by ui/gen/walk.py). This file only
 // puts in the real names, numbers and video, and wires the buttons to the engine in app.js (window.ENG): camera, recording,
 // cut-out and sending. The card itself, everywhere, is ui/card23.js: live on the stage (stage23.js), as pictures (cardpics.js).
-import { WALK2 } from './walk2.js?v=180';
-import { wirePhotos } from './photos23.js?v=180';
-import { cardPics, cardView, frontAt } from './cardpics.js?v=180';
-import { coloursFor, envTones } from './palette23.js?v=180';
+import { WALK2 } from './walk2.js?v=181';
+import { wirePhotos } from './photos23.js?v=181';
+import { cardPics, cardView, frontAt } from './cardpics.js?v=181';
+import { coloursFor, envTones } from './palette23.js?v=181';
 
-const VER = 'v180';
+const VER = 'v181';
 const $ = id => document.getElementById(id);
 const E = () => window.ENG;
 const qa = (r, s) => [...r.querySelectorAll(s)];
@@ -243,13 +243,6 @@ function fill(root) {
   qa(root, 'span,div').forEach(x => { if (x.childElementCount === 0 && x.textContent === 'S') x.textContent = (w.M[0] || 'S').toUpperCase(); });
   qa(root, 'img[src*="dottio-gift-"]').forEach(i => { if (!i.closest('button')) i.src = GIMG(w.g); });
 }
-// the walkthrough's stand-in: wherever it sits behind the sender's own video, show the sender's real picture instead
-function photos(root) {
-  if (/^(retakecap|e_retake1)$/.test(S.key)) qa(root, 'img[src*="room_portrait"]').forEach(i => {
-    if (S.still) { i.src = S.still; i.style.objectFit = 'cover'; i.style.objectPosition = '50% 30%'; i.style.visibility = ''; } else i.style.visibility = 'hidden';
-  });
-}
-
 // ---------- state ----------
 const S = { key: '', mode: 'send', still: '', dur: 0, blob: null, mirror: false, prep: 'idle', prepErr: '', afterName: null, sent: false };
 window.UI = {};
@@ -258,12 +251,11 @@ function show(key) {
   document.body.classList.add('uiup');
   stopRevVideo(); clearTimeout(S.savedT);
   const fresh = key !== S.key; S.key = key; stage.hidden = false; if (fresh) stage.scrollTop = 0;   // every page starts at its top
-  const draw = key === 'review' && S.takes >= 3 ? 'retakecap' : key === 'review' && S.takes === 2 ? 'e_retake1' : key === 'ready' && !words().has && WALK2.ready0 ? 'ready0' : key === 'home' ? (sentList().length ? (ST.n ? 'ly3_home' : 'home') : 'home0') : key === 'stamps' ? stampKey() : key === 'received' && !gotList().length ? 'received0'
+  const draw = key === 'ready' && !words().has && WALK2.ready0 ? 'ready0' : key === 'home' ? (sentList().length ? (ST.n ? 'ly3_home' : 'home') : 'home0') : key === 'stamps' ? stampKey() : key === 'received' && !gotList().length ? 'received0'
     : key === 'sentdone' ? (askNotify() ? (S.notifyAskedThis = true, 'notify') : ST.n > 1 ? 'ly3_sent' : 'sentdone') : key === 'pay' && ST.free > 0 ? (words().has ? 'ly3_pay' : 'lyh_free') : android && key === 'signin' ? 'a_signin' : android && key === 'pay' ? 'a_pay' : key;
   const root = mount(stage, draw);
   measureText(root);
   fill(root);
-  photos(root);
   stdPic(root); paintCards(root);
   fitText(root); fitPage(root); motion(root);
   stage.style.background = getComputedStyle(root).backgroundColor; barColour(stage.style.background);
@@ -465,7 +457,6 @@ WIRE.who = r => {
   on(r, 'Let’s record your message', () => {
     if (!inp.value.trim()) { flagName(); return; }
     $('who').value = inp.value.trim();
-    if (S.takes >= 3 && S.blob) { show('review'); return; }   // all retakes used: back to the keeper
     show('perm');   // the light pop-up every time, as drawn
   });
   on(r, 'Upload a video instead', () => { $('who').value = inp.value.trim(); $('uipick').click(); });
@@ -740,7 +731,7 @@ function grabStill(url, mirror) {
     const c = document.createElement('canvas'), k = Math.min(1, 640 / v.videoHeight); c.width = v.videoWidth * k; c.height = v.videoHeight * k;
     const x = c.getContext('2d'); if (mirror) { x.translate(c.width, 0); x.scale(-1, 1); } x.drawImage(v, 0, 0, c.width, c.height);
     S.still = c.toDataURL('image/jpeg', 0.85); if (!S.dur && isFinite(v.duration)) S.dur = v.duration;
-    const r = stage.querySelector('[data-key]'); if (r) { stdPic(r); photos(r); }
+    const r = stage.querySelector('[data-key]'); if (r) { stdPic(r); }
   };
 }
 WIRE.review = r => {
@@ -768,8 +759,8 @@ WIRE.review = r => {
     v.onloadedmetadata = () => { if (dur && isFinite(v.duration)) dur.textContent = mmss(v.duration); };
     play(); sync();
   } else if (again) again.style.visibility = 'hidden';
-  const retake = () => { S.takes = (S.takes || 0) + 1; openCamera(); };
-  on(r, 'Back', () => { if (S.backTo === 'ready') { S.backTo = ''; show('ready'); } else if (S.takes >= 3) show('who'); else retake(); });
+  const retake = () => openCamera();   // as many times as they like
+  on(r, 'Back', () => { if (S.backTo === 'ready') { S.backTo = ''; show('ready'); } else retake(); });
   on(r, 'Retake', retake);
   // nothing trimmed (yet): a plain Edit pill top right, the same dark round style as Back (Sam, v117)
   const bk = el(r, 'Back');
@@ -1029,7 +1020,7 @@ WIRE.ready = r => {
   const w = words(), e = E();
   readyFill(r);
   on(r, 'Back', () => show('frame'));
-  on(r, 'Preview it first', () => { e.startPaid(); show('prevopen'); });
+  on(r, 'Preview it first', () => { newPreview(); show('prevopen'); });
   const pay = el(r, 'Pay ');
   if (pay) { pay.lastChild.nodeValue = `Pay ${money((w.has ? w.amtN : 0) + e.GIFT_FEE)}`; on(r, pay, () => toPay()); }
   const FONT = "'DM Sans',system-ui,sans-serif", esc = t => String(t).replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
@@ -1093,9 +1084,10 @@ WIRE.pay = r => {
   if (!w.has) {
     ['Gift fee'].forEach(t => { const x = txt(r, t), row = x && x.parentElement; if (row) row.style.display = 'none'; });
     const g = txtHas(r, 'coffee for') || txtHas(r, 'for ' + w.W); const row = g && g.parentElement; if (row && /£/.test(row.textContent) && !/Total|Your dottio/.test(row.textContent)) row.style.display = 'none';
-    const t = txtHas(r, 'gift is bought'); if (t) t.textContent = 'One payment.';
+    const t = txtHas(r, 'gift is bought'); if (t) for (const n of t.childNodes) if (n.nodeType === 3) n.nodeValue = n.nodeValue.replace(/ [^.]* gift is bought straight away\./, '');
     const inFee = txt(r, 'In the gift fee'); if (inFee) inFee.textContent = money(E().PRICE);
   }
+  const terms = qa(r, 'u').find(x => T(x) === 'terms'); if (terms) { terms.setAttribute('role', 'button'); terms.tabIndex = 0; terms.style.cursor = 'pointer'; terms.onclick = () => toast('The full terms come with the real app.'); }
   const pay = qa(r, 'button').filter(b => /^Pay with/.test(T(b))).pop();
   if (pay && android) pay.innerHTML = 'Pay with Google Pay';
   const card = txtHas(r, 'Apple Pay, Visa'); if (card && android) card.textContent = card.textContent.replace('Apple Pay', 'Google Pay');
@@ -1136,7 +1128,7 @@ UI.sent = () => {
   S.notifyAskedThis = false; const first = !S.sent; if (first) saveSent(); S.sent = true; S.sentAt = Date.now();
   if (S.key !== 'sent') { show('sentdone'); return; }   // shared again from the Sent page: nothing to replay
   const e = E(), w = words();
-  const go = () => import('./sendoff.js?v=180').then(m => m.sendOff({ E: e, w, occ: e.st.occ, head: headOf(), raw: personRaw(), inside: !headOut(), photos: S.photos || [], giftIcon: w.has ? GIMG(w.g) : '', giftLine: e.GIFT_FOR[w.g] || 'To spend on ' + w.gw[0], cover: () => { stage.hidden = true; }, buzz })).catch(err => console.warn('send-off', err)).then(() => { barColour('#FFFCF8'); show('sentdone'); });
+  const go = () => import('./sendoff.js?v=181').then(m => m.sendOff({ E: e, w, occ: e.st.occ, head: headOf(), raw: personRaw(), inside: !headOut(), photos: S.photos || [], giftIcon: w.has ? GIMG(w.g) : '', giftLine: e.GIFT_FOR[w.g] || 'To spend on ' + w.gw[0], cover: () => { stage.hidden = true; }, buzz })).catch(err => console.warn('send-off', err)).then(() => { barColour('#FFFCF8'); show('sentdone'); });
   // WhatsApp opens over this page: the send-off waits until they are back
   if (!document.hidden && document.hasFocus()) { setTimeout(() => { if (!document.hidden) go(); else back(); }, 350); } else back();
   function back() { let done = false; const f = () => { if (done || document.hidden) return; done = true; document.removeEventListener('visibilitychange', f); removeEventListener('focus', f); setTimeout(go, 250); }; document.addEventListener('visibilitychange', f); addEventListener('focus', f); setTimeout(f, 4000); }
@@ -1152,7 +1144,7 @@ function sentBase(r) {
   const paid = txtHas(r, 'Paid £'); if (paid) paid.textContent = S.lastFree ? (w.has ? `Paid ${money(w.amtN)} with ${android ? 'Google Pay' : 'Apple Pay'}. Your stamp card paid the fee.` : 'Sent free with your stamp card.') : `Paid ${money((w.has ? w.amtN : 0) + e.GIFT_FEE)} with ${android ? 'Google Pay' : 'Apple Pay'}. Receipt sent to your email.`;
 };
 function newSend(who, occ) {
-  const e = E(); S.takes = 0; S.prep = 'idle'; S.sent = false; S.photos = []; S.noteSet = false; S.still = ''; S.std = ''; S.backTo = ''; e.st.words = ''; $('gnote').value = '';
+  const e = E(); S.full = 0; S.pvTake = ''; S.quick = false; S.prep = 'idle'; S.sent = false; S.photos = []; S.noteSet = false; S.still = ''; S.std = ''; S.backTo = ''; e.st.words = ''; $('gnote').value = '';
   e.st.gift = 'coffee'; e.st.amt = 10; S.nameTyped = !!who; $('who').value = who || ''; if (occ) { e.st.occ = occ; S.occSet = true; }
   show('who');
 }
@@ -1215,6 +1207,18 @@ up.onchange = () => { const f = up.files[0]; up.value = ''; if (f) UI.review(f, 
 // ---------- opening the card: the sender's preview (27 to 29) and the real thing (62 to 67) ----------
 // The closed card on these pages sits exactly where the live one will be, so opening it has no cut: the page melts away round it.
 const dimOf = r => r.querySelector('.wDimIn');
+// Each new take previewed in full costs a paid cut-out, so a dottio has three. After that a new take is previewed on the phone's own
+// cut-out, and the dark bar says so. The same take again never counts, and what they receive is always the full quality (Pay asks for it).
+const FULL_PREVIEWS = 3;
+function newPreview() {
+  if (S.pvTake !== S.url) { S.pvTake = S.url; S.quick = (S.full || 0) >= FULL_PREVIEWS; if (!S.quick) S.full = (S.full || 0) + 1; }
+  if (!S.quick) E().startPaid();
+}
+const theirs = () => words().who ? words().who + '’s' : 'their';
+function quickBar(b) {
+  if (!S.quick || !b) return; const [t, u] = qa(b, 'span').filter(x => !x.children.length && T(x)), y = theirs(), Y = y[0].toUpperCase() + y.slice(1);
+  if (t) t.textContent = `A quick preview of ${y} card`; if (u) u.textContent = `${Y} will be neater round the edges`;
+}
 function layCard(r) {
   const img = r.querySelector('img[data-was*="cc-front"]'); if (!img) return; const pv = S.mode === 'preview', H = r.clientHeight || fitOf().H, at = frontAt(390, H), wrap = img.parentElement.parentElement;
   r.insertBefore(img, wrap); wrap.remove(); Object.assign(img.style, { position: 'absolute', left: at.left + 'px', top: at.top + 'px', width: at.width + 'px', height: at.height + 'px' });
@@ -1222,9 +1226,9 @@ function layCard(r) {
   const logo = r.querySelector('svg[aria-label="dottio"]'), lb = logo && logo.parentElement; if (lb) { lb.style.top = Math.min(pv ? 112 : 54, at.top - 34) + 'px'; lb.classList.add('lcT'); }
   const btns = el(r, 'Open my card'); if (btns) btns.parentElement.classList.add('lcT');
   // the preview's own bar stays up all the way through
-  if (pv && S.key !== 'prevopen') { const h2 = document.createElement('div'); h2.innerHTML = WALK2.prevopen; const b = h2.querySelector('.wBanner'); b.style.animation = 'none'; b.dataset.key = 'prevopen'; fill(b); (dimOf(r) || r.lastElementChild).before(b); }
+  if (pv && S.key !== 'prevopen') { const h2 = document.createElement('div'); h2.innerHTML = WALK2.prevopen; const b = h2.querySelector('.wBanner'); b.style.animation = 'none'; b.dataset.key = 'prevopen'; fill(b); quickBar(b); (dimOf(r) || r.lastElementChild).before(b); }
 }
-WIRE.prevopen = r => { S.mode = 'preview'; S.film23 = false; layCard(r); cardPic(); on(r, 'Open my card', () => show('rcam')); on(r, 'What’s dottio?', () => show('whatis')); };
+WIRE.prevopen = r => { S.mode = 'preview'; S.film23 = false; layCard(r); quickBar(r.querySelector('.wBanner')); cardPic(); on(r, 'Open my card', () => show('rcam')); on(r, 'What’s dottio?', () => show('whatis')); };
 WIRE.landing = r => {
   layCard(r); const go = el(r, 'Open my card');
   if (S.recvLoading && go) { go.disabled = true; go.lastChild.nodeValue = S.recvMsg || 'Getting it ready…'; go.style.opacity = '.6'; }
@@ -1248,7 +1252,7 @@ WIRE.rcam = r => {
 };
 // this tap unlocks the sound, and on an iPhone asks for the motion sensor in the same go, for the tilt
 async function openCard(cam) {
-  const e = E(), stageJs = import('./stage23.js?v=180'); stageJs.catch(() => {});
+  const e = E(), stageJs = import('./stage23.js?v=181'); stageJs.catch(() => {});
   try { const v = e.video; if (v && v.paused) { v.muted = false; const p = v.play(); if (p) p.then(() => v.pause()).catch(() => {}); } } catch {}
   try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => {}); } catch {}
   if (S.prep === 'fail') { errSheet(S.prepErr); return; }
@@ -1269,7 +1273,7 @@ async function openCard(cam) {
   const w = words(), pv = S.mode === 'preview';
   try {
     (await stageJs).openStage23({
-      E: e, w, occ: e.st.occ, stream, mode: pv ? 'preview' : 'recv', film: !!(S.film23 && stream), photos: S.photos || [], buzz, android,
+      E: e, w, occ: e.st.occ, stream, mode: pv ? 'preview' : 'recv', quick: pv && S.quick, film: !!(S.film23 && stream), photos: S.photos || [], buzz, android,
       head: headOf(), inside: !headOut(), giftIcon: GIMG(w.g), giftLine: e.GIFT_FOR[w.g] || 'To spend on ' + w.gw[0], code: e.giftCode, useBy: useBy(false),
       // the live card is ready: the words on the page fade, then it takes its picture's place
       take: () => { clearTimeout(wait); qa(r, '.lcT').forEach(n => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards', easing: 'ease-out' })); return new Promise(ok => setTimeout(ok, 270)); },
@@ -1280,7 +1284,7 @@ async function openCard(cam) {
         if (!pv) { show('landing'); if (why === 'fail') toast('This phone couldn’t play it here. Try again.', 3500); return; }
         S.mode = 'send';
         if (why === 'send') { show('ready'); toPay(); return; }
-        if (why === 'again') { S.backTo = 'ready'; if (S.takes >= 3) show('review'); else { S.takes = (S.takes || 0) + 1; openCamera(); } return; }
+        if (why === 'again') { S.backTo = 'ready'; openCamera(); return; }
         show('ready'); if (why === 'fail') toast('This phone couldn’t play it here. Try again.', 3500);
       },
     });

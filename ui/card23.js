@@ -3,13 +3,13 @@
 // kept exactly as designed; the picture of the sender, the words, photos, gift and light all come in from outside
 // (ui/stage23.js). Nothing here is a stand-in.
 import * as THREE from './vendor3/three.module.js';
-import { coloursFor, envTones } from './palette23.js?v=180';
+import { coloursFor, envTones } from './palette23.js?v=181';
 
 const PAPERS = { flowers: 'ui/img/w/paper-b.jpg', snow: 'ui/img/w/paper-snow-b.jpg' };
 export async function loadAssets(occ, giftIcon) {
   const src = PAPERS[coloursFor(occ).paper];
   const [paper, LOGO, GLOGO, GICON] = await Promise.all([src ? img(src) : plainPaper(), img('ui/img/w/logo-wordmark.svg'), img('ui/img/w/logo-wordmark-reverse.svg'), giftIcon ? img(giftIcon) : null,
-    document.fonts.load("800 54px 'Bricolage Grotesque'"), document.fonts.load("600 14px 'DM Sans'"), document.fonts.load("500 38px 'Caveat'")]);
+    document.fonts.load("800 54px 'Bricolage Grotesque'"), document.fonts.load("600 14px 'DM Sans'"), document.fonts.load("400 38px 'Delicious Handrawn'")]);
   return { P: src ? greyPaper(paper) : paper, LOGO, GLOGO, GICON };
 }
 
@@ -205,7 +205,7 @@ function printTex(ph,i){const k=9,cv=document.createElement('canvas');cv.width=P
  // faded blacks and a warm cast, like a print that has lived in a drawer
  c.globalCompositeOperation='lighten';c.fillStyle='#231F2B';c.fillRect(5,6,74,74);c.globalCompositeOperation='soft-light';c.fillStyle='rgba(255,214,160,.28)';c.fillRect(5,6,74,74);c.globalCompositeOperation='source-over';
  c.strokeStyle='rgba(60,45,40,.22)';c.lineWidth=.35;c.strokeRect(5,6,74,74);
- c.save();c.translate(PW/2,93.2);c.rotate([-.02,.012,-.012,.018][i]);c.fillStyle='#2F2B45';c.textAlign='center';let f=11.5;do{c.font=`500 ${f}px 'Caveat'`;f-=.25}while(c.measureText(ph.cap||'').width>75&&f>4);c.fillText(ph.cap||'',0,0);c.restore();return cv}
+ c.save();c.translate(PW/2,93.2);c.rotate([-.02,.012,-.012,.018][i]);c.fillStyle='#2F2B45';c.textAlign='center';let f=11.5;do{c.font=`400 ${f}px 'Delicious Handrawn'`;f-=.25}while(c.measureText(ph.cap||'').width>75&&f>4);c.fillText(ph.cap||'',0,0);c.restore();return cv}
 const SHT={};
 function softCard(w,h,blur){const k=w+'x'+h;if(!SHT[k]){const m=blur*2,c=document.createElement('canvas'),q=2;c.width=(w+m*2)*q;c.height=(h+m*2)*q;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);blurred(g,blur*q*.55,()=>{g.beginPath();g.roundRect(m*q-OFF,m*q,w*q,h*q,4*q);g.fill()});SHT[k]=new THREE.CanvasTexture(c)}
  return new THREE.Mesh(new THREE.PlaneGeometry(w+blur*4,h+blur*4),new THREE.MeshBasicMaterial({color:0x2a1020,alphaMap:SHT[k],transparent:true,depthWrite:false,opacity:0}))}

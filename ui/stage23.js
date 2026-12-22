@@ -2,14 +2,14 @@
 // Ported from dottio-screens/walkthrough-site/card/index.html (the card, its order and its words). The card itself is
 // ui/card23.js. Everything shown is real: the phone's live camera, the sender's own cut-out from the engine, their words,
 // photos, gift, amount and note. No gift = no envelope, no photos = straight past them.
-import { STILL } from './cardpics.js?v=180';
-import { THREE, makeStage, build, Sim, pose, giftTex, loadAssets, coloursFor, dropStage, EZ, PT, ss } from './card23.js?v=180';
+import { STILL } from './cardpics.js?v=181';
+import { THREE, makeStage, build, Sim, pose, giftTex, loadAssets, coloursFor, dropStage, EZ, PT, ss } from './card23.js?v=181';
 
 const QS = new URLSearchParams(location.search);
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const DOT = '<span class="dot">.</span>';
-const NOTE_FONT = f => `500 ${f}px 'Caveat'`;
+const NOTE_FONT = f => `400 ${f}px 'Delicious Handrawn'`, SPACE = .14;   // its spaces are narrow, so a little is added between words
 const I = {
   x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   snd: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg>',
@@ -38,7 +38,7 @@ const CSS = `
 .s23 .hint{position:absolute;left:50%;transform:translateX(-50%);height:40px;padding:0 18px;border-radius:20px;background:rgba(43,26,58,.88);color:#fff;font:600 14px 'DM Sans';display:flex;gap:8px;align-items:center;white-space:nowrap;opacity:0;transition:opacity .35s}
 .s23 .hint.on{opacity:1}.s23 button.hint{pointer-events:none}.s23 button.hint.on{pointer-events:auto}
 .s23 .badge{position:absolute;left:163px;width:64px;height:64px;border-radius:50%;background:rgba(43,26,58,.88);display:grid;place-items:center;opacity:0;transform:scale(.9);transition:opacity .25s,transform .25s}.s23 .badge.on{opacity:1;transform:none}
-.s23 .tnote{position:absolute;left:20px;right:20px;text-align:center;color:#FFF8EE;text-shadow:0 1px 10px rgba(20,8,28,.65),0 0 2px rgba(20,8,28,.45);transform:rotate(-2deg);white-space:pre;clip-path:inset(-20px 100% -20px 0)}
+.s23 .tnote{word-spacing:.14em;position:absolute;left:20px;right:20px;text-align:center;color:#FFF8EE;text-shadow:0 1px 10px rgba(20,8,28,.65),0 0 2px rgba(20,8,28,.45);transform:rotate(-2deg);white-space:pre;clip-path:inset(-20px 100% -20px 0)}
 .s23 .keep{position:absolute;left:24px;right:24px;height:54px;border-radius:27px;background:#FDB52F;font-weight:700;font-size:17px;opacity:0;transform:translateY(14px);transition:opacity .35s,transform .5s cubic-bezier(.2,.8,.3,1)}.s23 .keep.on{opacity:1;transform:none;pointer-events:auto}
 .s23 .endp{position:absolute;left:20px;right:20px;text-align:center;visibility:hidden;transition:visibility 0s .3s}
 .s23 .endp.pin{display:flex;flex-direction:column;align-items:center;bottom:max(18px,env(safe-area-inset-bottom))}.s23 .endp.pin>p{margin-bottom:auto}
@@ -81,7 +81,7 @@ const CSS = `
 export function openStage23(o) {
   const { E: e, w } = o, buzz = o.buzz || (() => {}), occ = o.occ || '', pv = o.mode === 'preview', O0 = coloursFor(occ), photos = (o.photos || []).slice(0, 4), hasGift = !!w.has;
   const host = document.createElement('div'); host.className = 's23 quiet wait' + (pv ? ' pv' : ''); host.setAttribute('role', 'dialog'); host.setAttribute('aria-label', [o.head.o, o.head.n].filter(Boolean).join(', '));
-  const T = { me: esc(w.M), to: esc(w.W) };
+  const T = { me: esc(w.M), to: esc(w.W) }, own = w.who ? T.to + '’s' : 'their';
   host.innerHTML = `<style>${CSS}</style><div class="lay dark" style="background:#160C1C"></div><div class="lay aub" style="background:#2B1A3A"></div><div class="lay endbg" style="background:#FFFCF8"></div><div class="melt"></div>
   <canvas tabindex="0" role="button" aria-label="Your card. Swipe to open it"></canvas>
   <div class="ui">
@@ -89,7 +89,7 @@ export function openStage23(o) {
    <button class="film" hidden aria-label="Filming. Tap to stop"><i></i>Filming</button>
    <div class="rb timer" role="timer" aria-label="Time left in the message"><svg width="44" height="44" viewBox="0 0 44 44" fill="none" stroke-width="3" stroke-linecap="round"><circle cx="22" cy="22" r="18.5" stroke="rgba(255,255,255,.2)"/><circle class="tring" cx="22" cy="22" r="18.5" stroke="#F2475F" pathLength="100" stroke-dasharray="100 200" transform="rotate(-90 22 22)"/></svg><span></span></div>
    <button class="rb cls" style="right:20px" aria-label="Close">${I.x}</button>
-   ${pv ? `<button class="rb prevb" aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="pvb"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2B1A3A" stroke-width="2.2" aria-hidden="true"><path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="2.800"/></svg></i><div><b>You’re previewing what ${T.to} will see</b><span>Nothing has been sent yet</span></div></div>` : ''}
+   ${pv ? `<button class="rb prevb" aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="pvb"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2B1A3A" stroke-width="2.2" aria-hidden="true"><path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="2.800"/></svg></i><div><b>${o.quick ? `A quick preview of ${own} card` : `You’re previewing what ${T.to} will see`}</b><span>${o.quick ? `${own[0].toUpperCase() + own.slice(1)} will be neater round the edges` : 'Nothing has been sent yet'}</span></div></div>` : ''}
    <div class="hint swipe"><svg width="20" height="12" viewBox="0 0 20 12" aria-hidden="true"><path d="M18 6H2M6 1.5 1.5 6 6 10.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Swipe to open your card</div>
    <div class="hint envh">Tap to open your treat</div><div class="hint ph">Swipe through</div><button class="hint wake">Tap for sound</button>
    <div class="badge"><svg width="26" height="26" viewBox="0 0 24 24"></svg></div>
@@ -97,7 +97,7 @@ export function openStage23(o) {
    <button class="keep">Keep it safe</button>
    <div class="endp"><h3></h3><p></p>
     ${pv ? '<button class="pb tosend" style="margin-top:24px">Love it, let’s send it</button><div class="links"><button class="pl refilm">Film it again</button></div>' : `
-    ${hasGift ? `<div class="grow"><img src="${o.giftIcon}" alt=""><div><b>Your ${esc(w.amt)} ${esc(w.gw[0])} gift</b>Saved. Use by ${esc(o.useBy).replace(/ /g, "&nbsp;")}</div><button class="ps" data-s="gift">See my gift</button></div>` : ''}
+    ${hasGift ? `<div class="grow"><img src="${o.giftIcon}" alt=""><div><b>Your ${esc(w.amt)} ${esc(w.gw[0])} gift</b>Saved. Use by<br>${esc(o.useBy)}</div><button class="ps" data-s="gift">See my gift</button></div>` : ''}
     <button class="pb thank"></button>
     <div class="two v"><button class="pw2 share"></button><button class="pw2 save">Save it</button></div>
     <div class="links"><button class="pl again">Watch again</button>${photos.length ? `<button class="pl seeph">Your photo${photos.length > 1 ? 's' : ''}</button>` : ''}</div>`}</div>
@@ -141,10 +141,11 @@ export function openStage23(o) {
   const noteFit = () => {
     const t = (w.note || '').trim(); if (!t) { NOTE.lines = []; return; }
     const c = document.createElement('canvas').getContext('2d'); let f = 38, lines = [];
-    const wrap = () => { const out = []; for (const x of t.split(/\s+/)) { const l = out.length ? out[out.length - 1] + ' ' + x : x; if (out.length && c.measureText(l).width <= 336) out[out.length - 1] = l; else out.push(x); } return out; };
-    for (; f >= 18; f -= 1) { c.font = NOTE_FONT(f); lines = wrap(); if (lines.length <= (f > 33 ? 1 : f > 26 ? 2 : 3) && lines.every(l => c.measureText(l).width <= 340)) break; }
+    const wide = l => c.measureText(l).width + ('wordSpacing' in c ? 0 : (l.split(' ').length - 1) * f * SPACE);   // older iPhones can't add the space on a canvas
+    const wrap = () => { const out = []; for (const x of t.split(/\s+/)) { const l = out.length ? out[out.length - 1] + ' ' + x : x; if (out.length && wide(l) <= 336) out[out.length - 1] = l; else out.push(x); } return out; };
+    for (; f >= 18; f -= 1) { c.font = NOTE_FONT(f); c.wordSpacing = f * SPACE + 'px'; lines = wrap(); if (lines.length <= (f > 33 ? 1 : f > 26 ? 2 : 3) && lines.every(l => wide(l) <= 340)) break; }
     // share the words out evenly, so no word is left alone on the last line
-    if (lines.length > 1) { const n = lines.length; for (let max = c.measureText(t).width / n; max <= 340; max += 6) { const o2 = []; for (const x of t.split(/\s+/)) { const l = o2.length ? o2[o2.length - 1] + ' ' + x : x; if (o2.length && c.measureText(l).width <= max) o2[o2.length - 1] = l; else o2.push(x); } if (o2.length <= n) { lines = o2; break; } } }
+    if (lines.length > 1) { const n = lines.length; for (let max = wide(t) / n; max <= 340; max += 6) { const o2 = []; for (const x of t.split(/\s+/)) { const l = o2.length ? o2[o2.length - 1] + ' ' + x : x; if (o2.length && wide(l) <= max) o2[o2.length - 1] = l; else o2.push(x); } if (o2.length <= n) { lines = o2; break; } } }
     Object.assign(NOTE, { lines, f, lh: Math.round(f * 1.12) });
     tnote.textContent = lines.join('\n'); tnote.style.font = NOTE_FONT(f); tnote.style.lineHeight = NOTE.lh + 'px';
     const h = lines.length * NOTE.lh, keepTop = Math.min(mid(338), SH - 74); NOTE.y = Math.min(mid(236), keepTop - 12 - h); tnote.style.top = NOTE.y + 'px';
@@ -202,7 +203,7 @@ export function openStage23(o) {
 
   // ---- filming: this block does nothing at all unless the person said yes
   const F = { want: !!(o.film && o.stream), mod: null, rec: null, out: null, url: '', done: false, fps0: 0, fps1: 0 };
-  if (F.want) import('./film.js?v=180').then(m => { F.mod = m; if (!m.canFilm()) F.want = false; }).catch(() => { F.want = false; });
+  if (F.want) import('./film.js?v=181').then(m => { F.mod = m; if (!m.canFilm()) F.want = false; }).catch(() => { F.want = false; });
   const filmStart = () => {
     if (!F.want || F.rec || F.done || !F.mod || gone) return;
     try {
@@ -221,7 +222,7 @@ export function openStage23(o) {
     c.globalAlpha = 1; const g = gl.width / SW; c.drawImage(gl, x0 * g, y0 * g, rw * g, rh * g, 0, 0, W, H);
     if (NOTE.k > 0 && NOTE.lines.length) {
       c.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); const h = NOTE.lines.length * NOTE.lh, cx = SW / 2; c.translate(cx, NOTE.y + h / 2); c.rotate(-2 * Math.PI / 180);
-      c.globalAlpha = NOTE.a; c.save(); c.beginPath(); c.rect(-175, -h / 2 - 20, 350 * NOTE.k, h + 40); c.clip(); c.font = NOTE_FONT(NOTE.f); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#FFF8EE'; c.shadowColor = 'rgba(20,8,28,.65)'; c.shadowBlur = 10 * k; c.shadowOffsetY = k;
+      c.globalAlpha = NOTE.a; c.save(); c.beginPath(); c.rect(-175, -h / 2 - 20, 350 * NOTE.k, h + 40); c.clip(); c.font = NOTE_FONT(NOTE.f); c.wordSpacing = NOTE.f * SPACE + 'px'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#FFF8EE'; c.shadowColor = 'rgba(20,8,28,.65)'; c.shadowBlur = 10 * k; c.shadowOffsetY = k;
       NOTE.lines.forEach((l, i) => c.fillText(l, 0, -h / 2 + (i + .5) * NOTE.lh)); c.restore(); c.globalAlpha = 1; c.setTransform(1, 0, 0, 1, 0, 0);
     }
   };
@@ -376,7 +377,7 @@ export function openStage23(o) {
   let share = null;
   tapOn('.share', async () => {
     if (share) return; if (paused) { paused = false; badge(null); }
-    try { const m = await import('./share23.js?v=180'); if (gone) return; const { film, ...rest } = shareKit(); share = m.openShare({ ...rest, film, host: ui, SH: () => SH, toast, buzz, onClose: () => { share = null; } }); }
+    try { const m = await import('./share23.js?v=181'); if (gone) return; const { film, ...rest } = shareKit(); share = m.openShare({ ...rest, film, host: ui, SH: () => SH, toast, buzz, onClose: () => { share = null; } }); }
     catch (err) { console.warn('share', err); toast('That didn’t open. Try again.'); }
   });
   // what the share page needs: the film, a picture of the card as it stands, and a way to play it again on a plain page
@@ -384,7 +385,7 @@ export function openStage23(o) {
     film: F.out ? { ...F.out, url: F.url } : null,
     // the last page's card on a clear background, at the size the film shows it
     picture() { const c = document.createElement('canvas'); c.width = 540; c.height = 960; const m = opened(1); m.cream = true; m.sk = null; m.arr.x = 1; pose(st, m, { ...pose0, still: { y: 0, p: 0, k: 1 } }, { on: true, y: 0, p: 0 }); st.ren.render(st.scene, st.cam); plainDraw(c.getContext('2d'), 540, 960, ''); return c; },
-    canFilm: () => F.mod ? F.mod.canFilm() : import('./film.js?v=180').then(m => { F.mod = m; return m.canFilm(); }).catch(() => false),
+    canFilm: () => F.mod ? F.mod.canFilm() : import('./film.js?v=181').then(m => { F.mod = m; return m.canFilm(); }).catch(() => false),
     make: (colour, onStep) => replay(colour, onStep),
     stop: () => { if (RP) RP.cancel(); },
   });

@@ -1,7 +1,7 @@
 // 35a, the send-off: their opening, in reverse. The treat slides into its envelope, the photos drop into the fold, the card shuts,
 // turns to its front and lifts away. Plays by itself once the message has been shared; a tap skips it.
 // Ported from walkthrough-site/card/index.html (m=send). Everything in it is the sender's own: their cut-out, words, photos, treat.
-import { makeStage, build, Sim, pose, loadAssets, coloursFor, aim, dropStage, EZ, OP, ss } from './card23.js?v=180';
+import { makeStage, build, Sim, pose, loadAssets, coloursFor, aim, dropStage, EZ, OP, ss } from './card23.js?v=181';
 
 // {when it starts, how long it takes}, in seconds
 const SEND = { gift: [.1, 1.35], pd: [.45, .8], ek: [.05, 1.15], env: [1.38, .8], ph: [2.2, .9], tau: [1.9, 1.65], turn: [3.4, 1], fly: [4.62, .95], end: 5.3 };

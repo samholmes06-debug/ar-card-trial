@@ -1,6 +1,6 @@
 // Pictures of the person's own card for the ordinary screens (the front, and stood open with them in it), drawn by the very same
 // 3D card that opens on the other phone, so a picture can sit exactly where the live card will be. Nothing here is a stand-in.
-import { makeStage, build, Sim, pose, loadAssets, coloursFor, frontTex, aim, sizing, dropStage } from './card23.js?v=180';
+import { makeStage, build, Sim, pose, loadAssets, coloursFor, frontTex, aim, sizing, dropStage } from './card23.js?v=181';
 
 /** where the closed card's picture sits, in drawing units from the middle of the screen */
 export const FRONT = { x: -167, y: -173, w: 334, h: 362 };
