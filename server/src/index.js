@@ -221,7 +221,7 @@ const clip = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
 const num = (v, lo, hi, d) => { v = +v; return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
 function cardFields(b) {
   const o = {};
-  for (const [k, n] of [['occ', 20], ['who', 40], ['from', 40], ['frame', 20], ['gift', 20], ['note', 80], ['phone', 30], ['call', 200]]) if (k in b) o[k] = clip(b[k], n);
+  for (const [k, n] of [['occ', 20], ['who', 40], ['from', 40], ['frame', 20], ['gift', 20], ['note', 120], ['phone', 30], ['call', 200]]) if (k in b) o[k] = clip(b[k], n);
   if ('amt' in b) o.amt = num(b.amt, 0, 500, 0);
   if ('at' in b) o.at = num(b.at, 0, 4e12, 0);
   return o;

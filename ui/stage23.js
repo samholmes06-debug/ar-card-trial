@@ -97,7 +97,7 @@ export function openStage23(o) {
    <button class="keep">Keep it safe</button>
    <div class="endp"><h3></h3><p></p>
     ${pv ? '<button class="pb tosend" style="margin-top:24px">Love it, let’s send it</button><div class="links"><button class="pl refilm">Film it again</button></div>' : `
-    ${hasGift ? `<div class="grow"><img src="${o.giftIcon}" alt=""><div><b>Your ${esc(w.amt)} ${esc(w.gw[0])} gift</b>Saved. Use by ${esc(o.useBy)}</div><button class="ps" data-s="gift">See my gift</button></div>` : ''}
+    ${hasGift ? `<div class="grow"><img src="${o.giftIcon}" alt=""><div><b>Your ${esc(w.amt)} ${esc(w.gw[0])} gift</b>Saved. Use by ${esc(o.useBy).replace(/ /g, "&nbsp;")}</div><button class="ps" data-s="gift">See my gift</button></div>` : ''}
     <button class="pb thank"></button>
     <div class="two v"><button class="pw2 share"></button><button class="pw2 save">Save it</button></div>
     <div class="links"><button class="pl again">Watch again</button>${photos.length ? `<button class="pl seeph">Your photo${photos.length > 1 ? 's' : ''}</button>` : ''}</div>`}</div>

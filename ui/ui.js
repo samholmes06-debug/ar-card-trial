@@ -208,7 +208,7 @@ function words() {
   };
 }
 const money = n => '£' + n.toFixed(2);
-function useBy(long) { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return d.toLocaleDateString('en-GB', long ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' }); }
+function useBy(long) { const d = new Date(), y = d.getFullYear(); d.setFullYear(y + 1); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(long || d.getFullYear() !== y ? { year: 'numeric' } : {}) }); }
 function fill(root) {
   const w = words(), e = E(), p = pro(w.who);
   const total = w.has ? w.amtN + e.GIFT_FEE : e.PRICE;
