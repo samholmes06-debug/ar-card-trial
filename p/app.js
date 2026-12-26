@@ -1,9 +1,9 @@
-// Point at a pocket print and the person in the photo starts moving, then leans out of it.
+// Point at a pocket print (a memory) and whoever sent it rises up from behind it with their message.
 // The code on the print says WHICH dottio it is; the picture itself is what we lock on to.
 import * as THREE from 'three';
 import './lib/mindar-image.prod.js';
 
-const W = 88, H = 107, OPEN = 79, OY = H / 2 - 4.5 - OPEN / 2; // mm: print size, photo size, photo centre
+const W = 88, H = 107; // the print, in mm
 const $ = (id) => document.getElementById(id);
 const test = window.__test; // the film-maker feeds camera frames and time through this
 const clock = () => (test ? test.t : performance.now() / 1000);
@@ -14,32 +14,22 @@ const VERT = 'varying vec2 u;varying vec3 l;varying vec3 e;void main(){u=uv;l=po
 const PERSON = 'uniform sampler2D v;vec4 person(vec2 p){if(p.x<0.||p.x>1.||p.y<0.||p.y>1.)return vec4(0.);p.y=clamp(p.y,.003,.997);vec3 c=texture2D(v,vec2(p.x,.5+p.y*.5)).rgb;float a=smoothstep(.06,.94,texture2D(v,vec2(p.x,p.y*.5)).g);return vec4(c,a);}';
 const mat = (uniforms, frag) => new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: 'varying vec2 u;varying vec3 l;varying vec3 e;' + frag, transparent: true, depthTest: false, depthWrite: false });
 
-function buildScene(video, room, print) {
+function buildScene(video, print) {
   const tex = (t) => { t.colorSpace = THREE.NoColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; return t; };
   const v = { value: tex(new THREE.VideoTexture(video)) }, k = { value: 0 }, held = { value: 0 }, light = { value: 1 };
   const g = new THREE.Group(); const add = (m) => { m.renderOrder = g.children.length; g.add(m); return m; };
   // 0. the print itself, only drawn once the phone has moved away and it comes with you
   add(new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat({ p: { value: tex(print) }, held }, 'uniform sampler2D p;uniform float held;void main(){gl_FragColor=vec4(texture2D(p,u).rgb,held);}')));
-  // 1. the photo turns into a window: the room sits up to 45 mm behind the paper
-  const win = add(new THREE.Mesh(new THREE.PlaneGeometry(OPEN, OPEN), mat({ r: { value: tex(room) }, k, light }, `uniform sampler2D r;uniform float k;uniform float light;
-    void main(){vec3 d=normalize(l-e);vec2 q=l.xy+d.xy/max(.2,-d.z)*k*45.;q/=1.+k*45./260.;
-    vec3 c=texture2D(r,clamp(q/${OPEN.toFixed(1)}+.5,0.,1.)).rgb;vec2 b=min(u,1.-u)*${OPEN.toFixed(1)};
-    float s=1.-k*.34*(exp(-b.x/4.)+exp(-(1.-u.y)*79./6.));gl_FragColor=vec4(c*s*mix(1.,light,.6),1.);}`)));
-  win.position.y = OY;
-  // 2. a soft shadow, on the paper and the fridge, from whatever has come past the edge
-  const PW = 76 * 420 / 504, PH = 76;
-  const shadow = add(new THREE.Mesh(new THREE.PlaneGeometry(PW * 1.6, PH * 1.5), mat({ v, k }, PERSON + `uniform float k;void main(){vec2 p=(u-.5)*vec2(1.6,1.5)+.5;float a=0.;
+  // 1. the sender stands behind the print: only what is above its top edge shows, so the memory stays in full view
+  const PH = 94, PW = PH * 420 / 504, TOP = H / 2;
+  const rise = 'vec2 up(vec2 p){return vec2(p.x,p.y+(1.-k)*1.04);}';
+  const shadow = add(new THREE.Mesh(new THREE.PlaneGeometry(PW * 1.6, PH * 1.3), mat({ v, k }, PERSON + 'uniform float k;' + rise + `void main(){vec2 p=(u-vec2(.5,0.))*vec2(1.6,1.3)+vec2(.5,0.);float a=0.;
     float h=fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5)*6.283;
-    for(int i=0;i<20;i++){float f=float(i);vec2 o=vec2(cos(f*2.4+h),sin(f*2.4+h))*sqrt((f+.5)/20.)*.075;a+=person(p+o).a;}
-    gl_FragColor=vec4(.10,.06,.09,a/20.*.36*k);}`)));
-  // 3. the person
-  const person = add(new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), mat({ v, k, light }, PERSON + 'uniform float light;void main(){vec4 c=person(u);if(c.a<.01)discard;gl_FragColor=vec4(c.rgb*light,c.a);}')));
-  const base = OY - OPEN / 2;
-  const pose = (t) => {
-    k.value = ease(t / 2.4); const s = 1 + .2 * k.value, lean = .15 * k.value; // head passes the top edge, feet of the picture stay put
-    person.scale.setScalar(s); person.rotation.x = lean; person.position.set(0, base + PH * s / 2 * Math.cos(lean), .5 + 2 * k.value + PH * s / 2 * Math.sin(lean));
-    shadow.scale.setScalar(s); shadow.position.set(3 * k.value, base + PH * s / 2 - 3 * k.value, .2);
-  };
+    for(int i=0;i<20;i++){float f=float(i);vec2 o=vec2(cos(f*2.4+h),sin(f*2.4+h))*sqrt((f+.5)/20.)*.06;vec2 q=up(p+o);q.y=max(q.y,0.);a+=person(q).a;}
+    gl_FragColor=vec4(.12,.08,.08,a/20.*.34);}`)));
+  const person = add(new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), mat({ v, k, light }, PERSON + 'uniform float light;uniform float k;' + rise + 'void main(){vec4 c=person(up(u));if(c.a<.01)discard;gl_FragColor=vec4(c.rgb*light*mix(.86,1.,smoothstep(0.,.07,u.y)),c.a);}')));
+  shadow.position.set(3, TOP + PH * .65 - 2, 0);
+  const pose = (t) => { k.value = ease(t / 2.4); const lean = .10 * k.value; person.rotation.x = lean; person.position.set(0, TOP + PH / 2 * Math.cos(lean), PH / 2 * Math.sin(lean)); };
   pose(0);
   return { g, pose, held, light, tex: v.value };
 }
@@ -50,8 +40,8 @@ async function boot(source, sw, sh) {
   const load = (u) => new THREE.TextureLoader().loadAsync(u);
   const video = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, preload: 'auto', src: document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028"') ? 'person.mp4' : 'person.webm' });
   if (test) video.src = URL.createObjectURL(await (await fetch(video.src)).blob()); // so every frame can be stepped to
-  const [room, print] = await Promise.all([load('room.jpg'), load('print.jpg'), new Promise((r, j) => { video.oncanplay = r; video.onerror = j; video.load(); })]);
-  const sc = buildScene(video, room, print);
+  const [print] = await Promise.all([load('print.jpg'), new Promise((r, j) => { video.oncanplay = r; video.onerror = j; video.load(); })]);
+  const sc = buildScene(video, print);
   const scene = new THREE.Scene(); const anchor = new THREE.Group(); anchor.matrixAutoUpdate = false; anchor.visible = false; anchor.add(sc.g); scene.add(anchor); sc.g.scale.setScalar(1 / W);
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: !!test }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   stage.insertBefore(renderer.domElement, $('hint'));
@@ -78,9 +68,9 @@ async function boot(source, sw, sh) {
   const small = Object.assign(document.createElement('canvas'), { width: 8, height: 8 }).getContext('2d', { willReadFrequently: true });
   const meter = () => { small.drawImage(source, 0, 0, 8, 8); const d = small.getImageData(0, 0, 8, 8).data; let a = 0; for (let i = 0; i < d.length; i += 4) a += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; return Math.min(1.04, Math.max(.55, .5 + a / 64 / 255 * .72)); };
 
-  // where the card sits when you lower the phone: flat to you, filling most of the width
-  const heldPose = () => { const f = cam.projectionMatrix.elements, vis = Math.min(1, (innerWidth / innerHeight) / (sw / sh)), z = f[0] * mw / (2 * .82 * vis);
-    return new THREE.Matrix4().compose(new THREE.Vector3(0, -mw * .06, -z), new THREE.Quaternion(), new THREE.Vector3(mw, mw, mw)); };
+  // where the card sits when you lower the phone: flat to you, with room above for the sender
+  const heldPose = () => { const f = cam.projectionMatrix.elements, vis = Math.min(1, (innerWidth / innerHeight) / (sw / sh)), z = f[0] * mw / (2 * .62 * vis);
+    return new THREE.Matrix4().compose(new THREE.Vector3(0, -mw * .56, -z), new THREE.Quaternion(), new THREE.Vector3(mw, mw, mw)); };
   const A = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3()], B = A.map((x) => x.clone()), from = new THREE.Matrix4(), show = new THREE.Matrix4();
   let mix = 0, lt = clock(), n = 0;
   const draw = () => { const t = clock(), dt = Math.min(.1, t - lt); lt = t;

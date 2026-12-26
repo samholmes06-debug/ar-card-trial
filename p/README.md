@@ -1,6 +1,6 @@
 # Pocket print test
 
-Point a phone at the print and the person in the photo starts talking, then leans out of it. Separate from the test app; nothing here touches it.
+Point a phone at the print (a photo from a dottio, a memory) and the sender rises up from behind it with their message. Separate from the test app; nothing here touches it.
 
 - `print-at-home.pdf`: the print at its real size (88 x 107 mm). Its code opens this page.
 - `app.js`: finds the print with MindAR (MIT) and draws the scene with three.js (MIT).
