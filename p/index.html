@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>dottio print test</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
+<style>
+@font-face{font-family:B;src:url(lib/BricolageGrotesque-latin.woff2);font-weight:200 800}
+@font-face{font-family:M;src:url(lib/DMSans-latin.woff2);font-weight:100 1000}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#FBF8F1;color:#2B1A3A;font:17px/1.4 M,sans-serif}
+#stage{position:fixed;inset:0;overflow:hidden;background:#2B1A3A;visibility:hidden}
+#stage video,#stage canvas{position:absolute}
+#hint{position:absolute;left:24px;right:24px;bottom:calc(48px + env(safe-area-inset-bottom));text-align:center;color:#fff;font:700 17px/1.3 M;text-shadow:0 1px 10px #0009;transition:opacity .4s}
+#start{position:fixed;inset:0;padding:112px 24px calc(26px + env(safe-area-inset-bottom));display:flex;flex-direction:column;background:#FBF8F1}
+#start img{position:absolute;top:56px;left:24px;height:24px}
+h1{font:800 40px/1.04 B,sans-serif;letter-spacing:-.02em;max-width:9em}h1 b{color:#F2475F}
+#start p{margin-top:14px;max-width:21em}
+button{margin-top:auto;height:56px;border:0;border-radius:28px;background:#FDC95C;color:#2B1A3A;font:700 17px M;width:100%}
+button:active{background:#F0B945}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script></head>
+<body>
+<div id="stage"><div id="hint" role="status">Point at the photo</div></div>
+<div id="start"><img src="logo.svg" alt="dottio"><h1>Hold your phone up to the photo<b>.</b></h1><p>Nothing to download. Your phone will ask to use the camera, so it can find the print.</p><button id="go">Open the camera</button></div>
+<script type="module" src="app.js"></script>
+</body></html>
