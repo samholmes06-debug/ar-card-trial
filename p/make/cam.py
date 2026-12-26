@@ -10,7 +10,7 @@ P=420;big=cv2.copyMakeBorder(f,P,P,0,300,cv2.BORDER_REFLECT);b2=cv2.GaussianBlur
 px,py=560,P+385 # where the print hangs, in door pixels
 A=cv2.imread(art);A4={k:cv2.resize(A,None,fx=1/k,fy=1/k,interpolation=cv2.INTER_AREA) for k in(2,3,4,6)}
 dot=cv2.imread('src/s_mag.png')[96:146,666:718]
-rng=np.random.default_rng(5);ph=rng.uniform(0,6.28,12);key=[(0,(-34,34,430,4,-9,3)),(1.5,(-3,30,215,2,-5,1.5)),(3.6,(0,50,226,0,3,0)),(4.8,(0,50,224,0,2,0)),(6.4,(-8,50,226,-3,-25,-2)),(8.6,(8,50,226,2,25,2)),(9.8,(0,50,224,0,4,0)),(10.7,(-24,90,250,-2,-3,4)),(11.4,(-165,205,255,-3,-5,6)),(20,(-168,208,255,-3,-5,6))]
+rng=np.random.default_rng(5);ph=rng.uniform(0,6.28,12);key=[(0,(-34,26,430,4,-9,3)),(1.5,(-3,4,205,2,-5,1.5)),(4.4,(0,2,200,0,2,0)),(7.4,(-150,150,250,-2,-6,5)),(10.5,(-162,160,250,-2,-9,5)),(30,(-150,168,250,-3,-4,4))]
 def at(t):
     for (a,p),(b,q) in zip(key,key[1:]):
         if a<=t<=b: s=(t-a)/(b-a);s=s*s*(3-2*s);return np.array(p)*(1-s)+np.array(q)*s

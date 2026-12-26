@@ -1,97 +1,62 @@
-// Point at a pocket print (a memory) and whoever sent it rises up from behind it with their message.
-// The code on the print says WHICH dottio it is; the picture itself is what we lock on to.
-import * as THREE from 'three';
-import './lib/mindar-image.prod.js';
+// Scan the code on a printed memory and the dottio it belongs to arrives: the same card as the link,
+// lifting off the print and settling in front of you. It then stays with you wherever the phone points.
+// If the print can't be found within a few seconds, the card simply arrives, so nobody gets stuck.
+const $ = (id) => document.getElementById(id), test = window.__test;
+const now = () => performance.now() / 1000;
+const ease = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
+const LIFT = 1.5, GIVE_UP = 4;
+// On the 88 x 107 mm print, the code is 17 mm wide and its middle is 31 mm right and 41.75 mm below the print's middle.
+const CODE = 17, DX = 31, DY = 41.75, PRINT = 88;
+const cardReady = new Promise((r) => addEventListener('message', (e) => e.data === 'card-ready' && r()));
 
-const W = 88, H = 107; // the print, in mm
-const $ = (id) => document.getElementById(id);
-const test = window.__test; // the film-maker feeds camera frames and time through this
-const clock = () => (test ? test.t : performance.now() / 1000);
-const ease = (x) => { x = Math.min(1, Math.max(0, x)); return x < .5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2; };
-
-const VERT = 'varying vec2 u;varying vec3 l;varying vec3 e;void main(){u=uv;l=position;e=(inverse(modelViewMatrix)*vec4(0.,0.,0.,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
-// person.mp4 / .webm: colour on top, cut-out underneath
-const PERSON = 'uniform sampler2D v;vec4 person(vec2 p){if(p.x<0.||p.x>1.||p.y<0.||p.y>1.)return vec4(0.);p.y=clamp(p.y,.003,.997);vec3 c=texture2D(v,vec2(p.x,.5+p.y*.5)).rgb;float a=smoothstep(.06,.94,texture2D(v,vec2(p.x,p.y*.5)).g);return vec4(c,a);}';
-const mat = (uniforms, frag) => new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: 'varying vec2 u;varying vec3 l;varying vec3 e;' + frag, transparent: true, depthTest: false, depthWrite: false });
-
-function buildScene(video, print) {
-  const tex = (t) => { t.colorSpace = THREE.NoColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; return t; };
-  const v = { value: tex(new THREE.VideoTexture(video)) }, k = { value: 0 }, held = { value: 0 }, light = { value: 1 };
-  const g = new THREE.Group(); const add = (m) => { m.renderOrder = g.children.length; g.add(m); return m; };
-  // 0. the print itself, only drawn once the phone has moved away and it comes with you
-  add(new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat({ p: { value: tex(print) }, held }, 'uniform sampler2D p;uniform float held;void main(){gl_FragColor=vec4(texture2D(p,u).rgb,held);}')));
-  // 1. the sender stands behind the print: only what is above its top edge shows, so the memory stays in full view
-  const PH = 94, PW = PH * 420 / 504, TOP = H / 2;
-  const rise = 'vec2 up(vec2 p){return vec2(p.x,p.y+(1.-k)*1.04);}';
-  const shadow = add(new THREE.Mesh(new THREE.PlaneGeometry(PW * 1.6, PH * 1.3), mat({ v, k }, PERSON + 'uniform float k;' + rise + `void main(){vec2 p=(u-vec2(.5,0.))*vec2(1.6,1.3)+vec2(.5,0.);float a=0.;
-    float h=fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5)*6.283;
-    for(int i=0;i<20;i++){float f=float(i);vec2 o=vec2(cos(f*2.4+h),sin(f*2.4+h))*sqrt((f+.5)/20.)*.06;vec2 q=up(p+o);q.y=max(q.y,0.);a+=person(q).a;}
-    gl_FragColor=vec4(.12,.08,.08,a/20.*.34);}`)));
-  const person = add(new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), mat({ v, k, light }, PERSON + 'uniform float light;uniform float k;' + rise + 'void main(){vec4 c=person(up(u));if(c.a<.01)discard;gl_FragColor=vec4(c.rgb*light*mix(.86,1.,smoothstep(0.,.07,u.y)),c.a);}')));
-  shadow.position.set(3, TOP + PH * .65 - 2, 0);
-  const pose = (t) => { k.value = ease(t / 2.4); const lean = .10 * k.value; person.rotation.x = lean; person.position.set(0, TOP + PH / 2 * Math.cos(lean), PH / 2 * Math.sin(lean)); };
-  pose(0);
-  return { g, pose, held, light, tex: v.value };
+function findPrint(source, w, h, ctx) {
+  ctx.drawImage(source, 0, 0, w, h);
+  const q = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+  if (!q) return null;
+  const { topLeftCorner: a, topRightCorner: b, bottomRightCorner: c, bottomLeftCorner: d } = q.location;
+  const mm = (Math.hypot(b.x - a.x, b.y - a.y) + Math.hypot(c.x - d.x, c.y - d.y)) / 2 / CODE, r = Math.atan2(b.y - a.y + c.y - d.y, b.x - a.x + c.x - d.x);
+  const x = (a.x + b.x + c.x + d.x) / 4, y = (a.y + b.y + c.y + d.y) / 4;
+  return { x: x - (DX * Math.cos(r) - DY * Math.sin(r)) * mm, y: y - (DX * Math.sin(r) + DY * Math.cos(r)) * mm, w: PRINT * mm, r, text: q.data };
 }
 
-async function boot(source, sw, sh) {
-  const stage = $('stage'); stage.style.visibility = 'visible';
-  window.__fov = sh > sw ? 69 : 42; // a phone's main camera, long side about 69 degrees
-  const load = (u) => new THREE.TextureLoader().loadAsync(u);
-  const video = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, preload: 'auto', src: document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028"') ? 'person.mp4' : 'person.webm' });
-  if (test) video.src = URL.createObjectURL(await (await fetch(video.src)).blob()); // so every frame can be stepped to
-  const [print] = await Promise.all([load('print.jpg'), new Promise((r, j) => { video.oncanplay = r; video.onerror = j; video.load(); })]);
-  const sc = buildScene(video, print);
-  const scene = new THREE.Scene(); const anchor = new THREE.Group(); anchor.matrixAutoUpdate = false; anchor.visible = false; anchor.add(sc.g); scene.add(anchor); sc.g.scale.setScalar(1 / W);
-  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: !!test }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-  stage.insertBefore(renderer.domElement, $('hint'));
-  const cam = new THREE.PerspectiveCamera();
-
-  const post = new THREE.Matrix4(); let target = null, first = 0, lost = 0, seen = false;
-  const ctl = new window.MINDAR.IMAGE.Controller({ inputWidth: sw, inputHeight: sh, filterMinCF: .001, filterBeta: 10, warmupTolerance: 2, missTolerance: 6,
-    onUpdate: (d) => {
-      if (d.type === 'processDone') { test?.done(); return; }
-      if (!d.worldMatrix) { target = null; return; }
-      target = new THREE.Matrix4().fromArray(d.worldMatrix).multiply(post);
-      if (!seen) { seen = true; first = clock(); lost = 0; $('hint').style.opacity = 0; if (!test) video.play(); }
-    } });
-  const { dimensions: [[mw, mh]] } = await ctl.addImageTargets('print.mind');
-  post.compose(new THREE.Vector3(mw / 2, mh / 2, 0), new THREE.Quaternion(), new THREE.Vector3(mw, mw, mw));
-  cam.projectionMatrix.fromArray(ctl.getProjectionMatrix()); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-
-  const fit = () => { const s = Math.max(innerWidth / sw, innerHeight / sh);
-    for (const el of [source, renderer.domElement]) if (el.style) Object.assign(el.style, { width: sw * s + 'px', height: sh * s + 'px', left: (innerWidth - sw * s) / 2 + 'px', top: (innerHeight - sh * s) / 2 + 'px' });
-    renderer.setPixelRatio(1); renderer.setSize(test ? sw : Math.round(sw * s * Math.min(2, devicePixelRatio)), test ? sh : Math.round(sh * s * Math.min(2, devicePixelRatio)), false); };
-  fit(); addEventListener('resize', fit);
-
-  // how bright is the room? match the person to it, gently
-  const small = Object.assign(document.createElement('canvas'), { width: 8, height: 8 }).getContext('2d', { willReadFrequently: true });
-  const meter = () => { small.drawImage(source, 0, 0, 8, 8); const d = small.getImageData(0, 0, 8, 8).data; let a = 0; for (let i = 0; i < d.length; i += 4) a += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; return Math.min(1.04, Math.max(.55, .5 + a / 64 / 255 * .72)); };
-
-  // where the card sits when you lower the phone: flat to you, with room above for the sender
-  const heldPose = () => { const f = cam.projectionMatrix.elements, vis = Math.min(1, (innerWidth / innerHeight) / (sw / sh)), z = f[0] * mw / (2 * .62 * vis);
-    return new THREE.Matrix4().compose(new THREE.Vector3(0, -mw * .56, -z), new THREE.Quaternion(), new THREE.Vector3(mw, mw, mw)); };
-  const A = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3()], B = A.map((x) => x.clone()), from = new THREE.Matrix4(), show = new THREE.Matrix4();
-  let mix = 0, lt = clock(), n = 0;
-  const draw = () => { const t = clock(), dt = Math.min(.1, t - lt); lt = t;
-    if (seen) {
-      if (target) { lost = 0; from.copy(target); } else lost += dt;
-      const to = lost > .35 ? 1 : target ? 0 : mix > .5 ? 1 : 0; mix += Math.sign(to - mix) * Math.min(Math.abs(to - mix), dt / .7);
-      from.decompose(...A); heldPose().decompose(...B); const e = ease(mix); A[0].lerp(B[0], e); A[1].slerp(B[1], e); A[2].lerp(B[2], e);
-      show.compose(...A); anchor.matrix.copy(show); anchor.visible = true; sc.held.value = Math.min(1, Math.max(lost / .15, mix * 6)); sc.pose(t - first - .25);
-      if (n++ % 15 === 0) sc.light.value += (meter() - sc.light.value) * (n === 1 ? 1 : .3);
+export async function run(source, sw, sh) {
+  $('stage').style.visibility = 'visible'; await cardReady;
+  const frame = $('card'), win = frame.contentWindow, cv = win.__cv;
+  const k = Math.min(1, 1280 / Math.max(sw, sh)), w = Math.round(sw * k), h = Math.round(sh * k);
+  const ctx = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true });
+  const began = now(); let from = null, t0 = 0, opened = false, last = -1;
+  const step = () => {
+    const t = now();
+    if (!t0 && t - last > .08) {
+      last = t; const p = findPrint(source, w, h, ctx);
+      if (p) { const s = Math.max(innerWidth / w, innerHeight / h); from = { x: p.x * s + (innerWidth - w * s) / 2, y: p.y * s + (innerHeight - h * s) / 2, w: p.w * s, r: p.r }; }
+      if (p || t - began > GIVE_UP) {
+        t0 = t; $('hint').style.opacity = 0;
+        const room = Object.assign(document.createElement('canvas'), { width: 96, height: 170 }); room.getContext('2d').drawImage(source, 0, 0, 96, 170); win.__room(room);
+      }
     }
-    renderer.render(scene, cam); };
-  if (test) test.ready({ draw, video, ctl, get target() { return target; }, get seen() { return seen; }, first: () => first, cam, renderer, tex: sc.tex });
-  else renderer.setAnimationLoop(draw);
-  ctl.dummyRun(source); ctl.processVideo(source);
+    if (t0) {
+      const e = ease((t - t0) / LIFT), z = Math.min(innerWidth / 390, innerHeight / 780);
+      const rest = { x: innerWidth / 2, y: innerHeight / 2 + REST.y * z, w: REST.w * z }, f = from || { x: rest.x, y: rest.y + 30, w: rest.w * .9, r: 0 };
+      const s = (f.w + (rest.w - f.w) * e) / rest.w, x = f.x + (rest.x - f.x) * e, y = f.y + (rest.y - f.y) * e;
+      cv.style.transformOrigin = `50% ${(rest.y - (innerHeight / 2 - 390 * z)) / z + 32}px`;
+      cv.style.transform = e < 1 ? `translate(${(x - rest.x) / z}px,${(y - rest.y) / z}px) rotate(${f.r * (1 - e)}rad) scale(${s})` : '';
+      frame.style.opacity = ease((t - t0) / .35);
+      if (e >= 1 && !opened) { opened = true; frame.style.pointerEvents = 'auto'; win.__t.set(.6); frame.focus(); return; }
+    }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
+// the shut card at rest on the card page: its middle, from the middle of the screen, and its width (at 390 wide)
+const REST = { y: 2, w: 322 };
 
-if (test) boot(test.canvas, test.canvas.width, test.canvas.height);
+if (test) run(test.canvas, test.canvas.width, test.canvas.height);
 else $('go').onclick = async () => {
+  try { await (window.DeviceOrientationEvent?.requestPermission?.()); } catch { /* the card still works, it just doesn't tilt */ }
   try {
-    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } });
+    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
     const c = Object.assign(document.createElement('video'), { muted: true, playsInline: true, srcObject: s }); $('stage').prepend(c);
-    await new Promise((r) => { c.onloadedmetadata = r; }); await c.play(); c.width = c.videoWidth; c.height = c.videoHeight; $('start').remove(); await boot(c, c.videoWidth, c.videoHeight); window.__live = true;
+    await new Promise((r) => { c.onloadedmetadata = r; }); await c.play(); $('start').remove(); await run(c, c.videoWidth, c.videoHeight); window.__live = true;
   } catch (e) { console.error(e); $('start').querySelector('p').textContent = e.name === 'NotAllowedError' ? 'The camera is switched off for this page. Allow it in your browser’s settings, then try again.' : 'That didn’t work on this phone. (' + (e.message || e) + ')'; }
 };
