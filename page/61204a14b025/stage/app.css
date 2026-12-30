@@ -1,0 +1,24 @@
+/* the stage inside the app: the card fills the screen and the camera fills the room behind it */
+html.app,html.app body{height:100%;margin:0;overflow:hidden;background:#2B1A3A;-webkit-tap-highlight-color:transparent}
+html.app .side,html.app .isl,html.app .sb,html.app .home,html.app .cls,html.app .cc,html.app .ccl,html.app .endp,html.app .ov,html.app .pvb{display:none!important}
+html.app .wrap{display:block;padding:0;margin:0;max-width:none}
+html.app .pwrap{width:100%;height:100%;margin:0}
+html.app .phone{width:390px;height:844px;top:0;border-radius:0;box-shadow:none;background:none;overflow:visible;transform:scale(var(--z,1)) translate(var(--side,0px),var(--shift,0px));touch-action:none}
+html.app .cam,html.app .endbg,html.app .rsoft,html.app .land,html.app #wshade{left:calc(-1*var(--side,0px) - 1px)!important;right:calc(-1*var(--side,0px) - 1px)!important}
+html.app .cam,html.app .endbg,html.app .rsoft,html.app .land{top:calc(-1*var(--off,0px) - 1px)!important;bottom:calc(-1*var(--off,0px) - 1px)!important}
+html.app .cam{position:absolute;width:calc(390px + 2*var(--side,0px) + 2px);height:calc(844px + 2*var(--off,0px) + 2px);object-fit:cover;opacity:0;transition:opacity .5s linear}
+html.app .cam.on{opacity:1}
+html.app .rb.snd{left:auto!important;right:20px}
+html.app .rb.timer{right:76px}
+html.app #wshade{top:calc(-1*var(--off,0px))!important}
+html.app .phone.hold .hint,html.app .phone.hold .envhint,html.app .phone.hold .rb,html.app .phone.hold .badge,html.app .phone.hold #badge{display:none!important}
+
+/* the page the link opens: the same card, with its own buttons back and pink all round until it's tapped */
+html.mum .rb.snd{left:20px!important;right:auto!important}
+html.mum .rb.cc{display:block!important;left:74px;height:44px}
+html.mum .rb.cls{display:grid!important;cursor:pointer}
+html.mum .rb.timer{right:74px}
+html.mum .fin .rb.cls,html.mum .fin .rb.cc{opacity:0!important;pointer-events:none!important}
+html.mum .nocam::before{content:"";position:absolute;left:calc(-1*var(--side,0px) - 1px);right:calc(-1*var(--side,0px) - 1px);top:calc(-1*var(--off,0px) - 1px);bottom:calc(-1*var(--off,0px) - 1px);background:var(--soft)}
+/* subtitles, on anybody's phone */
+html.app .phone .ccl{display:flex!important}
