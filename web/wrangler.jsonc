@@ -3,6 +3,7 @@
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
   "kv_namespaces": [{ "binding": "FILES", "id": "dottio-web-files" }],
+  "services": [{ "binding": "APP", "service": "dottio-app" }],
   // SOURCE is this folder on GitHub at one fixed commit; VERSION is that commit. For trying it at home, serve this folder on port 8798.
   "vars": { "SOURCE": "http://localhost:8798/", "VERSION": "local" },
   "triggers": { "crons": ["*/5 * * * *"] }

@@ -1,6 +1,7 @@
 // dottio.co.uk. The printed codes, the pages, and later the website and the app's links all come through here.
-// CARDS: the code on a print, and the page it opens. For now there's only the test print.
+// CARDS: the test print's code, and the page it opens. Real prints have 12 characters, and the app's server looks after those.
 const CARDS = { '7K2MQ9WD': '/scan/' };
+const PRINT = /^[2-9A-HJKMNP-TV-Z]{12}$/;
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json', svg: 'image/svg+xml', jpg: 'image/jpeg', webp: 'image/webp', webm: 'video/webm', mp4: 'video/mp4', woff2: 'font/woff2' };
 
 export default {
@@ -9,6 +10,12 @@ export default {
     const url = new URL(request.url);
     if (url.hostname.startsWith('www.')) { url.hostname = url.hostname.slice(4); return Response.redirect(url, 301); }
     const code = url.pathname.replace(/^\/|\/$/g, '').toUpperCase(), page = Object.hasOwn(CARDS, code) && CARDS[code];
+    if (PRINT.test(code) && env.APP) {
+      if (url.pathname !== '/' + code) return Response.redirect(url.origin + '/' + code, 302);
+      const res = await env.APP.fetch(url.origin + '/p/' + code, { method: request.method });
+      if ((res.headers.get('Content-Type') || '').startsWith('text/html')) return res;
+      await res.body?.cancel();                               // no page for prints on the server yet: the usual "not found" page below
+    }
     const out = await part(request, await file(env, page || url.pathname));
     out.headers.set('X-Robots-Tag', 'noindex');               // not in search results until the real website is here
     out.headers.set('X-Content-Type-Options', 'nosniff');
