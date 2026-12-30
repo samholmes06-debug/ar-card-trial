@@ -1,0 +1,11 @@
+# dottio.co.uk
+
+Everything the address serves, run by one free Cloudflare Worker (`worker.js`). The address itself is registered at IONOS and pointed at Cloudflare. Separate from the test app; nothing here touches it.
+
+- `/7K2MQ9WD` is the code on the first 6x4 test print. It opens `public/scan/`: point the phone at the print and the pink dottio lifts off it. If the print isn't found within 4 seconds, the card arrives anyway.
+- `CARDS` in `worker.js` says which code opens which page. Small letters work as well as capitals.
+- `/` is a holding page until the website is ready. Search engines are told not to list anything yet.
+- `public/scan/card/` is the walkthrough's own card page with a few changes (see-through behind, any phone height, Safari's cut-out, fonts from here and not Google).
+- Only stand-in people are in here. This repository is public, so never add a family photo.
+
+Try it: `npx wrangler dev` in this folder, then open http://localhost:8787/7K2MQ9WD
