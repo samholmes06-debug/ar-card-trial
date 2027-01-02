@@ -1,0 +1,48 @@
+/* the stage inside the app: the card fills the screen and the camera fills the room behind it */
+html.app,html.app body{height:100%;margin:0;overflow:hidden;background:#2B1A3A;-webkit-tap-highlight-color:transparent}
+html.app .side,html.app .isl,html.app .sb,html.app .home,html.app .cls,html.app .cc,html.app .ccl,html.app .endp,html.app .ov,html.app .pvb{display:none!important}
+html.app .wrap{display:block;padding:0;margin:0;max-width:none}
+html.app .pwrap{width:100%;height:100%;margin:0}
+html.app .phone{width:390px;height:844px;top:0;border-radius:0;box-shadow:none;background:none;overflow:visible;transform:scale(var(--z,1)) translate(var(--side,0px),calc(var(--shift,0px) + var(--lift,0px)));touch-action:none}
+html.app .cam,html.app .endbg,html.app .rsoft,html.app .land,html.app #wshade{left:calc(-1*var(--side,0px) - 1px)!important;right:calc(-1*var(--side,0px) - 1px)!important}
+html.app .cam,html.app .endbg,html.app .rsoft,html.app .land{top:calc(-1*var(--off,0px) - 1px)!important;bottom:calc(-1*var(--off,0px) - 1px)!important}
+html.app .cam{position:absolute;width:calc(390px + 2*var(--side,0px) + 2px);height:calc(844px + 2*var(--off,0px) + 2px);object-fit:cover;opacity:0;transition:opacity .5s linear}
+html.app .cam.on{opacity:1}
+html.app .rb.snd{left:auto!important;right:20px}
+html.app .rb.timer{right:76px}
+html.app #wshade{top:calc(-1*var(--off,0px))!important}
+html.app .phone.hold .hint,html.app .phone.hold .envhint,html.app .phone.hold .rb,html.app .phone.hold .badge,html.app .phone.hold #badge{display:none!important}
+
+/* the page the link opens: the same card, with its own buttons back and pink all round until it's tapped */
+html.mum .rb.snd{left:20px!important;right:auto!important}
+html.mum .rb.cc{display:grid!important;padding:0!important;place-items:center!important;left:182px;width:44px;height:44px}
+/* the shut card waits a little higher than the middle, so its page has to reach further than the screen */
+html.mum .land,html.mum .endbg{top:calc(-1*var(--off,0px) - 320px)!important;bottom:calc(-1*var(--off,0px) - 320px)!important}
+/* play, pause and start again sit along the top, where they're easy to see */
+.rb.pp,.rb.rp{border:0;padding:0;cursor:pointer;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,visibility 0s .25s}.rb.pp{left:74px}.rb.rp{left:128px}.rb.pp:not(.on)+.rb.rp{left:74px}
+html.mum .rb.pp.on,html.mum .rb.rp.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .25s}html.mum .quiet .rb.pp,html.mum .shut .rb.pp,html.mum .quiet .rb.rp,html.mum .shut .rb.rp,html.mum .fin .rb.pp,html.mum .fin .rb.rp{opacity:0!important;pointer-events:none!important}
+.rb.pp:focus-visible,.rb.rp:focus-visible{outline:3px solid #F2475F;outline-offset:2px}
+html.mum .phone{transition:transform .6s cubic-bezier(.4,0,.2,1)}html.mum .phone.resting{--lift:var(--rest,0px)}
+html.mum .rb.cls{display:grid!important;cursor:pointer}
+html.mum .rb.timer{right:74px}
+html.mum .fin .rb.cls,html.mum .fin .rb.cc{opacity:0!important;pointer-events:none!important}
+html.mum .nocam::before{content:"";position:absolute;left:calc(-1*var(--side,0px) - 1px);right:calc(-1*var(--side,0px) - 1px);top:calc(-1*var(--off,0px) - 1px);bottom:calc(-1*var(--off,0px) - 1px);background:var(--soft)}
+/* subtitles, on anybody's phone */
+html.app .phone .ccl{display:flex!important}
+/* Look at you: the app has its own buttons up the whole time, so the page's go */
+html.look .rb,html.look .hint,html.look .envhint,html.look #phint{display:none!important}
+html.look #wshade{top:calc(-1*var(--off,0px) - 1px)!important;bottom:calc(-1*var(--off,0px) - 1px)!important;height:auto!important;background:rgba(30,18,42,.6)!important}
+html.look .phone{transition:transform .45s cubic-bezier(.22,1,.36,1)}html.look .phone.hold{transition:none}
+/* narrower than the screen, so its shadow fades out before the picture ends */
+html.look.slim .phone canvas{-webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}
+html.mum .phone:not(.resting) canvas{-webkit-mask-image:linear-gradient(90deg,transparent,#000 2.4%,#000 97.6%,transparent);mask-image:linear-gradient(90deg,transparent,#000 2.4%,#000 97.6%,transparent)}
+html.look .nocam .rsoft{display:none}
+html.look .nocam::before{content:"";position:absolute;left:calc(-1*var(--side,0px) - 1px);right:calc(-1*var(--side,0px) - 1px);top:calc(-1*var(--off,0px) - 1px);bottom:calc(-1*var(--off,0px) - 1px);background:var(--soft)}
+/* See it as Mum will: the only cross is the one on the dark bar */
+html.mum.prev .rb.cls{display:none!important}html.mum.prev .rb.timer{right:20px}
+
+/* under the photos: puts them away */
+.pclose{position:absolute;left:50%;top:640px;width:52px;height:52px;margin-left:-26px;border:0;padding:0;border-radius:50%;background:#fff;box-shadow:0 6px 18px rgba(20,10,30,.28);display:grid;place-items:center;z-index:28;opacity:0;transform:scale(.7);visibility:hidden;pointer-events:none;cursor:pointer;transition:opacity .25s,transform .35s cubic-bezier(.2,.9,.25,1.1),visibility 0s .35s}
+.pclose.on{opacity:1;transform:none;visibility:visible;pointer-events:auto;transition:opacity .25s,transform .35s cubic-bezier(.2,.9,.25,1.1)}
+.pclose:active{transform:scale(.94)}.pclose:focus-visible{outline:3px solid #F2475F;outline-offset:3px}
+.phone.hold .pclose,.phone.quiet .pclose{opacity:0!important;visibility:hidden!important}
